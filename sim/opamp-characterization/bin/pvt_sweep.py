@@ -447,12 +447,6 @@ SKY130_LIB = "libs.tech/ngspice/sky130.lib.spice"  # sections tt/ff/ss/sf/fs
 # "ICMR bench" section and ../testbench/opamp_icmr.spice.tmpl's header state the
 # same criterion: ICMR = contiguous Vcm range around VDD/2, output held at
 # mid-rail, over which the local DC CMRR 1/|d vid/d Vcm| stays >= 40 dB.
-# One icmr request per corner (3 units each: the temperatures), not per VDD group.
-# Observed on the fleet (ngspice-46): the 9-unit tt/sf/fs 1.8 V group request had 7 of
-# 9 units sit in gmin/source stepping until the per-corner timeout (twice, with
-# different sets of units each time), while the 3-unit 1.62 V / 1.98 V group
-# requests and a 1-unit tt/27 C request of the same deck converged in 40-150 s.
-ICMR_REQUEST_PER_CORNER = True
 ICMR_VSTEP_V = 0.005  # swept-Vcm resolution (edges are interpolated between points)
 ICMR_DV_V = 0.01  # Vcm offset between the two amplifier copies (finite-difference step)
 ICMR_VSWEEP_START_V = 0.0  # NOT below ground: the fleet's ngspice-46 stalled in source stepping from -0.02 V (README)
@@ -483,7 +477,7 @@ CROSSCHECK_TOL_IQ_FRAC = 0.01  # ICMR mid-point supply current vs committed ac i
 def icmr_measurements(vdd: float) -> list[dict]:
     """`.meas dc` cards for one VDD group (mid-supply and the sweep's `to`/`from`
     limits are literal numbers in a .meas card, hence one request per VDD; and see
-    ICMR_REQUEST_PER_CORNER for why each corner is its own request)."""
+    run_klt_analyses for why each corner is its own request)."""
     mid = 0.5 * vdd
     ms = [
         {"name": "vout_mid_v", "unit": "V", "spice": f".meas dc vout_mid_v find v(out_1) at={mid:g}"},
@@ -695,11 +689,6 @@ KLT_TIMEOUT_S = [1200]  # per-corner ngspice timeout in the klt request; set fro
 SWING_SLOPE_BAND = [False]
 
 
-# (tag, report) of the accepted `klt sim` responses this campaign collected, so the
-# record can summarise the spec-row grading the envelopes carry (issue #246).
-KLT_REPORTS: list[tuple[str, dict]] = []
-
-
 def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
                      swing_slope_band: bool | None = None) -> dict:
     """Per-spec-row rollup of what the campaign's `klt sim` envelopes graded.
@@ -748,12 +737,21 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
             for c in report.get("corners") or []:
                 for m in c.get("measurements") or []:
                     if m.get("name") == meas_name and m.get("value") is not None:
-                        by_point[(c["process"], float(c["temperature_c"]))] = float(m["value"])
+                        try:
+                            pk = _report_key(c["process"], c["temperature_c"], None, by_supply=False)
+                        except IDENTITY_EXC as exc:
+                            raise HarnessError(
+                                f"klt_vs_python[{meas_name}]: malformed report unit identity: {exc}") from exc
+                        by_point[pk] = float(m["value"])
         if not by_point:
             continue
         worst, worst_at, n = 0.0, None, 0
         for r in results.get(analysis) or []:
-            v = by_point.get((r["corner"], float(r["temp_c"])))
+            try:
+                rk = _report_key(r["corner"], r["temp_c"], None, by_supply=False)
+            except IDENTITY_EXC as exc:
+                raise HarnessError(f"klt_vs_python[{meas_name}]: malformed {analysis} row identity: {exc}") from exc
+            v = by_point.get(rk)
             if v is None or r.get(col) is None:
                 continue
             n += 1
@@ -763,7 +761,8 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
                 worst, worst_at = d, f"{r['corner']}/{r['temp_c']:g}C"
         agree.append({"measurement": meas_name, "python_column": f"{analysis}.{col}", "points": n,
                       "max_rel_delta": worst, "at": worst_at, "rel_tol": KLT_VS_PYTHON_REL_TOL,
-                      "agrees": worst <= KLT_VS_PYTHON_REL_TOL})
+                      # Zero matched points proves nothing: never "agrees".
+                      "agrees": n > 0 and worst <= KLT_VS_PYTHON_REL_TOL})
     swing_opt_in = SWING_SLOPE_BAND[0] if swing_slope_band is None else bool(swing_slope_band)
     graded_rows, ungraded_rows = item5_row_partition(swing_opt_in or ("output_swing" in rows))
     return {"rows": rows, "klt_vs_python": agree,
@@ -798,14 +797,6 @@ def klt_available() -> str | None:
     return shutil.which(KLT_CMD[0])
 
 
-def vdd_groups(corners: list[str]) -> dict[float, list[str]]:
-    """Corners grouped by their tied VDD (VDD_BY_CORNER)."""
-    groups: dict[float, list[str]] = {}
-    for c in corners:
-        groups.setdefault(VDD_BY_CORNER[c], []).append(c)
-    return dict(sorted(groups.items()))
-
-
 def vdd_pairing(corners: list[str], mode: str = DEFAULT_SUPPLY_MODE,
                 supplies: Iterable[float] | None = None) -> tuple[list[float], list[dict]]:
     """Supply axis + `exclude` of one request. paired: the distinct VDDs, with
@@ -827,7 +818,7 @@ def build_klt_request(analysis: str, cm_point: str | None, vdd_group: float | No
 
     cmrr: one request for the whole grid (VDD pairing via supply axis + exclude).
     icmr: one request per corner (`.meas ... at=VDD/2` needs a literal mid-supply,
-    and the 9-unit tt/sf/fs 1.8 V request stalled on the fleet; see ICMR_REQUEST_PER_CORNER).
+    and the 9-unit tt/sf/fs 1.8 V request stalled on the fleet; see run_klt_analyses).
     """
     # klt stages a body's .include closure at submit time (sim_staging), resolving
     # a relative target against the request's directory. Copy the campaign's DUT
@@ -947,6 +938,10 @@ def _corner_values(report: dict, by_supply: bool = False) -> dict[tuple, dict]:
             key = _report_key(c["process"], c["temperature_c"], vdd, by_supply=by_supply)
         except (*IDENTITY_EXC, AttributeError) as exc:
             raise HarnessError(f"malformed klt report unit {i} identity: {exc}") from exc
+        if key in out:
+            # Two units normalizing to one operating point may carry conflicting
+            # measurements; report order is no basis for picking one.
+            raise HarnessError(f"duplicate klt report unit {i} for normalized point {key}")
         vals = {m["name"]: m["value"] for m in c.get("measurements", [])}
         out[key] = {
             "values": vals, "status": c.get("status"), "runtime_s": c.get("runtime_s"),
@@ -1060,29 +1055,11 @@ def tran_sr_row(corner: str, temp: float, info: dict, vdd: float | None = None) 
     }
 
 
-def load_sweep(info: dict, label: str) -> tuple[list[float], list[float]]:
-    """(v(inp), v(out)) columns of a unit's waveform artifact. A missing or
-    malformed artifact raises HarnessError (never an empty-sweep success)."""
-    wf = (info.get("artifacts") or {}).get("waveform")
-    if not wf or not Path(wf).is_file():
-        raise HarnessError(f"{label}: missing waveform artifact ({wf!r})")
-    try:
-        doc = json.loads(Path(wf).read_text())
-        names = [str(v["name"]).lower() for v in doc["variables"]]
-        i_in, i_out = names.index("v(inp)"), names.index("v(out)")
-        vin = [float(pt[i_in]) for pt in doc["points"]]
-        vout = [float(pt[i_out]) for pt in doc["points"]]
-    except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
-        raise HarnessError(f"{label}: unreadable waveform artifact {wf}: {exc}") from exc
-    if len(vin) < SWING_POINTS // 2 or not all(math.isfinite(x) for x in vin + vout):
-        raise HarnessError(f"{label}: incomplete sweep ({len(vin)} of ~{SWING_POINTS + 1} points)")
-    return vin, vout
-
-
 def dc_swing_row(corner: str, temp: float, info: dict, vdd: float | None = None) -> dict:
     vdd = VDD_BY_CORNER[corner] if vdd is None else float(vdd)
     label = f"dc_swing[{corner}/{temp:g}C]"
-    vin, vout = load_sweep(info, label)
+    wave = load_wave(info, label, ("v(inp)", "v(out)"))
+    vin, vout = wave["v(inp)"], wave["v(out)"]
     if abs(max(vin) - vdd) > 1e-3 * vdd:  # the sweep must really cover 0..VDD of this corner
         raise HarnessError(f"{label}: sweep ends at {max(vin):g} V, expected {vdd:g} V")
     row = swing_row(corner, temp, vdd, vin, vout)
@@ -2052,8 +2029,34 @@ def tran_sr_icmr_summary(rows: list[dict]) -> dict:
             "note": "diagnostic metric only; no target closure or topology adoption is implied"}
 
 
+def _timed_klt_submit(req_path: Path, tag: str, log_dir: Path,
+                      backend: str) -> tuple[dict | None, float, HarnessError | None]:
+    """One `klt sim` submit, timed, with the fleet capacity retry -- shared by
+    run_klt_analyses and run_tran_sr_icmr. The fleet is shared and capped
+    (BATCH_MAX_CONCURRENT_INSTANCES): a submit refused for capacity is retried
+    after a wait (still the fleet, never a local fallback); any other failure is
+    reported at once. Every wait is announced on stderr -- tag, retry count,
+    wait duration -- so a delayed request is diagnosable from stderr alone.
+    Returns (report, wall_seconds, exc); exc is None exactly when the fleet
+    accepted the request."""
+    print(f"klt sim {tag} ({backend}) ...", file=sys.stderr)
+    t0 = time.monotonic()
+    exc = None
+    for attempt in range(CAPACITY_RETRIES + 1):
+        try:
+            return run_klt_sim(req_path, log_dir / f"klt-{tag}", backend), time.monotonic() - t0, None
+        except HarnessError as e:
+            exc = e
+            if "BATCH_MAX_CONCURRENT_INSTANCES" not in str(e) or attempt == CAPACITY_RETRIES:
+                break
+            print(f"klt sim {tag}: fleet at capacity, retry {attempt + 1}/{CAPACITY_RETRIES} in {CAPACITY_WAIT_S}s",
+                  file=sys.stderr)
+            time.sleep(CAPACITY_WAIT_S)
+    return None, time.monotonic() - t0, exc
+
+
 def run_tran_sr_icmr(pdk, corners, temps, backend, req_dir, log_dir, snapshot_run_dir, results, errors, klt_jobs,
-                     supply_mode, supplies, icmr_rows, std_rows) -> None:
+                     klt_reports, supply_mode, supplies, icmr_rows, std_rows) -> None:
     """Second phase (needs the campaign's icmr rows): one single-unit `klt sim`
     request per usable point; unusable points become explicit no_useful_step
     rows. Batch failures are reported, never retried locally."""
@@ -2076,18 +2079,8 @@ def run_tran_sr_icmr(pdk, corners, temps, backend, req_dir, log_dir, snapshot_ru
                                           supply_mode, supplies)
         shutil.copy(req_path, snapshot_run_dir / req_path.name)
         shutil.copy(req_path.with_name(f"{tag}-body.spice"), snapshot_run_dir / f"{tag}-body.spice")
-        print(f"klt sim {tag} ({backend}) ...", file=sys.stderr)
-        t0 = time.monotonic()
-        exc = None
-        for attempt in range(CAPACITY_RETRIES + 1):
-            try:
-                return tag, req_path, run_klt_sim(req_path, log_dir / f"klt-{tag}", backend), time.monotonic() - t0, None
-            except HarnessError as e:
-                exc = e
-                if "BATCH_MAX_CONCURRENT_INSTANCES" not in str(e) or attempt == CAPACITY_RETRIES:
-                    break
-                time.sleep(CAPACITY_WAIT_S)
-        return tag, req_path, None, time.monotonic() - t0, exc
+        report, wall, exc = _timed_klt_submit(req_path, tag, log_dir, backend)
+        return tag, req_path, report, wall, exc
 
     with ThreadPoolExecutor(max_workers=max(1, min(len(todo), KLT_MAX_PARALLEL_SUBMITS))) as pool:
         outcomes = list(pool.map(submit, todo))
@@ -2114,7 +2107,7 @@ def run_tran_sr_icmr(pdk, corners, temps, backend, req_dir, log_dir, snapshot_ru
             continue
         try:
             by_point = _corner_values(report, by_supply=True)
-            KLT_REPORTS.append((tag, report))
+            klt_reports.append((tag, report))
             info = by_point.get(_report_key(corner, temp, vdd, by_supply=True))
             if info is None:
                 raise HarnessError("not in the klt response")
@@ -2166,7 +2159,7 @@ FIELDNAMES = {
 
 
 def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_dir, snapshot_run_dir,
-                     results, errors, klt_jobs, supply_mode: str = DEFAULT_SUPPLY_MODE,
+                     results, errors, klt_jobs, klt_reports, supply_mode: str = DEFAULT_SUPPLY_MODE,
                      supplies: Iterable[float] | None = None) -> None:
     """Submit one `klt sim` request per (analysis[, CM point]) and fold the
     responses into `results`/`errors`. A failed submit is reported as errors;
@@ -2175,12 +2168,15 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
     plan = []
     for a in klt_analyses:
         if a == "icmr":
+            # One icmr request per corner (3 units each: the temperatures), not per VDD group.
+            # Observed on the fleet (ngspice-46): the 9-unit tt/sf/fs 1.8 V group request had 7 of
+            # 9 units sit in gmin/source stepping until the per-corner timeout (twice, with
+            # different sets of units each time), while the 3-unit 1.62 V / 1.98 V group
+            # requests and a 1-unit tt/27 C request of the same deck converged in 40-150 s.
             if supply_mode == "cartesian":
                 plan.extend(("icmr", None, v, [c]) for c in corners for v in supply_values(corners, supply_mode, supplies))
-            elif ICMR_REQUEST_PER_CORNER:
-                plan.extend(("icmr", None, VDD_BY_CORNER[c], [c]) for c in corners)
             else:
-                plan.extend(("icmr", None, vdd, cs) for vdd, cs in vdd_groups(corners).items())
+                plan.extend(("icmr", None, VDD_BY_CORNER[c], [c]) for c in corners)
         elif a == "ac":
             plan.extend([("ac_iq", None, None, corners), ("ac", None, None, corners)])  # companion first
         elif a == "tran_sr_icmr":
@@ -2202,23 +2198,7 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
 
     def submit(item):
         _analysis, _cm, _gc, req_path, tag, _vg = item
-        print(f"klt sim {tag} ({backend}) ...", file=sys.stderr)
-        t0 = time.monotonic()
-        # The fleet is shared and capped (BATCH_MAX_CONCURRENT_INSTANCES): a
-        # submit refused for capacity is retried after a wait (still the fleet,
-        # never a local fallback); any other failure is reported at once.
-        exc = None
-        for attempt in range(CAPACITY_RETRIES + 1):
-            try:
-                return run_klt_sim(req_path, log_dir / f"klt-{tag}", backend), time.monotonic() - t0, None
-            except HarnessError as e:
-                exc = e
-                if "BATCH_MAX_CONCURRENT_INSTANCES" not in str(e) or attempt == CAPACITY_RETRIES:
-                    break
-                print(f"klt sim {tag}: fleet at capacity, retry {attempt + 1}/{CAPACITY_RETRIES} in {CAPACITY_WAIT_S}s",
-                      file=sys.stderr)
-                time.sleep(CAPACITY_WAIT_S)
-        return None, time.monotonic() - t0, exc
+        return _timed_klt_submit(req_path, tag, log_dir, backend)
 
     with ThreadPoolExecutor(max_workers=max(1, min(len(prepared), KLT_MAX_PARALLEL_SUBMITS))) as pool:
         outcomes = list(pool.map(submit, prepared))
@@ -2254,7 +2234,7 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
         except HarnessError as exc:
             errors.append(f"{tag}: {exc}")
             continue
-        KLT_REPORTS.append((tag, report))
+        klt_reports.append((tag, report))
         group_vdds = ([vdd_group] if vdd_group is not None else supply_values(corners, supply_mode, supplies))
         for corner, temp, vdd in ((c, t, v) for c in group_corners for t in temps
                                   for v in (group_vdds if cart else [VDD_BY_CORNER[c]])):
@@ -2451,6 +2431,7 @@ def main(argv=None) -> int:
     t_start = time.monotonic()
 
     klt_jobs: list[dict] = []
+    klt_reports: list[tuple[str, dict]] = []
     klt_crosscheck = None
     pm_crosscheck = None
     fixcm_comparison = None
@@ -2460,13 +2441,13 @@ def main(argv=None) -> int:
         with tempfile.TemporaryDirectory(prefix="opamp-klt-") as req_tmp:
             run_klt_analyses(
                 klt_analyses, pdk, corners, temps, args.backend, Path(req_tmp),
-                log_dir, snapshot_run_dir, results, errors, klt_jobs, supply_mode, supplies,
+                log_dir, snapshot_run_dir, results, errors, klt_jobs, klt_reports, supply_mode, supplies,
             )
         if "tran_sr_icmr" in klt_analyses:
             icmr_rows = _icmr_rows_for_slew(results["icmr"], expected, errors)
             with tempfile.TemporaryDirectory(prefix="opamp-klt-sr-") as req_tmp:
                 run_tran_sr_icmr(pdk, corners, temps, args.backend, Path(req_tmp), log_dir, snapshot_run_dir,
-                                 results, errors, klt_jobs, supply_mode, supplies, icmr_rows,
+                                 results, errors, klt_jobs, klt_reports, supply_mode, supplies, icmr_rows,
                                  results.get("tran_sr"))
             sr_icmr_summary = tran_sr_icmr_summary(results["tran_sr_icmr"])
             if "tran_sr" not in analyses:
@@ -2574,7 +2555,7 @@ def main(argv=None) -> int:
             **({"klt": klt_version(), "klt_cmd": " ".join(KLT_CMD)} if klt_analyses else {}),
         },
         **({"klt_jobs": klt_jobs, "klt_crosscheck": klt_crosscheck} if klt_analyses else {}),
-        **({"spec_row_grading": spec_row_grading(KLT_REPORTS, results)} if KLT_REPORTS else {}),
+        **({"spec_row_grading": spec_row_grading(klt_reports, results)} if klt_reports else {}),
         **({"tran_step_pm_crosscheck": pm_crosscheck} if pm_crosscheck else {}),
         **({"swing_fixcm_comparison": fixcm_comparison} if fixcm_comparison is not None else {}),
         **({"tran_sr_icmr_summary": sr_icmr_summary} if sr_icmr_summary is not None else {}),
