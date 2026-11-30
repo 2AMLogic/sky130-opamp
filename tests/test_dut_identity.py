@@ -39,41 +39,35 @@ class CaptureTests(unittest.TestCase):
 
     def test_live_edit_after_capture_cannot_change_rendered_inputs(self):
         c = Campaign(self)
-        old = pvt.ACTIVE_DUT[0]
-        pvt.ACTIVE_DUT[0] = c.tmp / c.dut["snapshot_path"]
+        snapshot = c.tmp / c.dut["snapshot_path"]
 
         class P:
             variant = "sky130A"
 
-        try:
-            req, tag = pvt.build_klt_request("ac", None, None, P(), ["tt"], [27.0],
-                                             c.tmp / "req0", "local")
-            before = (req.parent / f"{tag}-body.spice").read_text()
-            c.live.write_text(NETLIST.replace("W=", "W=9", 1))  # mutate the live design
-            req2, tag2 = pvt.build_klt_request("ac", None, None, P(), ["tt"], [27.0],
-                                               c.tmp / "req1", "local")
-            after = (req2.parent / f"{tag2}-body.spice").read_text()
-            self.assertEqual(before, after)  # same rendered body after the edit
-            self.assertNotIn(str(c.live), after)
-            # the staged netlist is still the captured snapshot, byte for byte
-            self.assertEqual(di.sha256_file(req2.parent / "opamp_core.spice"), c.dut["sha256"])
-        finally:
-            pvt.ACTIVE_DUT[0] = old
+        req, tag = pvt.build_klt_request("ac", None, None, P(), ["tt"], [27.0],
+                                         c.tmp / "req0", "local", config=pvt.CampaignConfig(dut_path=snapshot))
+        before = (req.parent / f"{tag}-body.spice").read_text()
+        c.live.write_text(NETLIST.replace("W=", "W=9", 1))  # mutate the live design
+        req2, tag2 = pvt.build_klt_request("ac", None, None, P(), ["tt"], [27.0],
+                                           c.tmp / "req1", "local", config=pvt.CampaignConfig(dut_path=snapshot))
+        after = (req2.parent / f"{tag2}-body.spice").read_text()
+        self.assertEqual(before, after)  # same rendered body after the edit
+        self.assertNotIn(str(c.live), after)
+        # the staged netlist is still the captured snapshot, byte for byte
+        self.assertEqual(di.sha256_file(req2.parent / "opamp_core.spice"), c.dut["sha256"])
 
     def test_klt_request_uses_staged_snapshot_copy(self):
         c = Campaign(self)
-        old = pvt.ACTIVE_DUT[0]
-        pvt.ACTIVE_DUT[0] = c.tmp / c.dut["snapshot_path"]
-        try:
-            class P:
-                variant = "sky130A"
-            req, tag = pvt.build_klt_request("tran_step", None, None, P(), ["tt"], [27.0], c.tmp / "req", "local")
-            c.live.write_text("* edited live netlist\n")
-            body = (req.parent / f"{tag}-body.spice").read_text()
-            self.assertIn('.include "opamp_core.spice"', body)
-            self.assertEqual(di.sha256_file(req.parent / "opamp_core.spice"), c.dut["sha256"])
-        finally:
-            pvt.ACTIVE_DUT[0] = old
+        snapshot = c.tmp / c.dut["snapshot_path"]
+
+        class P:
+            variant = "sky130A"
+        req, tag = pvt.build_klt_request("tran_step", None, None, P(), ["tt"], [27.0], c.tmp / "req", "local",
+                                         config=pvt.CampaignConfig(dut_path=snapshot))
+        c.live.write_text("* edited live netlist\n")
+        body = (req.parent / f"{tag}-body.spice").read_text()
+        self.assertIn('.include "opamp_core.spice"', body)
+        self.assertEqual(di.sha256_file(req.parent / "opamp_core.spice"), c.dut["sha256"])
 
 
 class VerifyTests(unittest.TestCase):
