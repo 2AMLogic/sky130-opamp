@@ -167,6 +167,7 @@ BENCHES = {
     "noise": {"netlist": "noise.cir", "kind": "noise", "tag": "noise"},
 }
 
+
 def measurements(bench: str) -> list[dict]:
     m: list[dict] = []
     if bench.startswith("psrr"):
