@@ -261,9 +261,6 @@ class KltBenchTests(unittest.TestCase):
         self.assertEqual(req["batch"]["runner_version_check"], pvt.RUNNER_VERSION_CHECK[0])
 
     def test_icmr_request_is_one_per_corner_with_literal_midpoint(self):
-        groups = pvt.vdd_groups(list(pvt.DEFAULT_CORNERS))
-        self.assertEqual(sorted(groups), [1.62, 1.8, 1.98])
-        self.assertEqual(sorted(groups[1.8]), ["fs", "sf", "tt"])
         req, _b, tag = klt_request("icmr", None, 1.62, ["ss"])
         self.assertEqual(tag, "icmr-ss")
         self.assertEqual(req["corners"]["process"], ["ss"])
@@ -982,7 +979,7 @@ class CartesianSupplyTests(unittest.TestCase):
                 snap.mkdir()
                 logs.mkdir()
                 pvt.run_klt_analyses(["cmrr"], FakeKltPdk(), self.CORNERS, self.TEMPS, "batch",
-                                     Path(d) / "req", logs, snap, results, errors, jobs, mode, None)
+                                     Path(d) / "req", logs, snap, results, errors, jobs, [], mode, None)
         finally:
             pvt.run_klt_sim = real
         return results["cmrr"], errors
@@ -1158,11 +1155,17 @@ class FleetAnalysisTests(unittest.TestCase):
             trunc = self.write_waveform(Path(d) / "t.json", vin[:250], vout[:250])
             junk = Path(d) / "j.json"
             junk.write_text("{not json")
+            nan_vout = self.write_waveform(Path(d) / "nan.json", vin, vout[:100] + [float("nan")] + vout[101:])
+            no_vout = write_wave(Path(d) / "no_vout.json", {"v(sw)": [a / 1.8 for a in vin], "v(inp)": vin})
             wrong_supply = ok
             for label, wf in (("missing", str(Path(d) / "none.json")), ("none", None), ("short", short),
                               ("junk", str(junk))):
                 with self.subTest(label), self.assertRaises(sh.HarnessError):
                     pvt.dc_swing_row("tt", 27.0, {"artifacts": {"waveform": wf}, "status": "pass", "runtime_s": 1.0})
+            with self.assertRaisesRegex(sh.HarnessError, "non-finite waveform values"):
+                pvt.dc_swing_row("tt", 27.0, {"artifacts": {"waveform": nan_vout}, "status": "pass", "runtime_s": 1.0})
+            with self.assertRaisesRegex(sh.HarnessError, r"waveform lacks v\(out\)"):
+                pvt.dc_swing_row("tt", 27.0, {"artifacts": {"waveform": no_vout}, "status": "pass", "runtime_s": 1.0})
             with self.assertRaises(sh.HarnessError):  # sweep does not reach this corner's VDD
                 pvt.dc_swing_row("ff", 27.0, {"artifacts": {"waveform": trunc}, "status": "pass", "runtime_s": 1.0})
             with self.assertRaises(sh.HarnessError):  # 1.8 V sweep presented as the 1.98 V corner
@@ -1178,8 +1181,9 @@ class FleetAnalysisTests(unittest.TestCase):
             Path(out_dir).mkdir(parents=True, exist_ok=True)  # klt creates its outdir
             req = json.loads(Path(req_path).read_text())
             calls.append((req, bk))
-            kind = req["netlist"].split("-body")[0]  # ac / ac-iq / tran-sr / dc-swing
-            kind = {"ac": "ac", "ac-iq": "ac_iq", "tran-sr": "tran_sr", "dc-swing": "dc_swing"}[kind]
+            kind = req["netlist"].split("-body")[0]  # ac / ac-iq / tran-sr / dc-swing / icmr-<corner>[-<VDD>V]
+            kind = "icmr" if kind.startswith("icmr") else \
+                {"ac": "ac", "ac-iq": "ac_iq", "tran-sr": "tran_sr", "dc-swing": "dc_swing"}[kind]
             excl = {(e["process"], e["supply_v"]["vdd"]) for e in req.get("exclude", [])}
             units = []
             for c in req["corners"]["process"]:
@@ -1216,7 +1220,7 @@ class FleetAnalysisTests(unittest.TestCase):
         pvt.run_klt_sim = fake_klt
         try:
             pvt.run_klt_analyses(analyses, FakeKltPdk(), self.CORNERS, self.TEMPS, backend, d / "req", logs, snap,
-                                 results, errors, jobs, mode, None)
+                                 results, errors, jobs, [], mode, None)
         finally:
             pvt.run_klt_sim = real
         return results, errors, jobs, calls
@@ -1229,6 +1233,10 @@ class FleetAnalysisTests(unittest.TestCase):
             vals = {"i_vdd_a": -6e-5}
         elif kind == "tran_sr":
             vals = {"t20_rise": 1e-7, "t80_rise": 1.5e-7, "t80_fall": 5e-7, "t20_fall": 5.6e-7}
+        elif kind == "icmr":
+            vals = {"vid_mid_v": 1e-4, "vout_mid_v": 0.5 * vdd, "iq_mid_a": -6e-5, "k_mid": 1e-3}
+            for label in pvt.ICMR_CMRR_FLOORS_DB:
+                vals[f"lo_{label}"], vals[f"hi_{label}"] = 0.6, 1.3
         else:
             vals = {"vout_mid_v": 0.5 * vdd}
         return [{"name": k, "value": v} for k, v in vals.items()]
@@ -1270,6 +1278,29 @@ class FleetAnalysisTests(unittest.TestCase):
         # several supplies at the SAME process/temperature stay distinct rows
         tt27 = [r["vdd_v"] for r in results["tran_sr"] if (r["corner"], r["temp_c"]) == ("tt", 27.0)]
         self.assertEqual(sorted(tt27), [1.62, 1.8, 1.98])
+
+    def test_icmr_plan_is_one_process_per_request_in_both_supply_modes(self):
+        """The planner never groups a VDD's processes into one icmr request (the
+        fleet's 9-unit tt/sf/fs 1.8 V request stalled; see run_klt_analyses):
+        paired = one request per process at its tied VDD, cartesian = one per
+        (process, supply). A request built from a single corner (KltBenchTests)
+        cannot see a regression in this grouping."""
+        supplies = pvt.supply_values(self.CORNERS, "cartesian")
+        for mode, expected in (("paired", {(c, pvt.VDD_BY_CORNER[c]) for c in self.CORNERS}),
+                               ("cartesian", {(c, v) for c in self.CORNERS for v in supplies})):
+            with self.subTest(supply_mode=mode), tempfile.TemporaryDirectory() as d, self._armed():
+                results, errors, _jobs, calls = self._campaign(["icmr"], mode, tmp=d)
+            self.assertEqual(errors, [])
+            self.assertEqual(len(calls), len(expected))  # 5 paired / 15 cartesian requests
+            self.assertEqual({(c, v) for req, _bk in calls for c in req["corners"]["process"]
+                              for v in req["corners"]["supply_v"]["vdd"]}, expected)  # each pair once
+            for req, _bk in calls:
+                self.assertEqual(len(req["corners"]["process"]), 1)  # one process per request, never a VDD group
+                self.assertEqual(len(req["corners"]["supply_v"]["vdd"]), 1)
+                self.assertEqual(req["corners"]["temperature_c"], self.TEMPS)
+            self.assertEqual(len(results["icmr"]), len(expected) * len(self.TEMPS))  # 15 / 45 points
+            self.assertEqual({(r["corner"], r["temp_c"], r["vdd_v"]) for r in results["icmr"]},
+                             set(pvt.supply_points(self.CORNERS, self.TEMPS, mode)))
 
     def test_missing_metric_and_missing_unit_are_failures_not_zeros(self):
         def mutate(kind, u):
@@ -1324,6 +1355,9 @@ class FleetAnalysisTests(unittest.TestCase):
         self.assertTrue(all("no environment.remote" in e for e in errors))
 
     def test_capacity_refusal_is_retried_then_reported_never_run_locally(self):
+        import contextlib
+        import io
+
         attempts = []
 
         def refuse(req_path, out_dir, bk):
@@ -1338,13 +1372,49 @@ class FleetAnalysisTests(unittest.TestCase):
                 (dd / "snap").mkdir()
                 (dd / "logs").mkdir()
                 results, errors, jobs = {"ac": []}, [], []
-                pvt.run_klt_analyses(["ac"], FakeKltPdk(), self.CORNERS, self.TEMPS, "batch", dd / "req",
-                                     dd / "logs", dd / "snap", results, errors, jobs)
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    pvt.run_klt_analyses(["ac"], FakeKltPdk(), self.CORNERS, self.TEMPS, "batch", dd / "req",
+                                         dd / "logs", dd / "snap", results, errors, jobs, [])
         finally:
             pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = saved
         self.assertEqual(attempts, ["batch"] * 6)  # ac-iq and ac, 1 try + 2 retries each
         self.assertEqual(results["ac"], [])
         self.assertIn("BATCH_MAX_CONCURRENT_INSTANCES", errors[0])
+        # every wait is announced (issue #395): tag + retry count + duration, both requests
+        self.assertEqual(err.getvalue().count("fleet at capacity"), 4)
+        self.assertIn("ac-iq: fleet at capacity, retry 1/2 in 0s", err.getvalue())
+        self.assertIn("ac: fleet at capacity, retry 2/2 in 0s", err.getvalue())
+
+    def test_unrelated_submit_error_surfaces_on_first_attempt(self):
+        import contextlib
+        import io
+
+        attempts = []
+
+        def fail(req_path, out_dir, bk):
+            attempts.append(bk)
+            raise sh.HarnessError("klt sim died for an unrelated reason")
+
+        saved = (pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S)
+        pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = fail, 2, 0
+        try:
+            with tempfile.TemporaryDirectory() as d, self._armed():
+                dd = Path(d)
+                (dd / "snap").mkdir()
+                (dd / "logs").mkdir()
+                results, errors, jobs = {"ac": []}, [], []
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    pvt.run_klt_analyses(["ac"], FakeKltPdk(), self.CORNERS, self.TEMPS, "batch", dd / "req",
+                                         dd / "logs", dd / "snap", results, errors, jobs, [])
+        finally:
+            pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = saved
+        self.assertEqual(attempts, ["batch"] * 2)  # one attempt per request, no retries
+        self.assertEqual(results["ac"], [])
+        self.assertEqual(len(errors), 2)
+        self.assertTrue(all("unrelated reason" in e for e in errors))
+        self.assertNotIn("fleet at capacity", err.getvalue())
 
     def test_cli_fleet_and_netlist_flags(self):
         # issue #163: the default backend depends on $KLT_SIM_BACKEND -- pin it unset
@@ -1354,43 +1424,62 @@ class FleetAnalysisTests(unittest.TestCase):
             a = pvt.parse_args(["--fleet", "--netlist", "/x/cand.spice"])
             self.assertEqual((a.fleet, a.netlist), (True, "/x/cand.spice"))
 
-    def test_end_to_end_fleet_record_with_selected_netlist(self):
-        """main(): the default invocation (--netlist, no --fleet) writes a 45-unit
-        record via klt sim, snapshots the INPUT netlist, leaves the canonical
-        design untouched and never starts a local simulator (issue #278)."""
-        import hashlib
-        from unittest import mock
-
-        canon = pvt.DESIGN_NETLIST
-        canon_hash = hashlib.sha256(canon.read_bytes()).hexdigest()
+    def _run_fleet_main(self, root, argv, run_klt):
+        from contextlib import ExitStack
 
         class Pdk:
             matches_pin, variant, root, installed_commit = True, "sky130A", Path("/pdk"), "abc"
             pin = {"open_pdks_commit": "abc"}
             own_pin = {"rc_corner": {"choice": "typical"}}
 
+        with ExitStack() as stack:
+            for patch in fake_artifact_patches(root):
+                stack.enter_context(patch)
+            stack.enter_context(self._armed())
+            stack.enter_context(mock.patch.multiple(
+                pvt, REPO_ROOT=root, RECORDS_DIR=root / "records", SNAPSHOT_DIR=root / "snaps",
+                resolve_pdk=Pdk, klt_available=lambda: "/bin/klt", klt_version=lambda: "klt-test",
+                git_sha=lambda _r: "abc1234", run_klt_sim=run_klt, ACTIVE_DUT=[pvt.DESIGN_NETLIST],
+            ))
+            return pvt.main(argv)
+
+    def test_each_campaign_grades_only_its_own_slew_measurement(self):
+        argv = ["--analyses", "tran_sr", "--corners", "tt", "--temps", "27", "--backend", "batch"]
+        with tempfile.TemporaryDirectory() as d:
+            fake_klt = self._fake_klt(d)
+            for status in ("fail", "pass"):
+                def graded_report(req_path, out_dir, backend, status=status):
+                    report = fake_klt(req_path, out_dir, backend)
+                    report["status"] = report["corners"][0]["status"] = status
+                    report["measurements"] = [
+                        {"name": "sr_rise_v_per_us", "spec_row": "slew_rate", "status": status},
+                    ]
+                    return report
+
+                with self.subTest(status=status):
+                    root = Path(d) / status
+                    self.assertEqual(self._run_fleet_main(root, argv, graded_report), 0)
+                    record = json.loads(next((root / "records").glob("*.json")).read_text())
+                    self.assertEqual(len(record["klt_jobs"]), 1)
+                    self.assertEqual(record["matrix"]["n_runs"], 1)
+                    row = record["spec_row_grading"]["rows"]["slew_rate"]
+                    self.assertEqual((row["graded_measurement_points"], row["status"]), (1, status))
+
+    def test_end_to_end_fleet_record_with_selected_netlist(self):
+        """main(): the default invocation (--netlist, no --fleet) writes a 45-unit
+        record via klt sim, snapshots the INPUT netlist, leaves the canonical
+        design untouched and never starts a local simulator (issue #278)."""
+        import hashlib
+
+        canon = pvt.DESIGN_NETLIST
+        canon_hash = hashlib.sha256(canon.read_bytes()).hexdigest()
         with tempfile.TemporaryDirectory() as d:
             root = Path(d) / "repo"
             (root / "cand").mkdir(parents=True)
             cand = root / "cand" / "candidate.spice"
             cand.write_text("* candidate netlist, not the canonical design\n")
-            records, snaps = root / "records", root / "snaps"
-            patches = [
-                *fake_artifact_patches(root), mock.patch.object(pvt, "REPO_ROOT", root), mock.patch.object(pvt, "RECORDS_DIR", records),
-                mock.patch.object(pvt, "SNAPSHOT_DIR", snaps), mock.patch.object(pvt, "resolve_pdk", lambda: Pdk()),
-                mock.patch.object(pvt, "klt_available", lambda: "/bin/klt"),
-                mock.patch.object(pvt, "klt_version", lambda: "klt-test"), mock.patch.object(pvt, "git_sha", lambda _r: "abc1234"),
-                mock.patch.object(pvt, "run_klt_sim", self._fake_klt(Path(d))),
-                mock.patch.object(pvt, "ACTIVE_DUT", [canon]),
-            ]
-            (Path(d) / "dummy").mkdir()
-            with self._armed():
-                for p in patches:
-                    p.start()
-                try:
-                    rc = pvt.main(["--netlist", str(cand), "--backend", "batch"])
-                finally:
-                    mock.patch.stopall()
+            records = root / "records"
+            rc = self._run_fleet_main(root, ["--netlist", str(cand), "--backend", "batch"], self._fake_klt(d))
             self.assertEqual(rc, 0)
             rec = json.loads(next(records.glob("*.json")).read_text())
             self.assertEqual(rec["matrix"]["n_failed"], 0)
@@ -1711,7 +1800,7 @@ class SwingFixcmTests(unittest.TestCase):
         with mock.patch.object(pvt, "run_klt_sim", self._fake_klt(d, **kw)), \
                 FleetAnalysisTests._armed(self):
             pvt.run_klt_analyses(analyses, FakeKltPdk(), list(pvt.DEFAULT_CORNERS), [-40.0, 27.0, 125.0], "batch",
-                                 d / "req", d / "logs", d / "snap", results, errors, jobs)
+                                 d / "req", d / "logs", d / "snap", results, errors, jobs, [])
         return results, errors, jobs
 
     def test_campaign_rows_and_buffer_headroom_without_local_sim(self):
@@ -1923,7 +2012,7 @@ class DefaultKltDispatchTests(unittest.TestCase):
         klt_campaigns = []
 
         def fake_klt_campaign(analyses, pdk, corners, temps, backend, req_dir, log_dir,
-                              snapshot_run_dir, results, errors, klt_jobs,
+                              snapshot_run_dir, results, errors, klt_jobs, klt_reports,
                               supply_mode=pvt.DEFAULT_SUPPLY_MODE, supplies=None):
             klt_campaigns.append((list(analyses), backend))
             klt_jobs.append({"remote": {"job_id": f"j-{len(klt_campaigns)}"}, "backend": backend})
@@ -2235,6 +2324,62 @@ class IcmrAwareSlewTests(unittest.TestCase):
             pvt.ICMR_SR_STEPS.clear()
         summ = pvt.tran_sr_icmr_summary([row])
         self.assertEqual(summ["points"], 1)
+
+    # -- submission (issue #395: capacity waits logged like the main loop) ---
+    def _run_icmr_pass(self, run_klt):
+        """run_tran_sr_icmr over one usable TT point: run_klt_sim mocked, CAPACITY_* pinned, stderr captured."""
+        import contextlib
+        import io
+
+        saved = (pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S)
+        pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = run_klt, 2, 0
+        err = io.StringIO()
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                dd = Path(d)
+                (dd / "snap").mkdir()
+                (dd / "logs").mkdir()
+                results, errors, jobs = {"tran_sr_icmr": []}, [], []
+                icmr_rows = [{"corner": "tt", "temp_c": 27.0, "vdd_v": 1.8,
+                              "icmr_low_v": 0.3, "icmr_high_v": 1.5}]  # wide window: a usable step
+                with contextlib.redirect_stderr(err):
+                    pvt.run_tran_sr_icmr(FakeKltPdk(), ["tt"], [27.0], "batch", dd / "req", dd / "logs",
+                                         dd / "snap", results, errors, jobs, [], "paired", None, icmr_rows, [])
+        finally:
+            pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = saved
+            pvt.ICMR_SR_STEPS.clear()
+        return results, errors, err.getvalue()
+
+    def test_capacity_refusal_waits_are_logged_and_final_error_reported(self):
+        attempts = []
+
+        def refuse(req_path, out_dir, bk):
+            attempts.append(bk)
+            raise sh.HarnessError("batch backend failed: ... exceeds BATCH_MAX_CONCURRENT_INSTANCES=8")
+
+        results, errors, err = self._run_icmr_pass(refuse)
+        self.assertEqual(attempts, ["batch"] * 3)  # 1 try + 2 capacity retries, all on the fleet
+        self.assertEqual(results["tran_sr_icmr"], [])
+        self.assertEqual(len(errors), 1)
+        self.assertIn("BATCH_MAX_CONCURRENT_INSTANCES", errors[0])
+        # issue #395: every wait is announced -- tag, retry count, wait duration
+        self.assertEqual(err.count("fleet at capacity"), 2)
+        self.assertIn("tran-sr-icmr-tt-27C-1.8V: fleet at capacity, retry 1/2 in 0s", err)
+        self.assertIn("tran-sr-icmr-tt-27C-1.8V: fleet at capacity, retry 2/2 in 0s", err)
+
+    def test_unrelated_submit_error_surfaces_on_first_attempt(self):
+        attempts = []
+
+        def fail(req_path, out_dir, bk):
+            attempts.append(bk)
+            raise sh.HarnessError("klt sim died for an unrelated reason")
+
+        results, errors, err = self._run_icmr_pass(fail)
+        self.assertEqual(attempts, ["batch"])  # no retry on a non-capacity error
+        self.assertEqual(results["tran_sr_icmr"], [])
+        self.assertEqual(len(errors), 1)
+        self.assertIn("unrelated reason", errors[0])
+        self.assertNotIn("fleet at capacity", err)
 
 
 if __name__ == "__main__":

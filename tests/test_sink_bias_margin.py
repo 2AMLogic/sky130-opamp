@@ -1,6 +1,8 @@
 """Simulator-free tests for variants/sink_bias_margin.py and its committed netlists (issue #197)."""
 
+import contextlib
 import csv
+import io
 import json
 import re
 import sys
@@ -12,16 +14,7 @@ from _paths import EXP, load_module
 
 VAR = EXP / "variants"
 sbm = load_module("sink_bias_margin", VAR / "sink_bias_margin.py")
-
-
-def cards(text):
-    out = {}
-    for line in text.replace("\n+", " ").splitlines():
-        if line.startswith("XM"):
-            tok = line.split()
-            kv = dict(t.split("=") for t in tok if "=" in t)
-            out[tok[0]] = (tok[1:6], float(kv["W"]), float(kv["L"]), int(kv["m"]), int(kv["nf"]))
-    return out
+from _gmid import mos_cards
 
 
 class BiasMargin(unittest.TestCase):
@@ -29,10 +22,10 @@ class BiasMargin(unittest.TestCase):
         self.assertEqual(sbm.check(), [])
 
     def test_only_xmc_width_differs_and_canonical_verbatim(self):
-        base = cards(sbm.path("ic090").read_text())
-        canon = cards(sbm.CANON.read_text())
+        base = mos_cards(sbm.path("ic090").read_text())
+        canon = mos_cards(sbm.CANON.read_text())
         for tag in sbm.FRACTIONS:
-            c = cards(sbm.path(tag).read_text())
+            c = mos_cards(sbm.path(tag).read_text())
             for name, v in canon.items():
                 self.assertEqual(c[name], v, (tag, name))
             for name in c:
@@ -40,10 +33,10 @@ class BiasMargin(unittest.TestCase):
                     self.assertEqual(c[name], base[name], (tag, name))
 
     def test_original_matches_signal_dependent_sink_widths(self):
-        orig = cards((VAR / "signal-dependent-sink.spice").read_text())
-        new = cards(sbm.path(sbm.ORIGINAL).read_text())
+        orig = mos_cards((VAR / "signal-dependent-sink.spice").read_text())
+        new = mos_cards(sbm.path(sbm.ORIGINAL).read_text())
         for name in ("XMP6C", "XMA", "XMA2", "XMC", "XMD", "XMS"):
-            self.assertAlmostEqual(orig[name][1], new[name][1], places=6)
+            self.assertAlmostEqual(orig[name].width, new[name].width, places=6)
 
     def test_margins_ordered_and_grid_legal(self):
         w = [sbm.widths(f)["p_ic"] for f in sbm.FRACTIONS.values()]
@@ -66,6 +59,42 @@ class BiasMargin(unittest.TestCase):
         a, b = sbm.static_rows(rep)
         self.assertTrue(a["ok"] and a["railed"] and a["boost_flag"])
         self.assertFalse(b["ok"])
+
+
+class FleetCliTests(unittest.TestCase):
+    """`static` must reject the mc-only fleet flags, not silently ignore them (issue #400)."""
+
+    def _dispatch(self, argv):
+        seen = {}
+
+        def fake_fleet(a, mc):
+            seen["args"], seen["mc"] = a, mc
+            return 0
+
+        with mock.patch.object(sbm, "cmd_fleet", fake_fleet):
+            rc = sbm.main(argv)
+        return rc, seen["args"], seen["mc"]
+
+    def test_static_rejects_each_mc_only_flag(self):
+        for flag, val in (("--n", "5"), ("--seed-offset", "9"), ("--corner", "ss"), ("--temp", "-40")):
+            with self.subTest(flag=flag):
+                with contextlib.redirect_stderr(io.StringIO()), \
+                        mock.patch.object(sbm, "cmd_fleet", lambda *_, **__: 0):
+                    with self.assertRaises(SystemExit) as cm:
+                        sbm.main(["static", "--tag", "ic075", flag, val])
+                self.assertEqual(cm.exception.code, 2)
+
+    def test_static_dispatches_without_the_mc_only_attributes(self):
+        rc, a, mc = self._dispatch(["static", "--tag", "ic075"])
+        self.assertEqual((rc, mc), (0, False))
+        for attr in ("n", "seed_offset", "corner", "temp"):
+            self.assertFalse(hasattr(a, attr), attr)
+
+    def test_mc_still_accepts_all_four_options(self):
+        rc, a, mc = self._dispatch(["mc", "--tag", "ic075", "--n", "5", "--seed-offset", "9",
+                                    "--corner", "ss", "--temp", "-40"])
+        self.assertEqual((rc, mc), (0, True))
+        self.assertEqual((a.n, a.seed_offset, a.corner, a.temp), (5, 9, "ss", -40.0))
 
 
 class ReportAndAccountingTests(unittest.TestCase):
@@ -275,7 +304,7 @@ class EvidenceValidationTests(unittest.TestCase):
         self.assertTrue(any("ac-body.spice differs from canonical" in p for p in probs), probs)
 
     def test_icmr_aware_steps_masked_only_and_checked_against_record(self):
-        snap = self.rep.SNAP
+        snap = EXP / "netlist-snapshots"
         name = "tran-sr-icmr-sf-125C-1.8V-body.spice"
         a = (snap / "20261011-201913-046fe81-7c5771" / name).read_text()
         b = (snap / self.IC075_S2 / name).read_text()
