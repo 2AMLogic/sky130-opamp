@@ -280,6 +280,39 @@ class Collation(unittest.TestCase):
             finally:
                 COL.REC = old
 
+    def test_merge_refuses_a_directory_at_a_csv_path_but_not_an_absent_one(self):
+        with tempfile.TemporaryDirectory() as td:
+            recdir = Path(td)
+            write_record(recdir, "r1", "1.01", "1.0")
+            old = COL.REC
+            COL.REC = recdir
+            try:
+                target = recdir / f"r1-{COL.SUFFIX_BY_ANALYSIS[COL.ANALYSES[0]]}.csv"
+                target.unlink()
+                merged, _, _ = COL.merge([("r1", "paired")])  # absent: no units
+                self.assertEqual(merged[COL.ANALYSES[0]], {})
+                target.mkdir()
+                with self.assertRaisesRegex(COL.CollateError, "not a regular file"):
+                    COL.merge([("r1", "paired")])
+            finally:
+                COL.REC = old
+
+    def test_merge_refuses_a_row_longer_than_its_header_as_collate_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            recdir = Path(td)
+            for rid in ("r1", "r2"):
+                write_record(recdir, rid, "1.01", "1.0")
+            suffix = COL.SUFFIX_BY_ANALYSIS["dc_swing"]
+            (recdir / f"r2-{suffix}.csv").write_text(
+                "corner,temp_c,vdd_v,vpp_v,elapsed_s\nss,-40.0,1.62,1.01,1.0,extra\n")
+            old = COL.REC
+            COL.REC = recdir
+            try:
+                with self.assertRaisesRegex(COL.CollateError, "r2: .*row 1 has more fields"):
+                    COL.merge([("r1", "paired"), ("r2", "paired")])
+            finally:
+                COL.REC = old
+
     def test_validate_refuses_a_legacy_record_without_a_dut_block(self):
         # An unverified record is refused by name, not by a raw KeyError (issue #426 drift 3).
         with tempfile.TemporaryDirectory() as td:

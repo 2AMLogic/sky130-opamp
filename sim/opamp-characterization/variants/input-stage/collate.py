@@ -82,7 +82,7 @@ def merge(ids: list[tuple[str, str]]) -> tuple[dict, list[dict], list[str]]:
         rec = load_record(rid)
         failed += [f"{rid}: {e.split(':')[0]}" for e in rec.get("errors", [])]
         for a in ANALYSES:
-            rows = _records.unique_rows(_records.read_csv(REC, rid, SUFFIX_BY_ANALYSIS[a]),
+            rows = _records.unique_rows(_records.read_csv(REC, rid, SUFFIX_BY_ANALYSIS[a], exc=CollateError),
                                         point_key, f"{rid} {a}", exc=CollateError)
             for k, r in rows.items():
                 if role == "added" and k not in ADDED_KEYS:

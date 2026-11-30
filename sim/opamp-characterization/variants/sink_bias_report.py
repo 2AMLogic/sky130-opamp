@@ -85,7 +85,7 @@ def key(r):
 
 
 def read(rid, suffix=None):
-    return _records.read_csv(REC, rid, suffix)
+    return _records.read_csv(REC, rid, suffix, exc=SystemExit)
 
 
 def fl(x):

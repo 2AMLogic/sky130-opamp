@@ -44,17 +44,25 @@ def fmt_point(k):
     return f"{k[0].upper()}/{k[1]:g}C/{k[2]:g}V"
 
 
-def read_csv(records_dir, rid, suffix=None):
+def read_csv(records_dir, rid, suffix=None, *, exc=RecordError):
     """Rows of `<rid>[-suffix].csv` under `records_dir`.
 
     An absent file is "no units", never an error: a record whose every unit
-    failed writes none, and the record's own `errors` carry that.
+    failed writes none, and the record's own `errors` carry that. A path that
+    exists but is not a regular file, or a row with more fields than the header,
+    is refused with `exc` naming the path, never read as "no units".
     """
     path = Path(records_dir) / (f"{rid}-{suffix}.csv" if suffix else f"{rid}.csv")
-    if not path.is_file():
+    if not path.exists():
         return []
+    if not path.is_file():
+        raise exc(f"{rid}: {path} exists but is not a regular file")
     with open(path, newline="") as fh:
-        return list(csv.DictReader(fh))
+        rows = list(csv.DictReader(fh))
+    for i, r in enumerate(rows, 1):
+        if None in r:
+            raise exc(f"{rid}: {path} row {i} has more fields than its header")
+    return rows
 
 
 def no_repeats(ids, where, *, exc=RecordError):
