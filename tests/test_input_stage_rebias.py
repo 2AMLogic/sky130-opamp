@@ -19,6 +19,18 @@ ISR = load_module("input_stage_rebias", VAR / "input-stage" / "input_stage_rebia
 COL = load_module("input_stage_collate", VAR / "input-stage" / "collate.py")
 from _gmid import mos_cards
 
+SS40 = ("ss", -40.0, 1.62)
+
+
+def write_record(recdir, rid, vpp, elapsed):
+    """Synthetic record: the SS/-40C/1.62V point in dc_swing only; every other analysis is empty."""
+    (recdir / f"{rid}.json").write_text(json.dumps({"errors": []}))
+    for a in COL.ANALYSES:
+        want = ["corner", "temp_c", "vdd_v"] + (["vpp_v"] if a == "dc_swing" else [])
+        with open(recdir / f"{rid}-{COL.SUFFIX_BY_ANALYSIS[a]}.csv", "w") as fh:
+            fh.write(",".join(want + ["elapsed_s"]) + "\n")
+            fh.write(f"ss,-40.0,1.62,{vpp},{elapsed}\n" if a == "dc_swing" else "")
+
 
 class VariantNetlist(unittest.TestCase):
     def test_committed_file_matches_generator(self):
@@ -222,26 +234,71 @@ class Collation(unittest.TestCase):
                 COL.REC = old
 
     def test_merge_replicate_agreement_and_conflict(self):
-        base = [{"corner": "ss", "temp_c": -40.0, "vdd_v": 1.62, "vpp_v": "1.01", "elapsed_s": "1"}]
         with tempfile.TemporaryDirectory() as td:
             recdir = Path(td)
             for rid, vpp in (("r1", "1.01"), ("r2", "1.01"), ("r3", "1.02")):
-                (recdir / f"{rid}.json").write_text(json.dumps({"errors": []}))
-                for a in COL.ANALYSES:
-                    want = ["corner", "temp_c", "vdd_v"] + (["vpp_v"] if a == "dc_swing" else [])
-                    with open(recdir / f"{rid}-{COL.SUFFIX_BY_ANALYSIS[a]}.csv", "w") as fh:
-                        fh.write(",".join(want + ["elapsed_s"]) + "\n")
-                        fh.write(f"ss,-40.0,1.62,{vpp},2\n" if a == "dc_swing" else "")
+                write_record(recdir, rid, vpp, "2")
             old = COL.REC
             COL.REC = recdir
             try:
                 merged, log, _ = COL.merge([("r1", "paired"), ("r2", "paired")])
-                self.assertTrue(any("agreeing replicate" in l for l in log))
-                self.assertEqual(merged["dc_swing"][("ss", -40.0, 1.62)]["_records"], ["r1", "r2"])
+                self.assertEqual(log, [{"table": "dc_swing", "key": SS40, "selected": "r2",
+                                        "replicates": ["r1"]}])
+                self.assertEqual(merged["dc_swing"][SS40]["_records"], ["r1", "r2"])
                 with self.assertRaises(COL.CollateError):
                     COL.merge([("r1", "paired"), ("r3", "paired")])
             finally:
                 COL.REC = old
+
+    def test_merge_selects_the_last_listed_row_of_agreeing_replicates(self):
+        # Only elapsed_s may differ between replicates, so it is the one column that shows
+        # which record's row was selected: the record listed last (issue #426 drift 1).
+        with tempfile.TemporaryDirectory() as td:
+            recdir = Path(td)
+            write_record(recdir, "r1", "1.01", "1.0")
+            write_record(recdir, "r2", "1.01", "9.5")
+            old = COL.REC
+            COL.REC = recdir
+            try:
+                merged, _, _ = COL.merge([("r1", "paired"), ("r2", "paired")])
+            finally:
+                COL.REC = old
+            row = merged["dc_swing"][SS40]
+            self.assertEqual(row["elapsed_s"], "9.5")
+            self.assertEqual(row["_records"], ["r1", "r2"])
+
+    def test_merge_refuses_a_record_listed_twice(self):
+        # A record id is never a replicate of itself (issue #426 drift 2).
+        with tempfile.TemporaryDirectory() as td:
+            recdir = Path(td)
+            write_record(recdir, "r1", "1.01", "1.0")
+            old = COL.REC
+            COL.REC = recdir
+            try:
+                with self.assertRaisesRegex(COL.CollateError, "r1 listed more than once"):
+                    COL.merge([("r1", "paired"), ("r1", "paired")])
+            finally:
+                COL.REC = old
+
+    def test_validate_refuses_a_legacy_record_without_a_dut_block(self):
+        # An unverified record is refused by name, not by a raw KeyError (issue #426 drift 3).
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "v.spice").write_text("XM1 d g s b sky130_fd_pr__nfet_01v8 L=1 W=1 nf=1 m=1\n")
+            recdir = root / "records"
+            recdir.mkdir()
+            (recdir / "r1.json").write_text(json.dumps({"errors": []}))
+            man = {"variant": {"netlist": "v.spice", "sha256": COL.dut_identity.sha256_file(root / "v.spice"),
+                               "ids": {"runs": [{"id": "r1", "points": "paired"}]}},
+                   "canonical": {"sha256": "sha256:c", "ids": {"runs": []},
+                                 "swing_fixcm": {"sha256": "sha256:f", "ids": []}}}
+            old = COL.REC, COL.REPO
+            COL.REC, COL.REPO = recdir, root
+            try:
+                with self.assertRaisesRegex(COL.CollateError, "r1: DUT hash None != expected"):
+                    COL.validate(man)
+            finally:
+                COL.REC, COL.REPO = old
 
 
 class ReportFacts(unittest.TestCase):

@@ -11,10 +11,11 @@ issue requires, and the per-row verdict inputs against the ratified bounds.
 Points are keyed by the full (corner, temp_c, vdd_v) tuple owned by
 sim/lib/point_identity.py; every measured column of a key measured in two
 records must agree exactly (only elapsed_s may differ) and the record listed
-last wins -- the same replicate policy as variants/sink_bias_report.py. A
-record cited for the two added tuples contributes only those tuples, so a
-cartesian baseline never floods the paired view. Failed units are listed,
-never dropped. Any validation failure aborts before a table is printed.
+last wins -- variants/_records.py, the one replicate policy this script and
+variants/sink_bias_report.py both run (issue #426). A record cited for the two
+added tuples contributes only those tuples, so a cartesian baseline never
+floods the paired view. Failed units are listed, never dropped. Any validation
+failure aborts before a table is printed.
 
     python3 collate.py            # write report.out.md (and echo it)
     python3 collate.py --check    # exit 1 if report.out.md is not current
@@ -22,7 +23,6 @@ never dropped. Any validation failure aborts before a table is printed.
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import sys
 from pathlib import Path
@@ -34,13 +34,14 @@ REPO = VARIANTS.parent.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "lib"))
 sys.path.insert(0, str(VARIANTS))
 import _gmid
+import _records  # noqa: E402  (variants/_records.py: shared record + replicate policy)
 import compare  # noqa: E402  (variants/compare.py: METRICS + report tables)
 import dut_identity  # noqa: E402
+from _records import fmt_point  # noqa: E402
 from point_identity import point_key  # noqa: E402
 
 MANIFEST = HERE / "records.json"
 REPORT = HERE / "report.out.md"
-RUN_COLS = {"elapsed_s"}
 ADDED_KEYS = {("sf", -40.0, 1.62), ("fs", -40.0, 1.62)}
 NAMED_CALLOUTS = (("ss", -40.0, 1.62), ("sf", -40.0, 1.62), ("fs", -40.0, 1.62))
 SWING_TGT_VPP = 1.464 - 0.072          # ratified output-swing window, Vpp
@@ -60,10 +61,6 @@ class CollateError(ValueError):
     """Records cannot be collated (provenance, identity or replicate failure)."""
 
 
-def fmt_pt(k):
-    return f"{k[0].upper()}/{k[1]:g}C/{k[2]:g}V"
-
-
 def load_record(rid: str) -> dict:
     path = REC / f"{rid}.json"
     try:
@@ -72,62 +69,27 @@ def load_record(rid: str) -> dict:
         raise CollateError(f"cannot read record {rid}: {e}")
 
 
-def read_csv(rid: str, suffix: str) -> list[dict]:
-    path = REC / f"{rid}-{suffix}.csv"
-    if not path.is_file():
-        return []
-    with open(path, newline="") as fh:
-        return list(csv.DictReader(fh))
-
-
-def key_rows(rows: list[dict], source: str) -> dict:
-    out, seen = {}, set()
-    for i, r in enumerate(rows, 2):
-        try:
-            k = point_key(r)
-        except (KeyError, TypeError, ValueError) as e:
-            raise CollateError(f"{source} row {i}: unusable point identity: {e}")
-        if k in seen:
-            raise CollateError(f"{source}: duplicate point {fmt_pt(k)}")
-        seen.add(k)
-        out[k] = r
-    return out
-
-
-def merge(ids: list[tuple[str, str]]) -> tuple[dict, list[str], list[str]]:
-    """Merge (rid, role) rows per analysis with the replicate policy.
+def merge(ids: list[tuple[str, str]]) -> tuple[dict, list[dict], list[str]]:
+    """Merge (rid, role) rows per analysis with the shared replicate policy.
 
     role 'added' restricts a record to the two added tuples; role 'paired'
     drops them. Returns (analysis -> key -> row, replicate log, failed units).
     """
+    _records.no_repeats([rid for rid, _ in ids], "collate", exc=CollateError)
     merged: dict[str, dict] = {a: {} for a in ANALYSES}
     log, failed = [], []
     for rid, role in ids:
         rec = load_record(rid)
         failed += [f"{rid}: {e.split(':')[0]}" for e in rec.get("errors", [])]
         for a in ANALYSES:
-            rows = key_rows(read_csv(rid, SUFFIX_BY_ANALYSIS[a]), f"{rid} {a}")
+            rows = _records.unique_rows(_records.read_csv(REC, rid, SUFFIX_BY_ANALYSIS[a]),
+                                        point_key, f"{rid} {a}", exc=CollateError)
             for k, r in rows.items():
                 if role == "added" and k not in ADDED_KEYS:
                     continue
                 if role == "paired" and k in ADDED_KEYS:
                     continue
-                if k in merged[a]:
-                    old = merged[a][k]
-                    for col in set(old) | set(r):
-                        if col in RUN_COLS or col == "_records":
-                            continue
-                        if old.get(col) != r.get(col):
-                            raise CollateError(
-                                f"conflicting replicate {a} {fmt_pt(k)} column {col}: "
-                                f"{old.get(col)!r} != {r.get(col)!r} "
-                                f"(records {old['_records'][-1]} vs {rid})")
-                    old["_records"].append(rid)
-                    log.append(f"{a} {fmt_pt(k)}: selected {rid} (agreeing replicate "
-                               f"of {'/'.join(old['_records'][:-1])})")
-                else:
-                    r["_records"] = [rid]
-                    merged[a][k] = r
+                _records.reconcile(merged[a], k, r, rid, a, log, exc=CollateError)
     return merged, log, failed
 
 
@@ -146,14 +108,7 @@ def validate(manifest: dict) -> list[str]:
     for role, sha, entries in roles:
         for e in entries:
             rid = e["id"]
-            rec = load_record(rid)
-            state, problems = dut_identity.verify_record_dut(rec, REPO)
-            if problems:
-                raise CollateError(f"{rid}: " + "; ".join(problems))
-            got = rec["dut"]["sha256"]
-            if got != sha:
-                raise CollateError(f"{rid}: cited as {role} but its DUT "
-                                   f"hash is {got}, expected {sha}")
+            _records.check_dut(rid, load_record(rid), sha, REPO, exc=CollateError)
             lines.append(f"- {rid} ({role}, {e['points']} points): DUT {sha[:16]}… snapshot verified")
     lines.append(f"- variant netlist on disk hashes to the declared {var['sha256'][:16]}…")
     return lines
@@ -202,7 +157,8 @@ def build(manifest: dict) -> str:
     A("")
     A("Replicate log:")
     for e in cand_log + base_log:
-        A(f"- {e}")
+        A(f"- {e['table']} {fmt_point(e['key'])}: selected {e['selected']} (agreeing replicate "
+          f"of {'/'.join(e['replicates'])})")
     if not (cand_log or base_log):
         A("- none")
     A("")
@@ -221,7 +177,7 @@ def build(manifest: dict) -> str:
     for k in sorted(set(cand["icmr"]) | set(base["icmr"])):
         c, b = cand["icmr"].get(k), base["icmr"].get(k)
         if c and b:
-            A(f"| {fmt_pt(k)} | {float(c['icmr_low_v']):.4f} | {float(b['icmr_low_v']):.4f} "
+            A(f"| {fmt_point(k)} | {float(c['icmr_low_v']):.4f} | {float(b['icmr_low_v']):.4f} "
               f"| {float(c['icmr_low_v'])-float(b['icmr_low_v']):+.4f} "
               f"| {float(c['icmr_high_v']):.4f} | {float(b['icmr_high_v']):.4f} "
               f"| {float(c['icmr_high_v'])-float(b['icmr_high_v']):+.4f} "
@@ -230,7 +186,7 @@ def build(manifest: dict) -> str:
               f"| {c['covers_target_window']} | {b['covers_target_window']} "
               f"| {c['covers_0v73']} | {b['covers_0v73']} |")
         else:
-            A(f"| {fmt_pt(k)} | " + "unmatched" + " |")
+            A(f"| {fmt_point(k)} | " + "unmatched" + " |")
     A("")
 
     A("## Fixed-common-mode swing (vs the #181 attribution record — DISCLOSED DUT")
@@ -244,13 +200,13 @@ def build(manifest: dict) -> str:
     for k in sorted(set(cand["swing_fixcm"]) | set(fix["swing_fixcm"])):
         c, b = cand["swing_fixcm"].get(k), fix["swing_fixcm"].get(k)
         if c and b:
-            A(f"| {fmt_pt(k)} | {float(c['out_width_v']):.4f} | {float(b['out_width_v']):.4f} "
+            A(f"| {fmt_point(k)} | {float(c['out_width_v']):.4f} | {float(b['out_width_v']):.4f} "
               f"| {float(c['out_width_v'])-float(b['out_width_v']):+.4f} "
               f"| {float(c['out_width_v_40db']):.4f} | {float(b['out_width_v_40db']):.4f} "
               f"| {float(c['out_width_v_40db'])-float(b['out_width_v_40db']):+.4f} "
               f"| {c['low_stop']}/{c['high_stop']} | {b['low_stop']}/{b['high_stop']} |")
         else:
-            A(f"| {fmt_pt(k)} | unmatched |")
+            A(f"| {fmt_point(k)} | unmatched |")
     A("")
 
     A("## ICMR-aware vs standard fall slew (diagnostic; never merged into the row)")
@@ -268,7 +224,7 @@ def build(manifest: dict) -> str:
         if float(std) != float(std):  # NaN: retry campaign had no tran_sr unit
             std = cand["tran_sr"][k]["sr_fall_v_per_us"]
             mark = "*"
-        A(f"| {fmt_pt(k)} | {float(std):.3f}{mark} "
+        A(f"| {fmt_point(k)} | {float(std):.3f}{mark} "
           f"| {float(c['fall_sr_claim_v_per_us']):.3f} "
           f"| {float(c['fall_sr_claim_v_per_us'])/float(std):.3f} | {c['verdict']} |")
     A("")
@@ -280,11 +236,11 @@ def build(manifest: dict) -> str:
     for k in NAMED_CALLOUTS:
         c, b = cand["dc_swing"].get(k), base["dc_swing"].get(k)
         if not (c and b):
-            A(f"| {fmt_pt(k)} | unmatched |")
+            A(f"| {fmt_point(k)} | unmatched |")
             continue
         vpp = float(c["vpp_v"])
         base_vpp = float(b["vpp_v"])
-        A(f"| {fmt_pt(k)} | {float(b['vout_min_v']):.4f}–{float(b['vout_max_v']):.4f} "
+        A(f"| {fmt_point(k)} | {float(b['vout_min_v']):.4f}–{float(b['vout_max_v']):.4f} "
           f"| {float(c['vout_min_v']):.4f}–{float(c['vout_max_v']):.4f} "
           f"| {base_vpp:.4f} | {vpp:.4f} | {vpp-base_vpp:+.4f} | {vpp/SWING_TGT_VPP:.1%} |")
     A("")
@@ -297,7 +253,7 @@ def build(manifest: dict) -> str:
         cs, bs = cand["tran_sr"].get(k), base["tran_sr"].get(k)
         ci = cand["tran_sr_icmr"].get(k)
         if not (cs and bs):
-            A(f"| {fmt_pt(k)} | unmatched |")
+            A(f"| {fmt_point(k)} | unmatched |")
             continue
         base_sr = float(bs["sr_fall_v_per_us"])
         cand_sr = float(cs["sr_fall_v_per_us"])
@@ -305,7 +261,7 @@ def build(manifest: dict) -> str:
         gap = SR_TGT_V_US - base_sr
         recovered = f"{delta/gap:.1%}" if gap > 0 else "—"
         inwin = f"{float(ci['fall_sr_claim_v_per_us']):.3f}" if ci else "—"
-        A(f"| {fmt_pt(k)} | {base_sr:.3f} | {cand_sr:.3f} | {delta:+.3f} | {recovered} | {inwin} |")
+        A(f"| {fmt_point(k)} | {base_sr:.3f} | {cand_sr:.3f} | {delta:+.3f} | {recovered} | {inwin} |")
     A("")
 
     A("## Verdict inputs against the ratified bounds (all rows, worse included)")
@@ -331,8 +287,8 @@ def build(manifest: dict) -> str:
         cv, ck = worst(src, col, mode)
         bv, bk = worst(bsrc, col, mode)
         tagv = f", bound {desc}" if bound else ""
-        A(f"- **{label}** [{unit}] worst cand {cv*scale:.4g} @ {fmt_pt(ck)} vs base "
-          f"{bv*scale:.4g} @ {fmt_pt(bk)}{tagv}")
+        A(f"- **{label}** [{unit}] worst cand {cv*scale:.4g} @ {fmt_point(ck)} vs base "
+          f"{bv*scale:.4g} @ {fmt_point(bk)}{tagv}")
     pq98c, _ = worst({k: r for k, r in c_ac.items() if k[2] == 1.98}, "pq_w", max)
     pq98b, _ = worst({k: r for k, r in b_ac.items() if k[2] == 1.98}, "pq_w", max)
     pq18c, _ = worst({k: r for k, r in c_ac.items() if k[2] == 1.8}, "pq_w", max)
@@ -340,8 +296,8 @@ def build(manifest: dict) -> str:
     A(f"- Quiescent power @ 1.98 V: cand {pq98c*1e6:.4g} uW vs base {pq98b*1e6:.4g} uW "
       f"(estimate {PQ_TGT_98V_UW} uW); @ 1.8 V: cand {pq18c*1e6:.4g} uW vs base "
       f"{pq18b*1e6:.4g} uW (estimate {PQ_TGT_18V_UW} uW)")
-    pm_bad = [fmt_pt(k) for k in sorted(c_ac) if float(c_ac[k]["phase_margin_deg"]) < PM_MIN_DEG]
-    pm_bad_b = [fmt_pt(k) for k in sorted(b_ac) if float(b_ac[k]["phase_margin_deg"]) < PM_MIN_DEG]
+    pm_bad = [fmt_point(k) for k in sorted(c_ac) if float(c_ac[k]["phase_margin_deg"]) < PM_MIN_DEG]
+    pm_bad_b = [fmt_point(k) for k in sorted(b_ac) if float(b_ac[k]["phase_margin_deg"]) < PM_MIN_DEG]
     A(f"- Phase margin below {PM_MIN_DEG:g}°: cand {len(pm_bad)}/{len(c_ac)} points"
       + (f" ({', '.join(pm_bad)})" if pm_bad else "")
       + f"; base {len(pm_bad_b)}/{len(b_ac)}" + (f" ({', '.join(pm_bad_b)})" if pm_bad_b else ""))

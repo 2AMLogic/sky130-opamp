@@ -9,6 +9,10 @@ owner the spec CI gate and variants/compare.py use, so a row this report accepts
 accept (issue #291). A row with a blank corner or a nonfinite temp/supply is refused with its row
 number rather than keyed silently. Failed/missing units are listed, never dropped.
 
+Record reading, point keying, replicate reconciliation, the DUT check and the
+point rendering are variants/_records.py, shared with input-stage/collate.py
+(issue #426); this module's wrappers only bind them to SystemExit.
+
 Evidence validation (every record, before any of its rows is used):
 
 * DUT identity. The record JSON's DUT hash must equal the variant file (or, for the canonical
@@ -39,7 +43,6 @@ Evidence validation (every record, before any of its rows is used):
 """
 from __future__ import annotations
 
-import csv
 import json
 import math
 import re
@@ -52,7 +55,9 @@ REC = REPO / "sim" / "opamp-characterization" / "records"
 MANIFEST = HERE / "bias-margin" / "records.json"
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "sim" / "lib"))
+import _records  # noqa: E402  (variants/_records.py: shared record + replicate policy)
 import dut_identity  # noqa: E402
+from _records import fmt_point  # noqa: E402
 from point_identity import IDENTITY_EXC, point_key  # noqa: E402
 from sink_bias_margin import STATIC_BOOST_LIMIT_A  # noqa: E402
 
@@ -63,7 +68,6 @@ SLEW_POINTS = ("TT/27", "SS/-40")
 GAIN_MIN_DB, PM_MIN_DEG = 60.0, 60.0
 FALL_GAIN_TT_MIN, FALL_GAIN_SS_MIN = 1.5, 0.5   # V/us over canonical (PLAN.md screening condition 4)
 PVT_TABLES = ("ac", "tran-sr", "tran-sr-icmr", "icmr", "dc-swing")
-RUN_COLS = {"elapsed_s"}   # per-run timing, not a measurement: may differ between replicates
 PDK_FIELDS = ("variant", "installed_commit", "pinned_commit", "matches_pin", "rc_corner")
 BENCH_FIELDS = ("cl_f", "ibias_a", "supply_mode", "vdd_by_corner")
 ICMR_BODY_RE = re.compile(r"^tran-sr-icmr-([a-z]+)-(-?[0-9.]+)C-([0-9.]+)V-body\.spice$")
@@ -81,11 +85,7 @@ def key(r):
 
 
 def read(rid, suffix=None):
-    p = REC / (f"{rid}-{suffix}.csv" if suffix else f"{rid}.csv")
-    if not p.exists():
-        return []
-    with open(p, newline="") as fh:
-        return list(csv.DictReader(fh))
+    return _records.read_csv(REC, rid, suffix)
 
 
 def fl(x):
@@ -102,57 +102,21 @@ def read_meta(rid):
 
 def check_dut(rid, meta, expect_sha, kind=None, tag=None):
     """Refuse a record that is not the expected DUT or whose captured snapshot is not intact."""
-    sha = (meta.get("dut") or {}).get("sha256")
-    if sha != expect_sha:
-        raise SystemExit(f"{rid}: DUT hash {sha} != expected {expect_sha}")
-    state, problems = dut_identity.verify_record_dut(meta, REPO)
-    if state != dut_identity.VERIFIED or problems:
-        raise SystemExit(f"{rid}: DUT snapshot not verified ({state}): {'; '.join(problems)}")
-    for field, want in (("kind", kind), ("tag", tag)):
-        if want is not None and meta.get(field) != want:
-            raise SystemExit(f"{rid}: {field} {meta.get(field)!r} != expected {want!r}")
+    _records.check_dut(rid, meta, expect_sha, REPO, kind=kind, tag=tag, exc=SystemExit)
 
 
 def unique_rows(rows, kfn, where):
-    """Key rows; a key that repeats inside one record is an error, never last-row-wins.
-
-    A row whose measurement key is unusable (blank corner, nonfinite or missing
-    temp_c/vdd_v) is refused with its row number, so a malformed row can no
-    longer reach a generated bias-margin table unremarked (issue #291).
-    """
-    out = {}
-    for i, r in enumerate(rows, 1):
-        try:
-            k = kfn(r)
-        except IDENTITY_EXC as e:
-            raise SystemExit(f"{where}: row {i} has no usable measurement key: {e!r}")
-        if k in out:
-            raise SystemExit(f"{where}: duplicate measurement key {k} within one record")
-        out[k] = r
-    return out
+    """Key rows; a key that repeats inside one record is an error, never last-row-wins."""
+    return _records.unique_rows(rows, kfn, where, exc=SystemExit)
 
 
 def reconcile(tbl, k, row, rid, where, log):
     """Replicate-agreement policy for one key seen in a further, distinct record (see module doc)."""
-    row = dict(row, _records=[rid])
-    prev = tbl.get(k)
-    if prev is not None:
-        cols = sorted(c for c in set(prev) | set(row)
-                      if not c.startswith("_") and c not in RUN_COLS and prev.get(c) != row.get(c))
-        if cols:
-            raise SystemExit(f"{where} {k}: conflicting duplicate between {prev['_records']} and {rid} "
-                             f"(columns {cols}); no replay selection is made for conflicting evidence")
-        row["_records"] = prev["_records"] + [rid]
-        log.append({"table": where, "key": k, "selected": rid, "replicates": list(prev["_records"])})
-    tbl[k] = row
+    _records.reconcile(tbl, k, row, rid, where, log, exc=SystemExit)
 
 
 def no_repeats(ids, where):
-    seen = set()
-    for rid in ids:
-        if rid in seen:
-            raise SystemExit(f"{where}: record {rid} listed more than once")
-        seen.add(rid)
+    _records.no_repeats(ids, where, exc=SystemExit)
 
 
 def load(ids, expect_sha, log=None):
@@ -443,7 +407,7 @@ def cmd_full(tag):
     print("|---|---|---|---|---|---|---|---|")
     keys = sorted(set(canon["ac"]) | set(d["d"]["ac"]))
     for k in keys:
-        lab = f"{k[0].upper()}/{k[1]:g}C/{k[2]:g}V"
+        lab = fmt_point(k)
         ci, vi = canon["tran-sr-icmr"].get(k), d["d"]["tran-sr-icmr"].get(k)
         st = d["static"].get(k)
         print(f"| {lab} | {f(val(canon['ac'], k, 'gain_dc_db'))} / {f(val(d['d']['ac'], k, 'gain_dc_db'))} | "
@@ -493,8 +457,7 @@ def cmd_provenance():
     for name, log in [("canonical", m["_canonical_replicates"])] + [(t, data[t]["replicates"]) for t in data]:
         print(f"## {name}: {len(log)} replicated keys\n")
         for o in log:
-            k = o["key"]
-            print(f"- {o['table']} {k[0].upper()}/{k[1]:g}C/{k[2]:g}V: selected {o['selected']}; "
+            print(f"- {o['table']} {fmt_point(o['key'])}: selected {o['selected']}; "
                   f"agreeing replicate(s) {', '.join(o['replicates'])}")
         if log:
             print()
