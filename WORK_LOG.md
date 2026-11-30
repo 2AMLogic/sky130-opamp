@@ -6,6 +6,34 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+### 2026-11-26
+
+- **PR #420**: fix: scope PVT grading reports to each campaign
+- **Issue #408** (closed): Remove the process-wide PVT report list so each campaign grades only its own measurements
+- **PR #418**: fix: strip end-of-line comments in the Pelgrom geometry reader
+- **Issue #417** (closed): Share SPICE end-of-line comment handling with the Pelgrom geometry reader
+- **Issue #413** (closed): Remove the unused ICMR supply-group planner and test the emitted requests
+- **PR #414**: refactor: drop unused ICMR VDD-group planner, test emitted requests
+- **PR #407**: feat: record M3/M4/M5 length candidate for DC PSRR and reject on GBW/slew regression
+- **Issue #396** (closed): Improve DC PSRR on both rails toward the proposed 70 dB floor
+- **PR #411**: refactor: route dc_swing_row through shared load_wave
+- **Issue #410** (closed): Remove duplicate pvt_sweep.load_sweep and route dc_swing_row through load_wave
+- **PR #406**: fix: share MOS card parsing across op-amp variants
+- **Issue #405** (closed): Consolidate duplicated variant MOS-card helpers, continuation parsers, and dead bindings onto variants/_gmid.py
+- **PR #401**: fix: reject mc-only CLI flags on sink_bias_margin static subcommand
+- **Issue #400** (closed): Drop the four ignored mc-only flags from sink_bias_margin.py static
+- **PR #399**: fix: log fleet capacity waits from the ICMR-aware slew submitter too
+- **Issue #395** (closed): Share the PVT capacity-retry loop so ICMR-aware slew logs its waits
+- **PR #398**: fix: reuse the shared gm/ID sweep loader in input-stage sizing
+- **Issue #397** (closed): Restore input-stage sizing by reusing the shared gm/ID sweep loader
+- **PR #393**: perf: compute buffer headroom only for fixed-CM comparisons
+- **Issue #391** (closed): Skip buffer headroom extraction when the fixed-common-mode comparison is disabled
+
+### 2026-11-25
+
+- **PR #365**: sim: input-stage icmr-rebias screen — 17-point fleet evidence, collation, DR-015 (proposed)
+- **Issue #359** (closed): Design iteration: screen an input-stage candidate that widens the common-mode range, against the ratified output-swing row (and the SS / -40 C fall-slew share)
+
 ### 2026-11-24
 
 - **PR #363**: feat(sim): emit the ratified output-swing row natively as gated slope_band entries
