@@ -6,6 +6,15 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+## Entries
+
+### 2026-11-30
+
+- **PR #287**: feat(spec): record measured PSRR and propose a 70 dB DC target in DR-019
+- **PR #374**: docs(dr-017): list DR-007 in the Related entries
+- **Issue #282** (closed): Reconcile the PSRR spec row against the committed PSRR benches and propose a target
+- **Issue #373** (closed): DR-017 cites DR-007 inline but omits it from the Related list
+
 ### 2026-11-26
 
 - **PR #420**: fix: scope PVT grading reports to each campaign
