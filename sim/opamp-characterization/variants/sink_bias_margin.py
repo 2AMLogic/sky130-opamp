@@ -188,15 +188,16 @@ def _pvt():
 
 
 def build_static_request(pvt, req_dir: Path, tag: str, backend: str, mc: dict | None = None,
-                         corner: str = "tt", temp: float = 27.0) -> Path:
+                         corner: str = "tt", temp: float = 27.0, dut_path: Path | None = None) -> Path:
     """Same body as the AC bench's `ac-iq` companion (DC servo, Vinp at mid-supply, one dc point
     at Vinp offset 0 = the AC bias point), plus the XMS probe current and v(out).  Grid: all
-    5 corners x 3 T paired supplies (15 units) or, with `mc`, one `<corner>_mm` point."""
+    5 corners x 3 T paired supplies (15 units) or, with `mc`, one `<corner>_mm` point.
+    `dut_path` is the DUT netlist the request includes (default: pvt.DESIGN_NETLIST)."""
     pdk = pvt.resolve_pdk()
     req_dir.mkdir(parents=True, exist_ok=True)
     dst = req_dir / pvt.dut_identity.SNAPSHOT_NAME
     if not dst.exists():   # already the captured snapshot when the record dir is the request dir
-        shutil.copyfile(pvt.ACTIVE_DUT[0], dst)
+        shutil.copyfile(pvt.DESIGN_NETLIST if dut_path is None else dut_path, dst)
     body = pvt.render(pvt.TESTBENCH_DIR / "opamp_ac.klt.spice.tmpl", {
         "OPAMP_NETLIST": pvt.dut_identity.SNAPSHOT_NAME, "VDD_NOM": pvt.VDD_BY_CORNER[corner if mc else "tt"],
         "IBIAS_A": pvt.IBIAS_A, "CL_F": pvt.CL_F, "RFB": pvt.AC_RFB, "CFB": pvt.AC_CFB})
@@ -261,10 +262,10 @@ def cmd_fleet(a, mc: bool):
     snap = pvt.SNAPSHOT_DIR / rid
     pvt.make_new_dir(snap)
     dut = pvt.dut_identity.capture_dut(src, snap, REPO)
-    pvt.ACTIVE_DUT[0] = REPO / dut["snapshot_path"]
     req = build_static_request(pvt, snap, f"{kind}-{tag}", a.backend,
                                {"n": a.n, "seed": MC_SEED + a.seed_offset} if mc else None,
-                               **({"corner": a.corner, "temp": a.temp} if mc else {}))
+                               **({"corner": a.corner, "temp": a.temp} if mc else {}),
+                               dut_path=REPO / dut["snapshot_path"])
     t0 = time.monotonic()
     report = pvt.run_klt_sim(req, rec / f"{rid}-logs" / kind, a.backend)
     wall = time.monotonic() - t0
