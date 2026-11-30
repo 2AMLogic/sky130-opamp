@@ -10,6 +10,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-11-30
 
+- **PR #429**: refactor: scope PVT campaign options and step plans to explicit parameters
+- **Issue #428** (closed): Remove the remaining seven process-wide mutable globals and post-#278 dead code from pvt_sweep.py
 - **PR #287**: feat(spec): record measured PSRR and propose a 70 dB DC target in DR-019
 - **PR #374**: docs(dr-017): list DR-007 in the Related entries
 - **Issue #282** (closed): Reconcile the PSRR spec row against the committed PSRR benches and propose a target
