@@ -106,8 +106,8 @@ unless another record is named):
 | PSRR+ (DC–1 kHz window minimum), record `20261009-073254-e06f2fc` | 67.72 dB | 63.57 dB @ FS / 125 °C | no own target (`[TBD]`) |
 | PSRR− (DC–1 kHz window minimum), record `20261009-073254-e06f2fc` | 75.17 dB | **54.90 dB @ SS / −40 °C** | no own target (`[TBD]`) |
 | CMRR @ 1 kHz, CM = 0.5·VDD, record `20261009-103006-566b9a5` | 71.15 dB | 55.11 dB @ SS / −40 °C | `[TBD]` |
-| DR-013 input noise density at 1 kHz | 541.18 nV/√Hz | 611.47 nV/√Hz @ FS / 125 °C | §2 specifies a thermal floor. The 1 kHz point includes flicker noise. |
-| DR-013 input noise integrated over 100 Hz–1 MHz | 70.11 µV RMS | 82.19 µV RMS @ SS / 125 °C | No integrated RMS limit specified. |
+| DR-013 input noise density at 1 kHz | 541.18 nV/√Hz | 611.47 nV/√Hz @ FS / 125 °C | §2 specifies a ≈ 30 nV/√Hz thermal floor, which the 15-point sweep **misses at 11 of 15 points** (floor 28.19–47.25 nV/√Hz, worst 1.58× the bound at SS / 125 °C; see `target-spec.md` §2). The 1 kHz point includes flicker noise. |
+| DR-013 input noise integrated over 100 Hz–1 MHz | 70.11 µV RMS | 82.19 µV RMS @ SS / 125 °C | No integrated RMS limit specified. The specified thermal-floor target is missed at 11 of 15 points (see the row above). |
 
 Both noise rows come from the [15-point DR-013 noise sweep](../sim/opamp-characterization/records/20261030-050623-0fa5c15-950b9f-noise.csv).
 All 15 simulations completed. Integrated noise ranged from 62.49 µV RMS
@@ -143,12 +143,19 @@ Comparison per source:
 - Falling slew and output swing miss their respective ≈20 V/µs and ≈1.39 Vpp
   targets. Their minima are 11.03 V/µs and 0.948 Vpp on the 15-point grid,
   and 9.13 V/µs and 0.897 Vpp on the [45-point DR-013 schematic grid](../sim/opamp-characterization/records/20261011-194651-046fe81-86146b.json).
-  PSRR− drops to 54.90 dB at SS / −40 °C. The extracted circuit has also
+  PSRR− drops to 54.90 dB at SS / −40 °C. The input-referred noise floor
+  (28.19–47.25 nV/√Hz) is above the ≈ 30 nV/√Hz target at 11 of 15 points,
+  1.58× the target at the worst point (SS / 125 °C); the target is not
+  relaxed. The extracted circuit has also
   been simulated across 15 corners, with a minimum GBW of 17.46 MHz at
   SS / 125 °C / 1.62 V. [Extracted comparison](../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)
 - The routed core's bounding box including pin stubs is 9780.44 µm²,
-  about 5.04× S1's reported 1940.782 µm². S1 uses a different architecture
-  and its area report does not establish an equivalent pin-stub convention.
+  about 5.04× S1's reported 1940.782 µm². This convention is chosen for
+  reporting only and is not ratified: the merged geometry of the same cell is
+  2668.48 µm², which would be about 1.37× S1's figure. S1 uses a different
+  architecture and its area report does not establish whether 1940.782 µm² is
+  a merged or a stub-inclusive figure, so the ratio is sensitive to the
+  convention by a factor of about 3.7.
   [Core footprint](../layout/opamp_core/README.md)
 
 ## 3. Position
@@ -178,7 +185,8 @@ The differentiator is the **evidence chain**, not headline performance:
   comparisons passed for ten quantities per point (DC gain, GBW, phase margin,
   quiescent power, rising and falling slew, output swing, and ICMR low edge,
   high edge and width). These passes grade the comparisons. Falling slew and
-  swing still miss their design targets. Noise has a separate schematic sweep.
+  swing still miss their design targets. Noise has a separate schematic sweep,
+  and its floor misses the ≈ 30 nV/√Hz target at 11 of 15 points (worst 1.58×).
   [PEX comparison report](../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)
 
 ## 4. Method and limits of this survey
