@@ -10,6 +10,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-11-30
 
+- **PR #430**: refactor: consolidate record/replicate helpers into _records.py
+- **Issue #426** (closed): Consolidate duplicated variant replicate-merging and DUT-check helpers across sink_bias_report.py and input-stage/collate.py
 - **PR #429**: refactor: scope PVT campaign options and step plans to explicit parameters
 - **Issue #428** (closed): Remove the remaining seven process-wide mutable globals and post-#278 dead code from pvt_sweep.py
 - **PR #287**: feat(spec): record measured PSRR and propose a 70 dB DC target in DR-019
