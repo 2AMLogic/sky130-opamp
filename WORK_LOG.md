@@ -10,6 +10,7 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-11-30
 
+- **Issue #434** (closed): spec_figures_check: record_exists() is dead production code after resolve_record() landed
 - **PR #430**: refactor: consolidate record/replicate helpers into _records.py
 - **Issue #426** (closed): Consolidate duplicated variant replicate-merging and DUT-check helpers across sink_bias_report.py and input-stage/collate.py
 - **PR #429**: refactor: scope PVT campaign options and step plans to explicit parameters
