@@ -172,12 +172,11 @@
         "exit_status": 0,
         "passed": true
       }
-    ],
-    "description": "T1 item 10 (Repo hygiene) for sky130-opamp: README, LICENSE, agent instructions, the three CI workflows, and the simulator-free CI gates those workflows run. Only commands that pass without the PDK or xschem are listed, because a --check re-run happens on a runner that has neither (see spec/decision-records/DR-014-t1-attestation-inventories.md)."
+    ]
   },
   "provenance": {
-    "klt_version": "0.9.3.dev6441+g2c8464295029",
-    "klayout_version": "0.30.13",
+    "klt_version": "0.8.0",
+    "klayout_version": null,
     "pdk": null,
     "deck": null,
     "input": {
