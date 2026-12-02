@@ -8,6 +8,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-02
+
+- **PR #439**: refactor: extract GDS import and extraction-verify helpers from compose-cell.py
+- **Issue #438** (closed): Split GDS import helpers and extraction verification out of layout/bin/compose-cell.py
+
 ### 2026-11-30
 
 - **Issue #434** (closed): spec_figures_check: record_exists() is dead production code after resolve_record() landed
