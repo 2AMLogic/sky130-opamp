@@ -32,7 +32,6 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — only a h
 
 Ready counts issues with `loom:issue`. It excludes issues on hold (`loom:blocked`, `loom:operator`, or `loom:frozen`), issues already being built (`loom:building`), and issues an open approved PR (`loom:pr`) will close. The Approved section lists those PRs and their issues.
 
-- **#268**: main red a third time: item-10 attestation drifted on the 1263 resync's .gitignore — drop Loom-managed files from the inventory (klt#4839)
 - **#274**: Grade the input-referred white-noise floor on T1 item 5
 - **#347**: Merge queue: add the merge_group trigger and adapt the PR-metadata gates
 - **#360**: Design iteration: screen a power-neutral class-AB output candidate for the output-current-limited fall slew
@@ -41,10 +40,12 @@ Ready counts issues with `loom:issue`. It excludes issues on hold (`loom:blocked
 
 Issues currently being built (`loom:building`).
 
+- **#268**: main red a third time: item-10 attestation drifted on the 1263 resync's .gitignore — drop Loom-managed files from the inventory (klt#4839)
 - **#284**: Record the measured opamp_core area in the spec and refresh the Consumers verdicts to current evidence
 - **#336**: xschem pin migration: migrate sky130-opamp to the fleet 3.4.7
 - **#342**: Single-source the simulator-free gate: tests.yml calls design/bin/check_ci.py; drop the workflow-comparison tests
 - **#369**: Consolidate the remaining six (corner, temp_c, vdd_v) point-key copies in pvt_sweep.py and pex_measure.py onto sim/lib/point_identity.py
+- **#394**: Drop the two ignored options from the current-offset DUT check
 - **#402**: Use shared point identity for PVT report lookups, Cartesian supplies and ICMR row matching
 
 ## PRs Awaiting Review
@@ -66,6 +67,7 @@ PRs that passed review and are queued for Champion auto-merge (`loom:pr`).
 - **#372**: docs: re-ground DR-017's −0% rejection on the exact-bound argument — closes #353
 - **#403**: fix: normalize PVT report lookups and ICMR coverage checks — closes #402
 - **#423**: chore: resync installed Loom surfaces
+- **#452**: fix: reject unsupported flags on dut_identity current-offset — closes #394
 
 ## Proposed
 
@@ -88,8 +90,7 @@ Issues carrying `loom:curated`.
 
 ## Proposed (Architect / Hermit)
 
-- **#394**: Drop the two ignored options from the current-offset DUT check *(hermit)* *(held)*
-- **#444**: Split the pure-math paired-statistics subsystem out of sim/offset-capability/bin/offset_drift.py *(hermit)*
+_None._
 
 ## Epics
 
@@ -102,11 +103,11 @@ _None._
 | Operator merge-risk holds | 6 |
 | Very important | 1 |
 | Important | 3 |
-| Ready (`loom:issue`, excluding holds, builds in progress, and issues awaiting merge) | 4 |
-| In Progress (`loom:building`) | 5 |
+| Ready (`loom:issue`, excluding holds, builds in progress, and issues awaiting merge) | 3 |
+| In Progress (`loom:building`) | 7 |
 | PRs awaiting review | 4 |
-| Approved PRs awaiting merge | 6 |
+| Approved PRs awaiting merge | 7 |
 | Curated | 14 |
-| Architect / Hermit proposals | 2 |
+| Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
