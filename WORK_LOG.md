@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-02
 
+- **PR #451**: refactor: extract the sizing probe and campaign summary
+- **Issue #449** (closed): Split the operating-point probe and post-campaign summary subsystems out of sim/offset-capability/bin/sizing_feasibility.py
 - **PR #448**: refactor: extract paired-stats math from offset_drift.py
 - **Issue #444** (closed): Split the pure-math paired-statistics subsystem out of sim/offset-capability/bin/offset_drift.py
 - **PR #439**: refactor: extract GDS import and extraction-verify helpers from compose-cell.py
