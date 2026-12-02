@@ -18,7 +18,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — only a h
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-_None._
+- **#268**: main red a third time: item-10 attestation drifted on the 1263 resync's .gitignore — drop Loom-managed files from the inventory (klt#4839)
 
 ## Important
 
@@ -32,6 +32,7 @@ _None._
 
 Ready counts issues with `loom:issue`. It excludes issues on hold (`loom:blocked`, `loom:operator`, or `loom:frozen`), issues already being built (`loom:building`), and issues an open approved PR (`loom:pr`) will close. The Approved section lists those PRs and their issues.
 
+- **#268**: main red a third time: item-10 attestation drifted on the 1263 resync's .gitignore — drop Loom-managed files from the inventory (klt#4839)
 - **#274**: Grade the input-referred white-noise floor on T1 item 5
 - **#347**: Merge queue: add the merge_group trigger and adapt the PR-metadata gates
 - **#360**: Design iteration: screen a power-neutral class-AB output candidate for the output-current-limited fall slew
@@ -73,6 +74,7 @@ Issues carrying `loom:curated`.
 - **#3**: Track the gap to T1 sim-validated / bronze (klayout-tools design-evidence tiers) *(curated)* *(held)*
 - **#188**: Auditor: refine worktree-write-confinement for sweep checkpoint writes *(curated)* *(held)*
 - **#196**: Measure paired offset drift before prototyping foreground trim *(curated)* *(held)*
+- **#268**: main red a third time: item-10 attestation drifted on the 1263 resync's .gitignore — drop Loom-managed files from the inventory (klt#4839) *(curated)*
 - **#274**: Grade the input-referred white-noise floor on T1 item 5 *(curated)*
 - **#284**: Record the measured opamp_core area in the spec and refresh the Consumers verdicts to current evidence *(curated)*
 - **#336**: xschem pin migration: migrate sky130-opamp to the fleet 3.4.7 *(curated)*
@@ -87,6 +89,7 @@ Issues carrying `loom:curated`.
 ## Proposed (Architect / Hermit)
 
 - **#394**: Drop the two ignored options from the current-offset DUT check *(hermit)* *(held)*
+- **#444**: Split the pure-math paired-statistics subsystem out of sim/offset-capability/bin/offset_drift.py *(hermit)*
 
 ## Epics
 
@@ -97,13 +100,13 @@ _None._
 | Bucket | Count |
 |------|-------|
 | Operator merge-risk holds | 6 |
-| Very important | 0 |
+| Very important | 1 |
 | Important | 3 |
-| Ready (`loom:issue`, excluding holds, builds in progress, and issues awaiting merge) | 3 |
+| Ready (`loom:issue`, excluding holds, builds in progress, and issues awaiting merge) | 4 |
 | In Progress (`loom:building`) | 5 |
 | PRs awaiting review | 4 |
 | Approved PRs awaiting merge | 6 |
-| Curated | 13 |
-| Architect / Hermit proposals | 1 |
+| Curated | 14 |
+| Architect / Hermit proposals | 2 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
