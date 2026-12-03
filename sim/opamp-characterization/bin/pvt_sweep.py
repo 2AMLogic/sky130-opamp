@@ -1659,7 +1659,7 @@ def swing_fixcm_row(corner: str, temp: float, info: dict, vdd: float | None = No
 # Unity-buffer (dc_swing) headroom proxies at that bench's own edges, read from
 # the same waveform artifact the unchanged swing_row() rule ran on. Collected by
 # run_klt_analyses for same-campaign dc_swing units (its `buffer_headroom`
-# return value, keyed (corner, temp, rounded vdd)); feeds the comparison only
+# return value, keyed by point_key); feeds the comparison only
 # (the dc_swing CSV is unchanged).
 
 
@@ -1715,7 +1715,7 @@ def swing_fixcm_comparison(fixcm_rows: list[dict], swing_rows: list[dict] | None
         i = ic.get(k)
         vcm = float(f["vcm_v"])
         inside = None if i is None else float(i["icmr_low_v"]) <= vcm <= float(i["icmr_high_v"])
-        row = {"corner": k[0], "temp_c": k[1], "vdd_v": k[2], "vcm_v": vcm, "vcm_inside_icmr": inside,
+        row = {"corner": k[0], "temp_c": float(f["temp_c"]), "vdd_v": k[2], "vcm_v": vcm, "vcm_inside_icmr": inside,
                "icmr_low_v": None if i is None else float(i["icmr_low_v"]),
                "icmr_high_v": None if i is None else float(i["icmr_high_v"]),
                "buffer_vpp_v": float(b["vpp_v"]),
@@ -2001,10 +2001,14 @@ def tran_sr_icmr_row(corner: str, temp: float, info: dict, vdd: float, step: dic
 
 
 def plan_icmr_steps(icmr_rows: list[dict]) -> dict[tuple, dict]:
-    """select_icmr_step for every icmr row of the campaign, keyed (corner, temp, vdd)."""
-    return {point_key(r):
-            select_icmr_step(float(r["vdd_v"]), float(r["icmr_low_v"]), float(r["icmr_high_v"]))
-            for r in icmr_rows}
+    """Index steps by point identity and retain the campaign temperature for simulation."""
+    steps = {}
+    for row in icmr_rows:
+        key = point_key(row)
+        step = select_icmr_step(float(row["vdd_v"]), float(row["icmr_low_v"]), float(row["icmr_high_v"]))
+        step["temp_c"] = float(row["temp_c"])
+        steps[key] = step
+    return steps
 
 
 def _icmr_rows_for_slew(rows, expected, errors):
@@ -2067,12 +2071,14 @@ def run_tran_sr_icmr(pdk, corners, backend, req_dir, log_dir, snapshot_run_dir, 
     """Second phase (needs the campaign's icmr rows): one single-unit `klt sim`
     request per usable point; unusable points become explicit no_useful_step
     rows. Batch failures are reported, never retried locally."""
-    steps = plan_icmr_steps(icmr_rows)  # (corner, temp, rounded vdd) -> select_icmr_step() result
+    steps = plan_icmr_steps(icmr_rows)
     std = {point_key(r): r for r in std_rows or []}
     out = results["tran_sr_icmr"]
     todo = []
-    for (corner, temp, vdd), step in steps.items():
-        s = std.get((corner, temp, vdd))
+    for key, step in steps.items():
+        corner, _, vdd = key
+        temp = step["temp_c"]
+        s = std.get(key)
         sr, sf = (None, None) if s is None else (float(s["sr_rise_v_per_us"]), float(s["sr_fall_v_per_us"]))
         if step["usable"]:
             todo.append((corner, temp, vdd, step, sr, sf))
@@ -2269,8 +2275,7 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
                     row = {"tran_sr": tran_sr_row, "dc_swing": dc_swing_row}[analysis](corner, temp, info, vdd)
                     if analysis == "dc_swing" and "swing_fixcm" in klt_analyses:
                         try:  # comparison-only proxies; never fails or alters the dc_swing row
-                            buffer_headroom[(corner, float(temp), round(vdd, 6))] = buffer_edge_headroom(
-                                info, row, label)
+                            buffer_headroom[point_key(row)] = buffer_edge_headroom(info, row, label)
                         except HarnessError as exc:
                             print(f"{label}: buffer headroom proxies unavailable: {exc}", file=sys.stderr)
                 elif analysis == "swing_fixcm":

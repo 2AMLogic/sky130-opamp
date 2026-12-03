@@ -1989,7 +1989,7 @@ class SwingFixcmTests(unittest.TestCase):
                     p.start()
                 try:
                     rc = pvt.main(["--backend", "batch", "--analyses", "dc_swing,swing_fixcm",
-                                   "--netlist", str(cand)])
+                                   "--temps=-40,27.0000004,125", "--netlist", str(cand)])
                 finally:
                     mock.patch.stopall()
             self.assertEqual(rc, 0)
@@ -2009,6 +2009,7 @@ class SwingFixcmTests(unittest.TestCase):
             for side in ("low", "high"):
                 edge = point[side]
                 self.assertEqual(edge["buffer_headroom"]["vout_v"], edge["buffer_edge_v"])
+            self.assertIn(point["temp_c"], rec["matrix"]["temps_c"])
 
 
 class EffectiveBackendTests(unittest.TestCase):
@@ -2124,7 +2125,7 @@ class DefaultKltDispatchTests(unittest.TestCase):
         pin = {"open_pdks_commit": "abc"}
         own_pin = {"rc_corner": {"choice": "typical"}}
 
-    def run_main(self, argv, env=None, icmr_rows=()):
+    def run_main(self, argv, env=None, icmr_rows=(), *, root=None):
         """main() to completion against a mocked klt campaign and temporary
         record/snapshot dirs; returns (rc, record, klt_campaigns, configs, snapshot)."""
         import contextlib
@@ -2144,7 +2145,8 @@ class DefaultKltDispatchTests(unittest.TestCase):
             return {}
 
         with tempfile.TemporaryDirectory() as d:
-            root = Path(d) / "repo"
+            if root is None:
+                root = Path(d) / "repo"
             records, snaps = root / "records", root / "snaps"
             records.mkdir(parents=True)
             snaps.mkdir(parents=True)
@@ -2187,8 +2189,12 @@ class DefaultKltDispatchTests(unittest.TestCase):
                          "tt/27C/1.62V, tt/27C/1.8V -- skipped")
 
     def test_icmr_slew_report_lookup_normalizes_requested_temperature(self):
+        submitted = {}
+
         def report(req_path, out_dir, backend):
-            [vdd] = json.loads(req_path.read_text())["corners"]["supply_v"]["vdd"]
+            corners = json.loads(req_path.read_text())["corners"]
+            [vdd] = corners["supply_v"]["vdd"]
+            submitted[vdd] = corners["temperature_c"]
             wave = write_wave(out_dir.parent / f"wave-{vdd}.json", follower_wave(0.7, 1.2, vdd=vdd))
             unit = {"process": " tt ", "temperature_c": 27.0, "status": "pass",
                     "artifacts": {"waveform": wave}}
@@ -2198,13 +2204,23 @@ class DefaultKltDispatchTests(unittest.TestCase):
 
         rows = [{"corner": "tt", "temp_c": 27.0000004, "vdd_v": v, "icmr_low_v": 0.6, "icmr_high_v": 1.4}
                 for v in (1.62, 1.8, 1.98)]
+        rows[0].update(icmr_low_v=0.89, icmr_high_v=0.90)  # unusable step still produces a CSV row
         args = ["--analyses", "icmr,tran_sr_icmr", "--backend", "local", "--corners", "tt",
                 "--temps", "27.0000004", "--supply-mode", "cartesian"]
-        with mock.patch.object(pvt, "run_klt_sim", report):
-            rc, rec, *_ = self.run_main(args, icmr_rows=rows)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(pvt, "run_klt_sim", report):
+            root = Path(d)
+            rc, rec, *_ = self.run_main(args, icmr_rows=rows, root=root)
+            csv_path = root / "records" / Path(rec["links"]["tran_sr_icmr_csv"]).name
+            with csv_path.open(newline="") as f:
+                slew_rows = list(csv.DictReader(f))
         self.assertEqual(rc, 1)
         self.assertEqual(rec["tran_sr_icmr_summary"]["points"], 2)
         self.assertEqual(rec["errors"], ["tran-sr-icmr-tt-27C-1.98V: not in the klt response"])
+        temps = rec["matrix"]["temps_c"]
+        self.assertEqual(temps, [27.0000004])
+        self.assertEqual(submitted, {1.8: temps, 1.98: temps})
+        self.assertEqual([(float(r["vdd_v"]), int(r["step_usable"]), float(r["temp_c"])) for r in slew_rows],
+                         [(1.62, 0, temps[0]), (1.8, 1, temps[0])])
 
     def test_default_invocation_dispatches_fleet_analyses_via_klt(self):
         rc, rec, klt, _c, _s = self.run_main([])
