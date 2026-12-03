@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-03
 
+- **PR #372**: docs: re-ground DR-017's −0% rejection on the exact-bound argument
+- **Issue #353** (closed): DR-017 lower-side rationale cites the superseded DR-002 grid without saying so
 - **PR #455**: fix: fail sizing_check validate on unreproducible populated rows
 - **Issue #454** (closed): Remove the silent skip for unreproducible DR-002 sizing rows
 
