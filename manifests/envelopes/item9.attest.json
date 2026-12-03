@@ -101,7 +101,7 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/bin/psrr_noise_sweep.py",
         "passed": true,
-        "content_hash": "sha256:92b32ec0611032e187ca1aa87292a259377c699c77e30948761e28863119f4d5"
+        "content_hash": "sha256:4a7b89c16b71bcc56e4e39b4de94c9ae4bd7fa451b569fbf67af69ace684289f"
       },
       {
         "check": "present",

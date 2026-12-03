@@ -416,6 +416,35 @@ def floor_grading_meta(payload: dict) -> dict:
     }
 
 
+def noise_coverage_errors(corners: list[str], temps: list[float], reported: list) -> list[str]:
+    """Require one result per requested (process, VDD, temperature) before grading."""
+    expected = {(process, VDD_BY_CORNER[process], temp) for process in corners for temp in temps}
+    if not expected:
+        return ["noise: empty requested PVT grid"]
+    if not isinstance(reported, list):
+        return ["noise: expected a list of reported PVT corners"]
+
+    seen = set()
+    errors = []
+    for i, row in enumerate(reported, 1):
+        try:
+            process, vdd, temp = row["process"], row["supply_v"]["vdd"], row["temperature_c"]
+        except (KeyError, TypeError) as exc:
+            errors.append(f"noise: corner {i} has incomplete PVT coordinates ({exc})")
+            continue
+        point = (process, vdd, temp)
+        if not isinstance(process, str) or type(vdd) not in (int, float) or type(temp) not in (int, float):
+            errors.append(f"noise: corner {i} has invalid PVT coordinates {point!r}")
+            continue
+        if point in seen:
+            errors.append(f"noise: duplicate {point!r}")
+        elif point not in expected:
+            errors.append(f"noise: unexpected {point!r}")
+        seen.add(point)
+    errors.extend(f"noise: missing {point!r}" for point in sorted(expected - seen))
+    return errors
+
+
 def campaign_results(bench: str, payload: dict) -> tuple[dict, list[dict], list[str]]:
     """Grade the campaign summary and CSV rows without altering the klt envelope."""
     rows, fields = corner_rows(bench, payload)
@@ -617,9 +646,11 @@ def _run(args, benches, corners, temps, sha, record_id, snap_dir, rollback) -> t
                 failures.append(f"{bench}: klt sim produced no report (exit {rc}): {msg}")
                 print(f"[{bench}] FAILED: {msg}", file=sys.stderr)
                 continue
-            if bench == "noise" and not payload["corners"]:
-                failures.append("noise: no corners returned to verify en_floor")
-                continue
+            if bench == "noise":
+                coverage_errors = noise_coverage_errors(corners, temps, payload["corners"])
+                if coverage_errors:
+                    failures.extend(coverage_errors)
+                    continue
             grade, rows, fields = campaign_results(bench, payload)
             print(f"[{bench}] status={grade['status']} corners={grade['corner_count']} "
                   f"pass={grade['passed']} fail={grade['failed']} err={grade['errored']}", file=sys.stderr)

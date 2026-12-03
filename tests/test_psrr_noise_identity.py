@@ -83,9 +83,9 @@ class Repo:
 
 
 class SubmissionTests(unittest.TestCase):
-    def run_sweep(self, repo, fake, extra=()):
+    def run_sweep(self, repo, fake, extra=(), stderr=None):
         with mock.patch.object(m, "run_klt", fake), contextlib.redirect_stdout(io.StringIO()), \
-                contextlib.redirect_stderr(io.StringIO()):
+                contextlib.redirect_stderr(stderr if stderr is not None else io.StringIO()):
             return m.main(["--backend", "local", "--corners", "tt", "--temps", "27", *extra])
 
     def test_live_edit_after_capture_cannot_change_any_submitted_bench(self):
@@ -147,6 +147,44 @@ class SubmissionTests(unittest.TestCase):
                     envelope, = destination.glob("*-noise.klt.json")
                     self.assertEqual(json.loads(envelope.read_text()), expected)
                     self.assertEqual(payload["environment"][client_key], client)
+
+    def test_noise_response_must_cover_requested_pvt_points_once_in_any_order(self):
+        tt = fake_payload()["corners"][0]
+        ff = dict(tt, process="ff", supply_v={"vdd": 1.98}, corner_id="ff/1.980V/27C")
+        missing_ff = "missing ('ff', 1.98, 27.0)"
+        cases = [
+            ("reordered", [ff, tt], []),
+            ("omitted", [tt], [missing_ff]),
+            ("empty", [], [missing_ff, "missing ('tt', 1.8, 27.0)"]),
+            ("duplicate", [tt, tt], [missing_ff, "duplicate ('tt', 1.8, 27.0)"]),
+            ("wrong supply", [tt, dict(ff, supply_v={"vdd": 1.8})],
+             [missing_ff, "unexpected ('ff', 1.8, 27.0)"]),
+            ("wrong temperature", [tt, dict(ff, temperature_c=27.25)],
+             [missing_ff, "unexpected ('ff', 1.98, 27.25)"]),
+            ("missing voltage", [tt, dict(ff, supply_v={})],
+             [missing_ff, "corner 2 has incomplete PVT coordinates"]),
+        ]
+        for case, points, errors in cases:
+            for options in ([], ["--allow-errors", "--export-envelopes", "envelopes"]):
+                with self.subTest(case=case, options=options):
+                    repo = Repo(self)
+                    payload = dict(fake_payload(), corners=points, passed=len(points), corner_count=len(points))
+                    stderr = io.StringIO()
+                    rc = self.run_sweep(repo, lambda *args: (0, payload, ""),
+                                        ["--backend", "batch", "--benches", "noise", "--corners", "tt,ff",
+                                         *options], stderr=stderr)
+                    if errors:
+                        self.assertNotEqual(rc, 0)
+                        for message in errors:
+                            self.assertIn(message, stderr.getvalue())
+                        self.assertFalse([p for p in repo.records.iterdir() if p.is_file()])
+                        self.assertFalse(list(repo.snaps.glob("*")))
+                        self.assertFalse(list((repo.tmp / "envelopes").glob("*")))
+                    else:
+                        self.assertEqual(rc, 0, stderr.getvalue())
+                        meta, = repo.campaign()
+                        grade = json.loads(meta.read_text())["benches"]["noise"]
+                        self.assertEqual((grade["status"], grade["passed"]), ("pass", 2))
 
     def test_passing_backend_without_floor_is_a_measurement_error(self):
         repo = Repo(self)
