@@ -38,7 +38,7 @@
         "role": "hygiene",
         "path": ".gitignore",
         "passed": true,
-        "content_hash": "sha256:d53aef0c393a5694297b8c5d3cc4823ef4815d8292366796a2283db1fc63a823"
+        "content_hash": "sha256:e8aec61e4b662ae1e60f7626614a74bad58284a98ddeb5696503880180da6ec9"
       },
       {
         "check": "present",
