@@ -10,7 +10,6 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — only a h
 - **#304**: spec: re-evaluate Consumers verdicts on DR-013 evidence, record measured opamp_core extent
 - **#355**: Characterize the sampled noise minimum and keep thermal-floor signoff open
 - **#370**: refactor(sim): key the remaining PVT point joins through sim/lib/point_identity
-- **#372**: docs: re-ground DR-017's −0% rejection on the exact-bound argument
 - **#403**: fix: normalize PVT report lookups and ICMR coverage checks
 - **#423**: chore: resync installed Loom surfaces
 
@@ -62,7 +61,6 @@ PRs that passed review and are queued for Champion auto-merge (`loom:pr`).
 - **#304**: spec: re-evaluate Consumers verdicts on DR-013 evidence, record measured opamp_core extent — closes #284
 - **#355**: Characterize the sampled noise minimum and keep thermal-floor signoff open
 - **#370**: refactor(sim): key the remaining PVT point joins through sim/lib/point_identity — closes #369
-- **#372**: docs: re-ground DR-017's −0% rejection on the exact-bound argument — closes #353
 - **#403**: fix: normalize PVT report lookups and ICMR coverage checks — closes #402
 - **#423**: chore: resync installed Loom surfaces
 
@@ -79,7 +77,6 @@ Issues carrying `loom:curated`.
 - **#336**: xschem pin migration: migrate sky130-opamp to the fleet 3.4.7 *(curated)*
 - **#342**: Single-source the simulator-free gate: tests.yml calls design/bin/check_ci.py; drop the workflow-comparison tests *(curated)*
 - **#347**: Merge queue: add the merge_group trigger and adapt the PR-metadata gates *(curated)*
-- **#353**: DR-017 lower-side rationale cites the superseded DR-002 grid without saying so *(curated)*
 - **#358**: T1 item 5: grade the output-swing row with klt sim's slope_band form now that klayout-tools#5518 is closed *(curated)* *(held)*
 - **#361**: T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR *(curated)* *(held)*
 - **#402**: Use shared point identity for PVT report lookups, Cartesian supplies and ICMR row matching *(curated)*
@@ -97,14 +94,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 6 |
+| Operator merge-risk holds | 5 |
 | Very important | 1 |
 | Important | 3 |
 | Ready (`loom:issue`, excluding holds, builds in progress, and issues awaiting merge) | 3 |
 | In Progress (`loom:building`) | 6 |
 | PRs awaiting review | 3 |
-| Approved PRs awaiting merge | 6 |
-| Curated | 14 |
+| Approved PRs awaiting merge | 5 |
+| Curated | 13 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
