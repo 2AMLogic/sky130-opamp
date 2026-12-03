@@ -11,6 +11,12 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-03
 
+- **Issue #432** (closed): Split the three opt-in diagnostic subsystems out of pvt_sweep.py into sibling modules
+- **PR #468**: refactor: move the tran_step, swing_fixcm and tran_sr_icmr diagnostics into _pvt_* sibling modules
+- **Issue #466** (closed): Skip redundant offset-attribution submissions after non-capacity failures
+- **PR #469**: fix: retry offset attribution chunks only on capacity refusals
+- **Issue #425** (closed): spec_row_grading's klt_vs_python join is supply-blind: multi-supply cartesian campaigns grade against the wrong report unit
+- **PR #463**: fix: key the PVT klt-vs-Python grading join by supply in cartesian campaigns
 - **PR #370**: refactor(sim): key the remaining PVT point joins through sim/lib/point_identity
 - **Issue #369** (closed): Consolidate the remaining six (corner, temp_c, vdd_v) point-key copies in pvt_sweep.py and pex_measure.py onto sim/lib/point_identity.py
 - **PR #403**: fix: normalize PVT report lookups and ICMR coverage checks
