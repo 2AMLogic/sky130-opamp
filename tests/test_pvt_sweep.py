@@ -2587,5 +2587,81 @@ class IcmrAwareSlewTests(unittest.TestCase):
         self.assertNotIn("fleet at capacity", err)
 
 
+class DiagnosticSiblingModuleTests(unittest.TestCase):
+    """Issue #432: the three opt-in diagnostics (tran_step, swing_fixcm, tran_sr_icmr)
+    are private sibling modules of pvt_sweep.py whose public names the runner
+    re-exports, so `pvt.X` keeps resolving for the tests and for the
+    spec_from_file_location loaders. The runner keeps the waveform loader, the
+    row folds that read waveform artifacts and every `klt sim` submission, and
+    hands the siblings the few runner-side values they need (AC-reference join
+    key, sweep grid, standard stimulus fractions): a sibling that imported the
+    runner would be a cycle, and a sibling that *copied* a runner constant
+    would miss a runner-side override."""
+
+    SIBLING_FUNCTIONS = {
+        "_pvt_tran_step": ("tran_step_measurements", "step_metrics", "analyze_waveform", "pm_to_overshoot_pct",
+                           "tran_step_row", "pm_overshoot_summary"),
+        "_pvt_swing_fixcm": ("fixcm_body_subs", "swing_fixcm_measurements", "fixcm_proxy_columns", "fixcm_extract",
+                             "swing_fixcm_comparison"),
+        "_pvt_tran_sr_icmr": ("icmr_sr_edge", "icmr_sr_verdict", "icmr_sr_extract", "icmr_sr_unusable_row",
+                              "tran_sr_icmr_summary"),
+    }
+    SIBLING_CONSTANTS = {
+        "_pvt_tran_step": ("STEP_V", "STEP_PM_TOL_PP"),
+        "_pvt_swing_fixcm": ("FIXCM_PRIMARY", "FIXCM_GAIN_FLOORS_DB", "FIXCM_PROXY_NODES"),
+        "_pvt_tran_sr_icmr": ("ICMR_SR_GUARD_V", "ICMR_SR_CLASSES", "ICMR_SR_PROXY_NODES"),
+    }
+    RUNNER_OWNED = ("load_wave", "swing_fixcm_row", "buffer_edge_headroom", "tran_sr_icmr_row", "_icmr_rows_for_slew",
+                    "run_tran_sr_icmr", "run_klt_analyses", "_timed_klt_submit")
+
+    def _sibling(self, name):
+        import sys
+        mod = sys.modules.get(name)
+        return mod if mod is not None else _paths.load_module(name, EXP / "bin" / f"{name}.py")
+
+    def test_diagnostic_names_are_reexported_from_the_siblings(self):
+        for name, funcs in self.SIBLING_FUNCTIONS.items():
+            mod = self._sibling(name)
+            for fn in funcs:
+                with self.subTest(module=name, name=fn):
+                    self.assertIs(getattr(pvt, fn), getattr(mod, fn))
+                    self.assertEqual(getattr(pvt, fn).__module__, name)
+            for const in self.SIBLING_CONSTANTS[name]:
+                with self.subTest(module=name, name=const):
+                    self.assertIs(getattr(pvt, const), getattr(mod, const))
+
+    def test_no_sibling_imports_the_runner(self):
+        import ast
+        for name in self.SIBLING_FUNCTIONS:
+            tree = ast.parse((EXP / "bin" / f"{name}.py").read_text())
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    self.assertFalse(any(a.name == "pvt_sweep" for a in node.names), name)
+                elif isinstance(node, ast.ImportFrom):
+                    self.assertNotEqual((node.module or "").split(".")[0], "pvt_sweep", name)
+            self.assertTrue(all(fn.__module__ == name for fn in (getattr(self._sibling(name), f) for f in self.SIBLING_FUNCTIONS[name])))
+
+    def test_runner_keeps_waveform_io_and_every_klt_submission(self):
+        for fn in self.RUNNER_OWNED:
+            with self.subTest(name=fn):
+                self.assertEqual(getattr(pvt, fn).__module__, pvt.__name__)
+
+    def test_runner_side_values_reach_the_siblings_live(self):
+        with mock.patch.object(pvt, "SWING_POINTS", 60):
+            sweep = pvt.fixcm_settings()["sweep"]
+        self.assertEqual(sweep, f"Vsw 0 {pvt.SWING_END:.8g} {1.0 / 60:.12g} (v(set) = VDD*v(sw))")
+        self.assertNotIn(f"{1.0 / 360:.12g}", sweep)  # a copy of the production constant would land here
+        with mock.patch.object(pvt, "SR_FRAC_LOW", 0.4), mock.patch.object(pvt, "SR_FRAC_HIGH", 0.6):
+            s = pvt.select_icmr_step(1.8, 0.0, 1.8)
+            plan = pvt.plan_icmr_steps([{"corner": "tt", "temp_c": 27.0, "vdd_v": 1.8, "icmr_low_v": 0.0,
+                                         "icmr_high_v": 1.8}])
+        for got, want in ((s["std_low_v"], 0.72), (s["std_high_v"], 1.08),
+                          (plan[("tt", 27.0, 1.8)]["std_low_v"], 0.72), (plan[("tt", 27.0, 1.8)]["std_high_v"], 1.08)):
+            self.assertAlmostEqual(got, want)
+        with mock.patch.object(pvt, "SOLVER_SETTINGS", {"policy": "TEST"}):
+            self.assertEqual(pvt.tran_sr_icmr_settings()["solver_settings"], {"policy": "TEST"})
+            self.assertEqual(pvt.fixcm_settings()["solver_settings"], {"policy": "TEST"})
+
+
 if __name__ == "__main__":
     unittest.main()
