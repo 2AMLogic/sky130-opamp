@@ -118,7 +118,7 @@ from corners import (  # noqa: E402  -- the ratified PVT table; sim/lib/corners.
     DEFAULT_TEMPS_C,
     VDD_BY_CORNER,
 )
-from point_identity import IDENTITY_EXC, norm_corner, norm_num, point_key  # noqa: E402
+from point_identity import IDENTITY_EXC, NDIGITS, norm_corner, norm_num, point_key  # noqa: E402
 from spice_harness import (  # noqa: E402  -- import follows the sys.path bootstrap above
     BATCH_CAPACITY_WAIT_S,
     KLT_CMD,
@@ -796,7 +796,8 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
             if d > worst:
                 worst, worst_at = d, f"{r['corner']}/{r['temp_c']:g}C"
                 if name_supply:
-                    worst_at += f"/{float(r['vdd_v']):g}V"
+                    voltage = f"{rk[2]:.{NDIGITS}f}".rstrip("0").rstrip(".")
+                    worst_at += f"/{voltage}V"
         agree.append({"measurement": meas_name, "python_column": f"{analysis}.{col}", "points": n,
                       "max_rel_delta": worst, "at": worst_at, "rel_tol": KLT_VS_PYTHON_REL_TOL,
                       # Zero matched points proves nothing: never "agrees".

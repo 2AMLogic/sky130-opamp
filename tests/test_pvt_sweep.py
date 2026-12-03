@@ -1106,7 +1106,7 @@ class CartesianSupplyTests(unittest.TestCase):
         rows = self._slew_rows({1.62: 10.0})
         for units in ((a, b), (b, a)):
             for envelopes in ([self._envelope("tran-sr", *units)],
-                              [self._envelope("tran-sr", a), self._envelope("tran-sr-2", b)]):
+                              [self._envelope("tran-sr", units[0]), self._envelope("tran-sr-2", units[1])]):
                 with self.subTest(order=[u["measurements"][0]["value"] for u in units], envelopes=len(envelopes)):
                     with self.assertRaisesRegex(pvt.HarnessError,
                                                 r"klt_vs_python\[sr_fall_v_per_us\]: duplicate.*\('tt', 27\.0, 1\.62\)"):
@@ -1774,6 +1774,10 @@ class FleetAnalysisTests(unittest.TestCase):
             (["--supply-mode", "cartesian", "--supplies", "1.98,1.62"], {}, (2, 0.0, None)),
             (["--supply-mode", "cartesian", "--supplies", "1.62,1.98"], {1.62: 1.2}, (2, 1 / 6, "tt/27C/1.62V")),
             (["--supply-mode", "cartesian", "--supplies", "1.62,1.98"], {1.98: 1.2}, (2, 1 / 6, "tt/27C/1.98V")),
+            (["--supply-mode", "cartesian", "--supplies", "1.800001,1.800002"], {1.800001: 1.2},
+             (2, 1 / 6, "tt/27C/1.800001V")),
+            (["--supply-mode", "cartesian", "--supplies", "1.800001,1.800002"], {1.800002: 1.2},
+             (2, 1 / 6, "tt/27C/1.800002V")),
             (["--supply-mode", "cartesian", "--supplies", "1.8"], {1.8: 1.2}, (1, 1 / 6, "tt/27C")),
             (["--supply-mode", "cartesian"], {1.62: 1.2}, (3, 1 / 6, "tt/27C/1.62V")),  # default axis 1.62/1.8/1.98
             (["--supply-mode", "paired"], {1.8: 1.2}, (1, 1 / 6, "tt/27C")),
