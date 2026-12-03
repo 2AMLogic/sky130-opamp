@@ -29,7 +29,7 @@ campaign was run. `manifests/sky130-opamp.json` cites `extract.json`, `drc.json`
 | Magic 8.3.683 `drc(full)`, `sky130A.tech` | **FAIL: `drc_total` 2** (Magic `drc listall count total`; `drc listall why`: 2 boxes in 1 message), rule `poly contact extends poly resistor by < 2.16um (licon.1c + li.5)`, the inherited `opamp_comp` finding. The `opamp_comp` run also reported the contact-length rule (1 box); it is absent here. Not investigated. Non-vacuous: types seen include `nmos pmos ppolyres mimcap metal1-4` | `magic-signoff/magic.json` |
 | netgen 1.5.133 + `sky130A_setup.tcl` (Magic extraction vs the same reference) | `Circuits match uniquely.`, `Netlists match uniquely.` **but the pin lists differ**: Magic exports the labelled internal nets `d1 d2 tail cz` as ports, the reference has only the six boundary pins. netgen altered the pin lists to match; `pins_matched` is `false`, so `magic-signoff.py` exits 3 on this as well as on DRC | `magic-signoff/netgen.out` |
 
-Toolchain: klt `0.7.0+g4cbdfa769875`, KLayout 0.30.12, sky130A open_pdks
+The layout verification used klt `0.7.0+g4cbdfa769875`, KLayout 0.30.12 and sky130A open_pdks
 `c6d73a35f524070e85faff4a6a9eef49553ebc2b` (`layout/pdk.json`). The SHA-256 of [the top-cell GDS](opamp_core.gds) is
 `59f900e1dcbb088a7b9da9aad761685def2208f7139a671db2f0fbe5d46bf25a`.
 
@@ -84,4 +84,7 @@ klt erc layout/opamp_core/opamp_core.gds layout/opamp_core/erc-spec.json \
   running `magic-signoff.py`.
 - A separate [post-layout simulation](../../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)
   compared the schematic, extracted devices and extracted circuit with lumped
-  interconnect RC across 15 corners. The Magic and netgen findings above are open.
+  interconnect RC across 15 paired PVT points. Its PEX provenance records
+  sky130A open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, KLayout
+  Tools `0.8.1.dev849+gf05774458ae2`, KLayout 0.30.12 and an unreleased
+  sky130 deck (`deck.released: false`). The Magic and netgen findings above are open.
