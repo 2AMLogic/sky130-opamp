@@ -1093,17 +1093,18 @@ def klt_fieldnames_cmrr() -> list[str]:
 REPO_REL_RECORDS = "sim/opamp-characterization/records"
 
 
-def _supply_key(v) -> float | None:
-    return None if v in (None, "") else round(float(v), 6)
-
-
 def _num(v) -> float | None:
     return None if v in (None, "") else float(v)
 
 
 def _ref_key(r: dict) -> tuple:
-    """Join key of an AC reference point: process, temperature, supply."""
-    return (r["corner"], float(r["temp_c"]), _supply_key(r.get("vdd_v")))
+    """Join key of an AC reference point: process, temperature, supply.
+
+    sim/lib/point_identity.py owns the normalisation; the supply stays None for
+    legacy AC rows that pre-date per-corner supplies (it joins the key only when
+    the row carries one)."""
+    v = r.get("vdd_v")
+    return (norm_corner(r["corner"]), norm_num(r["temp_c"]), None if v in (None, "") else norm_num(v))
 
 
 def _unavailable_reference(reasons: list[str], skipped: list[dict] | None = None) -> dict:
@@ -1391,20 +1392,16 @@ def pm_overshoot_table(ac_rows: list[dict], step_rows: list[dict], tol_pp: float
     Report only: `agrees` is None when there is no AC reference at the point,
     else whether |measured - AC-PM-implied| <= tol_pp. Nothing here edits or
     gates a spec target."""
-    def key(r):  # supply joins the key only when the rows carry it (cartesian campaigns)
-        v = r.get("vdd_v")
-        return (r["corner"], float(r["temp_c"]), None if v in (None, "") else round(float(v), 6))
-
     ac: dict[tuple, float] = {}
     dup: set[tuple] = set()
     for r in ac_rows:
-        k = key(r)
+        k = _ref_key(r)
         if k in ac:
             dup.add(k)
         ac[k] = float(r["phase_margin_deg"])
     out = []
     for r in step_rows:
-        k, pm, ref_status = key(r), None, "matched"
+        k, pm, ref_status = _ref_key(r), None, "matched"
         if k in dup:
             ref_status = "duplicate_reference"
         elif k in ac:
@@ -1421,8 +1418,8 @@ def pm_overshoot_table(ac_rows: list[dict], step_rows: list[dict], tol_pp: float
                "expected_overshoot_pct": None, "measured_overshoot_pct": float(r["overshoot_pct"]),
                "delta_pp": None, "agrees": None, "settle_1pct_ns": float(r["settle_1pct_ns"]),
                "reference_status": ref_status}
-        if key(r)[2] is not None:
-            row["vdd_v"] = key(r)[2]
+        if k[2] is not None:
+            row["vdd_v"] = k[2]
         if pm is not None:
             row["expected_overshoot_pct"] = pm_to_overshoot_pct(pm)
             row["delta_pp"] = row["measured_overshoot_pct"] - row["expected_overshoot_pct"]
@@ -1662,7 +1659,7 @@ def swing_fixcm_row(corner: str, temp: float, info: dict, vdd: float | None = No
 # Unity-buffer (dc_swing) headroom proxies at that bench's own edges, read from
 # the same waveform artifact the unchanged swing_row() rule ran on. Collected by
 # run_klt_analyses for same-campaign dc_swing units (its `buffer_headroom`
-# return value, keyed (corner, temp, rounded vdd)); feeds the comparison only
+# return value, keyed by point_key); feeds the comparison only
 # (the dc_swing CSV is unchanged).
 
 
@@ -1704,15 +1701,12 @@ def swing_fixcm_comparison(fixcm_rows: list[dict], swing_rows: list[dict] | None
     edited or re-graded. A point lacking a buffer row is not attributed; a
     point whose fixed Vcm is outside its ICMR window (or has no ICMR row) is
     attributed with `vcm_inside_icmr` False/None and `conclusive` False."""
-    def key(r):
-        return (r["corner"], float(r["temp_c"]), round(float(r["vdd_v"]), 6))
-
-    sw = {key(r): r for r in swing_rows or []}
-    ic = {key(r): r for r in icmr_rows or []}
+    sw = {point_key(r): r for r in swing_rows or []}
+    ic = {point_key(r): r for r in icmr_rows or []}
     bh = buffer_headroom or {}
     table, unmatched = [], []
     for f in fixcm_rows:
-        k = key(f)
+        k = point_key(f)
         b = sw.get(k)
         name = f"{k[0]}/{k[1]:g}C/{k[2]:g}V"
         if b is None:
@@ -1721,7 +1715,7 @@ def swing_fixcm_comparison(fixcm_rows: list[dict], swing_rows: list[dict] | None
         i = ic.get(k)
         vcm = float(f["vcm_v"])
         inside = None if i is None else float(i["icmr_low_v"]) <= vcm <= float(i["icmr_high_v"])
-        row = {"corner": k[0], "temp_c": k[1], "vdd_v": k[2], "vcm_v": vcm, "vcm_inside_icmr": inside,
+        row = {"corner": k[0], "temp_c": float(f["temp_c"]), "vdd_v": k[2], "vcm_v": vcm, "vcm_inside_icmr": inside,
                "icmr_low_v": None if i is None else float(i["icmr_low_v"]),
                "icmr_high_v": None if i is None else float(i["icmr_high_v"]),
                "buffer_vpp_v": float(b["vpp_v"]),
@@ -2007,10 +2001,14 @@ def tran_sr_icmr_row(corner: str, temp: float, info: dict, vdd: float, step: dic
 
 
 def plan_icmr_steps(icmr_rows: list[dict]) -> dict[tuple, dict]:
-    """select_icmr_step for every icmr row of the campaign, keyed (corner, temp, vdd)."""
-    return {(r["corner"], float(r["temp_c"]), round(float(r["vdd_v"]), 6)):
-            select_icmr_step(float(r["vdd_v"]), float(r["icmr_low_v"]), float(r["icmr_high_v"]))
-            for r in icmr_rows}
+    """Index steps by point identity and retain the campaign temperature for simulation."""
+    steps = {}
+    for row in icmr_rows:
+        key = point_key(row)
+        step = select_icmr_step(float(row["vdd_v"]), float(row["icmr_low_v"]), float(row["icmr_high_v"]))
+        step["temp_c"] = float(row["temp_c"])
+        steps[key] = step
+    return steps
 
 
 def _icmr_rows_for_slew(rows, expected, errors):
@@ -2073,12 +2071,14 @@ def run_tran_sr_icmr(pdk, corners, backend, req_dir, log_dir, snapshot_run_dir, 
     """Second phase (needs the campaign's icmr rows): one single-unit `klt sim`
     request per usable point; unusable points become explicit no_useful_step
     rows. Batch failures are reported, never retried locally."""
-    steps = plan_icmr_steps(icmr_rows)  # (corner, temp, rounded vdd) -> select_icmr_step() result
-    std = {(r["corner"], float(r["temp_c"]), round(float(r["vdd_v"]), 6)): r for r in std_rows or []}
+    steps = plan_icmr_steps(icmr_rows)
+    std = {point_key(r): r for r in std_rows or []}
     out = results["tran_sr_icmr"]
     todo = []
-    for (corner, temp, vdd), step in steps.items():
-        s = std.get((corner, temp, vdd))
+    for key, step in steps.items():
+        corner, _, vdd = key
+        temp = step["temp_c"]
+        s = std.get(key)
         sr, sf = (None, None) if s is None else (float(s["sr_rise_v_per_us"]), float(s["sr_fall_v_per_us"]))
         if step["usable"]:
             todo.append((corner, temp, vdd, step, sr, sf))
@@ -2275,8 +2275,7 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
                     row = {"tran_sr": tran_sr_row, "dc_swing": dc_swing_row}[analysis](corner, temp, info, vdd)
                     if analysis == "dc_swing" and "swing_fixcm" in klt_analyses:
                         try:  # comparison-only proxies; never fails or alters the dc_swing row
-                            buffer_headroom[(corner, float(temp), round(vdd, 6))] = buffer_edge_headroom(
-                                info, row, label)
+                            buffer_headroom[point_key(row)] = buffer_edge_headroom(info, row, label)
                         except HarnessError as exc:
                             print(f"{label}: buffer headroom proxies unavailable: {exc}", file=sys.stderr)
                 elif analysis == "swing_fixcm":

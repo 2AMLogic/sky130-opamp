@@ -108,7 +108,7 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/bin/pvt_sweep.py",
         "passed": true,
-        "content_hash": "sha256:ee9393f3bfb7f44a2fcc7d66768b53dac0750e195dcdbfc117d25310c1471cda"
+        "content_hash": "sha256:78b62c26c9e61eb2752dfbef261f601157c2b6f8d8acedd8bef6d9d64dec82ae"
       },
       {
         "check": "present",
