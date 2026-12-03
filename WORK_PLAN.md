@@ -45,7 +45,6 @@ Issues currently being built (`loom:building`).
 - **#336**: xschem pin migration: migrate sky130-opamp to the fleet 3.4.7
 - **#342**: Single-source the simulator-free gate: tests.yml calls design/bin/check_ci.py; drop the workflow-comparison tests
 - **#369**: Consolidate the remaining six (corner, temp_c, vdd_v) point-key copies in pvt_sweep.py and pex_measure.py onto sim/lib/point_identity.py
-- **#394**: Drop the two ignored options from the current-offset DUT check
 - **#402**: Use shared point identity for PVT report lookups, Cartesian supplies and ICMR row matching
 
 ## PRs Awaiting Review
@@ -67,7 +66,6 @@ PRs that passed review and are queued for Champion auto-merge (`loom:pr`).
 - **#372**: docs: re-ground DR-017's −0% rejection on the exact-bound argument — closes #353
 - **#403**: fix: normalize PVT report lookups and ICMR coverage checks — closes #402
 - **#423**: chore: resync installed Loom surfaces
-- **#452**: fix: reject unsupported flags on dut_identity current-offset — closes #394
 
 ## Proposed
 
@@ -104,9 +102,9 @@ _None._
 | Very important | 1 |
 | Important | 3 |
 | Ready (`loom:issue`, excluding holds, builds in progress, and issues awaiting merge) | 3 |
-| In Progress (`loom:building`) | 7 |
+| In Progress (`loom:building`) | 6 |
 | PRs awaiting review | 4 |
-| Approved PRs awaiting merge | 7 |
+| Approved PRs awaiting merge | 6 |
 | Curated | 14 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
