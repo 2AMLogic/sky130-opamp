@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 20/20 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 21/21 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventory/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 20,
-    "passed_count": 20,
+    "check_count": 21,
+    "passed_count": 21,
     "checks": [
       {
         "check": "present",
@@ -53,6 +53,13 @@
         "path": "sim/lib/corners.py",
         "passed": true,
         "content_hash": "sha256:45a83067d196c3a77a694e5c7167e76078888a4a0d385d6327434c65f59a36ee"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/lib/point_identity.py",
+        "passed": true,
+        "content_hash": "sha256:348468d5a7ffb57e667ec1ebb3966ac9114b1873033804128a918caac409ab54"
       },
       {
         "check": "present",
@@ -101,7 +108,7 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/bin/pvt_sweep.py",
         "passed": true,
-        "content_hash": "sha256:66948a6c2e26391a6d3d9c0d62e16390cd8fcc2a9e17c312fd0a889d60333203"
+        "content_hash": "sha256:ee9393f3bfb7f44a2fcc7d66768b53dac0750e195dcdbfc117d25310c1471cda"
       },
       {
         "check": "present",
@@ -178,7 +185,7 @@
         "path": "manifests/inventory/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:9a24a254f531b4205098511e58c3681ed8a407cae9592a19762e077625706a62"
+      "content_hash": "sha256:01c94046498db53381f01888f82614e62aeab49ca8610320c75e330843bded44"
     }
   }
 }

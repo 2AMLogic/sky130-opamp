@@ -416,9 +416,11 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("validate", "current", "current-offset"):
         p = sub.add_parser(name)
-        p.add_argument("--require-verified", action="store_true", help="treat legacy/unverified records as failures")
         p.add_argument("--repo-root", type=Path, default=REPO_ROOT)
-    sub.choices["current-offset"].add_argument("--manifest", default=MANIFEST_REL)  # unused; uniform CLI
+    for name in ("validate", "current"):
+        sub.choices[name].add_argument(
+            "--require-verified", action="store_true", help="treat legacy/unverified records as failures"
+        )
     sub.choices["current"].add_argument("--manifest", default=MANIFEST_REL)
     sub.choices["current"].add_argument("--item", default="8")
     a = ap.parse_args(argv)

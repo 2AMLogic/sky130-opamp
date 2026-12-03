@@ -1,5 +1,7 @@
 """Simulator-free tests for DUT snapshot capture and identity checks (issue #104)."""
 
+import contextlib
+import io
 import json
 import shutil
 import tempfile
@@ -39,41 +41,35 @@ class CaptureTests(unittest.TestCase):
 
     def test_live_edit_after_capture_cannot_change_rendered_inputs(self):
         c = Campaign(self)
-        old = pvt.ACTIVE_DUT[0]
-        pvt.ACTIVE_DUT[0] = c.tmp / c.dut["snapshot_path"]
+        snapshot = c.tmp / c.dut["snapshot_path"]
 
         class P:
             variant = "sky130A"
 
-        try:
-            req, tag = pvt.build_klt_request("ac", None, None, P(), ["tt"], [27.0],
-                                             c.tmp / "req0", "local")
-            before = (req.parent / f"{tag}-body.spice").read_text()
-            c.live.write_text(NETLIST.replace("W=", "W=9", 1))  # mutate the live design
-            req2, tag2 = pvt.build_klt_request("ac", None, None, P(), ["tt"], [27.0],
-                                               c.tmp / "req1", "local")
-            after = (req2.parent / f"{tag2}-body.spice").read_text()
-            self.assertEqual(before, after)  # same rendered body after the edit
-            self.assertNotIn(str(c.live), after)
-            # the staged netlist is still the captured snapshot, byte for byte
-            self.assertEqual(di.sha256_file(req2.parent / "opamp_core.spice"), c.dut["sha256"])
-        finally:
-            pvt.ACTIVE_DUT[0] = old
+        req, tag = pvt.build_klt_request("ac", None, None, P(), ["tt"], [27.0],
+                                         c.tmp / "req0", "local", config=pvt.CampaignConfig(dut_path=snapshot))
+        before = (req.parent / f"{tag}-body.spice").read_text()
+        c.live.write_text(NETLIST.replace("W=", "W=9", 1))  # mutate the live design
+        req2, tag2 = pvt.build_klt_request("ac", None, None, P(), ["tt"], [27.0],
+                                           c.tmp / "req1", "local", config=pvt.CampaignConfig(dut_path=snapshot))
+        after = (req2.parent / f"{tag2}-body.spice").read_text()
+        self.assertEqual(before, after)  # same rendered body after the edit
+        self.assertNotIn(str(c.live), after)
+        # the staged netlist is still the captured snapshot, byte for byte
+        self.assertEqual(di.sha256_file(req2.parent / "opamp_core.spice"), c.dut["sha256"])
 
     def test_klt_request_uses_staged_snapshot_copy(self):
         c = Campaign(self)
-        old = pvt.ACTIVE_DUT[0]
-        pvt.ACTIVE_DUT[0] = c.tmp / c.dut["snapshot_path"]
-        try:
-            class P:
-                variant = "sky130A"
-            req, tag = pvt.build_klt_request("tran_step", None, None, P(), ["tt"], [27.0], c.tmp / "req", "local")
-            c.live.write_text("* edited live netlist\n")
-            body = (req.parent / f"{tag}-body.spice").read_text()
-            self.assertIn('.include "opamp_core.spice"', body)
-            self.assertEqual(di.sha256_file(req.parent / "opamp_core.spice"), c.dut["sha256"])
-        finally:
-            pvt.ACTIVE_DUT[0] = old
+        snapshot = c.tmp / c.dut["snapshot_path"]
+
+        class P:
+            variant = "sky130A"
+        req, tag = pvt.build_klt_request("tran_step", None, None, P(), ["tt"], [27.0], c.tmp / "req", "local",
+                                         config=pvt.CampaignConfig(dut_path=snapshot))
+        c.live.write_text("* edited live netlist\n")
+        body = (req.parent / f"{tag}-body.spice").read_text()
+        self.assertIn('.include "opamp_core.spice"', body)
+        self.assertEqual(di.sha256_file(req.parent / "opamp_core.spice"), c.dut["sha256"])
 
 
 class VerifyTests(unittest.TestCase):
@@ -178,6 +174,73 @@ class CommonDutTests(unittest.TestCase):
         self.assertEqual(di.common_dut([("x", {}), ("y", {})], c.tmp), (di.UNVERIFIED, None, []))
         _, _, probs = di.common_dut([("x", {}), ("a", c.record)], c.tmp)
         self.assertTrue(any("mixed provenance" in p for p in probs))
+
+
+class CurrentOffsetCliTests(unittest.TestCase):
+    """CLI surface of current-offset and sibling subcommands (issue #394)."""
+
+    def _offset_repo(self, record=None, name="rec.summary.json"):
+        c = Campaign(self)
+        rdir = c.tmp / di.OFFSET_RECORDS_REL
+        rdir.mkdir(parents=True)
+        payload = {"bench": "offset", "dut": c.dut} if record is None else record
+        (rdir / name).write_text(json.dumps(payload))
+        return c
+
+    def test_current_offset_rejects_ignored_flags(self):
+        c = self._offset_repo({"bench": "offset"}, name="legacy.summary.json")
+        for extra in (["--require-verified"], ["--manifest", "missing.json"]):
+            with self.subTest(extra=extra):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+                    di.main(["current-offset", "--repo-root", str(c.tmp), *extra])
+                self.assertEqual(cm.exception.code, 2)
+                self.assertIn(extra[0], err.getvalue())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = di.main(["validate", "--repo-root", str(c.tmp), "--require-verified"])
+        self.assertEqual(rc, 1)
+        self.assertIn("legacy.summary.json: UNVERIFIED", out.getvalue())
+
+    def test_current_offset_help_omits_ignored_flags(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as cm:
+            di.main(["current-offset", "--help"])
+        self.assertEqual(cm.exception.code, 0)
+        help_text = out.getvalue()
+        self.assertIn("--repo-root", help_text)
+        self.assertNotIn("--require-verified", help_text)
+        self.assertNotIn("--manifest", help_text)
+
+    def test_validate_and_current_keep_supported_flags(self):
+        for cmd, expected, absent in (
+            ("validate", ("--repo-root", "--require-verified"), ("--manifest", "--item")),
+            ("current", ("--repo-root", "--require-verified", "--manifest", "--item"), ()),
+        ):
+            with self.subTest(cmd=cmd):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as cm:
+                    di.main([cmd, "--help"])
+                self.assertEqual(cm.exception.code, 0)
+                help_text = out.getvalue()
+                for flag in expected:
+                    self.assertIn(flag, help_text)
+                for flag in absent:
+                    self.assertNotIn(flag, help_text)
+
+    def test_current_offset_reports_stale_recorded_hash(self):
+        c = self._offset_repo()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(di.main(["current-offset", "--repo-root", str(c.tmp)]), 0)
+        self.assertEqual(out.getvalue(), "")
+
+        c.live.write_text(NETLIST + "* edited\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(di.main(["current-offset", "--repo-root", str(c.tmp)]), 1)
+        self.assertIn("rec.summary.json: STALE", out.getvalue())
+        self.assertIn("DUT mismatch", out.getvalue())
 
 
 class CommittedStateTests(unittest.TestCase):
