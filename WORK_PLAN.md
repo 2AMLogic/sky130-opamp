@@ -9,8 +9,6 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — only a h
 
 - **#304**: spec: re-evaluate Consumers verdicts on DR-013 evidence, record measured opamp_core extent
 - **#355**: Characterize the sampled noise minimum and keep thermal-floor signoff open
-- **#370**: refactor(sim): key the remaining PVT point joins through sim/lib/point_identity
-- **#403**: fix: normalize PVT report lookups and ICMR coverage checks
 - **#423**: chore: resync installed Loom surfaces
 
 ## Very Important
@@ -34,6 +32,7 @@ Ready counts issues with `loom:issue`. It excludes issues on hold (`loom:blocked
 - **#274**: Grade the input-referred white-noise floor on T1 item 5
 - **#347**: Merge queue: add the merge_group trigger and adapt the PR-metadata gates
 - **#360**: Design iteration: screen a power-neutral class-AB output candidate for the output-current-limited fall slew
+- **#466**: Skip redundant offset-attribution submissions after non-capacity failures
 
 ## In Progress
 
@@ -43,8 +42,8 @@ Issues currently being built (`loom:building`).
 - **#284**: Record the measured opamp_core area in the spec and refresh the Consumers verdicts to current evidence
 - **#336**: xschem pin migration: migrate sky130-opamp to the fleet 3.4.7
 - **#342**: Single-source the simulator-free gate: tests.yml calls design/bin/check_ci.py; drop the workflow-comparison tests
-- **#369**: Consolidate the remaining six (corner, temp_c, vdd_v) point-key copies in pvt_sweep.py and pex_measure.py onto sim/lib/point_identity.py
-- **#402**: Use shared point identity for PVT report lookups, Cartesian supplies and ICMR row matching
+- **#425**: spec_row_grading's klt_vs_python join is supply-blind: multi-supply cartesian campaigns grade against the wrong report unit
+- **#432**: Split the three opt-in diagnostic subsystems out of pvt_sweep.py into sibling modules
 
 ## PRs Awaiting Review
 
@@ -60,9 +59,8 @@ PRs that passed review and are queued for Champion auto-merge (`loom:pr`).
 
 - **#304**: spec: re-evaluate Consumers verdicts on DR-013 evidence, record measured opamp_core extent — closes #284
 - **#355**: Characterize the sampled noise minimum and keep thermal-floor signoff open
-- **#370**: refactor(sim): key the remaining PVT point joins through sim/lib/point_identity — closes #369
-- **#403**: fix: normalize PVT report lookups and ICMR coverage checks — closes #402
 - **#423**: chore: resync installed Loom surfaces
+- **#463**: fix: key the PVT klt-vs-Python grading join by supply in cartesian campaigns — closes #425
 
 ## Proposed
 
@@ -79,8 +77,8 @@ Issues carrying `loom:curated`.
 - **#347**: Merge queue: add the merge_group trigger and adapt the PR-metadata gates *(curated)*
 - **#358**: T1 item 5: grade the output-swing row with klt sim's slope_band form now that klayout-tools#5518 is closed *(curated)* *(held)*
 - **#361**: T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR *(curated)* *(held)*
-- **#402**: Use shared point identity for PVT report lookups, Cartesian supplies and ICMR row matching *(curated)*
 - **#415**: check-main-clean.sh exits 3 on the daemon-written .loom/account-ranking.codex (gitignore block predates it) *(curated)* *(held)*
+- **#425**: spec_row_grading's klt_vs_python join is supply-blind: multi-supply cartesian campaigns grade against the wrong report unit *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -94,13 +92,13 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 5 |
+| Operator merge-risk holds | 3 |
 | Very important | 1 |
 | Important | 3 |
-| Ready (`loom:issue`, excluding holds, builds in progress, and issues awaiting merge) | 3 |
+| Ready (`loom:issue`, excluding holds, builds in progress, and issues awaiting merge) | 4 |
 | In Progress (`loom:building`) | 6 |
 | PRs awaiting review | 3 |
-| Approved PRs awaiting merge | 5 |
+| Approved PRs awaiting merge | 4 |
 | Curated | 13 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
