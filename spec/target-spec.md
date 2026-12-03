@@ -571,11 +571,11 @@ ratification** — DR-003 disposes each row's *status* only:
   mismatch Monte Carlo, common-mode AC, supply AC respectively; the offset
   row's `[P]` *statistical basis* — 3σ, MC N≥300 + process corners —
   stays proposed; the MC pass now exists, see below, but T1 item 6's
-  signoff status is unchanged), and area (the layout was unavailable at
-  ratification; §2 now records the measured GDS extent). Area carried `[TBD]`
-  with a one-line reason at the row until that extent was recorded, tracked
-  under the gap-to-T1 tracker, [#3](https://github.com/2AMLogic/sky130-opamp/issues/3);
-  PSRR carried the same `[TBD]` until issue #282 (see below).
+  signoff status is unchanged), and area. The routed GDS supplies the footprint
+  measurement that was missing at ratification. Section 2 records 9780.44 µm²
+  including pin stubs. The area target remains OPEN (`[TBD]`) pending a
+  ratified area definition and limit. See the [gap-to-T1 tracker](https://github.com/2AMLogic/sky130-opamp/issues/3).
+  PSRR carried `[TBD]` until issue #282 (see below).
   **CMRR now has its bench** (issue #53; worst 55.11 dB @ SS / −40 °C,
   mid-rail common mode) and a numeric target **proposed** by
   [`DR-008`](decision-records/DR-008-cmrr-target.md) (≥ 50 dB, DC – 1 kHz,

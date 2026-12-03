@@ -183,14 +183,18 @@ The differentiator is the **evidence chain**, not headline performance:
   poly-resistor contact-head rule. Netgen matches the circuits but reports
   `pins_matched: false` because Magic exports four internal labels as ports.
   [Core signoff results](../layout/opamp_core/README.md) · [Resistor-head finding](../layout/opamp_comp/README.md)
-- **Post-layout simulation.** The PEX report compares schematic, extracted
-  device-only and lumped-RC results at 15 paired PVT points. All 150
-  comparisons passed for ten quantities per point (DC gain, GBW, phase margin,
+- **Post-layout simulation.** The PEX report records 150 completed comparisons
+  across 15 paired PVT points for ten quantities (DC gain, GBW, phase margin,
   quiescent power, rising and falling slew, output swing, and ICMR low edge,
-  high edge and width). These passes grade the comparisons. Falling slew and
-  swing still miss their design targets. Noise evidence comes from the
-  schematic sweep in §2. An isolated thermal-floor measurement is still needed.
-  [PEX comparison report](../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)
+  high edge and width). A row marked `pass` means the driver returned both
+  schematic and extracted values. The report lists their percentage difference
+  without applying a tolerance. At SF / −40 °C / 1.8 V, for example, the ICMR
+  width fell from 0.7065 V to 0.5857 V (−17.098%). The two netlists use
+  different resistor models. The device-only result separates the effect of
+  device representation from that of lumped interconnect RC. Falling slew and
+  output swing still miss their design targets. The schematic noise sweep in
+  §2 leaves the thermal floor unverified.
+  [PEX comparison report](../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json) · [Device-only attribution](../manifests/README.md)
 
 ## 4. Method and limits of this survey
 
