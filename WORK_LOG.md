@@ -4,12 +4,34 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Archives
 
+- [2026-10](work_log/WORK_LOG_2026-10.md)
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
 ## Entries
 
+### 2026-12-03
+
+- **PR #372**: docs: re-ground DR-017's −0% rejection on the exact-bound argument
+- **Issue #353** (closed): DR-017 lower-side rationale cites the superseded DR-002 grid without saying so
+- **PR #455**: fix: fail sizing_check validate on unreproducible populated rows
+- **Issue #454** (closed): Remove the silent skip for unreproducible DR-002 sizing rows
+
+### 2026-12-02
+
+- **PR #452**: fix: reject unsupported flags on dut_identity current-offset
+- **Issue #394** (closed): Drop the two ignored options from the current-offset DUT check
+- **PR #451**: refactor: extract the sizing probe and campaign summary
+- **Issue #449** (closed): Split the operating-point probe and post-campaign summary subsystems out of sim/offset-capability/bin/sizing_feasibility.py
+- **PR #448**: refactor: extract paired-stats math from offset_drift.py
+- **Issue #444** (closed): Split the pure-math paired-statistics subsystem out of sim/offset-capability/bin/offset_drift.py
+- **PR #439**: refactor: extract GDS import and extraction-verify helpers from compose-cell.py
+- **Issue #438** (closed): Split GDS import helpers and extraction verification out of layout/bin/compose-cell.py
+
 ### 2026-11-30
 
+- **Issue #434** (closed): spec_figures_check: record_exists() is dead production code after resolve_record() landed
+- **PR #430**: refactor: consolidate record/replicate helpers into _records.py
+- **Issue #426** (closed): Consolidate duplicated variant replicate-merging and DUT-check helpers across sink_bias_report.py and input-stage/collate.py
 - **PR #429**: refactor: scope PVT campaign options and step plans to explicit parameters
 - **Issue #428** (closed): Remove the remaining seven process-wide mutable globals and post-#278 dead code from pvt_sweep.py
 - **PR #287**: feat(spec): record measured PSRR and propose a 70 dB DC target in DR-019
@@ -363,25 +385,3 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **Issue #53** (closed): Add input common-mode range (ICMR) and CMRR benches to the PVT characterization
 - **Issue #56** (closed): Add simulator-free CI tests for the Python harness and DR-002 sizing check (T1 items 9/10)
 - **Issue #55** (closed): Guard design/netlist/opamp_core.spice against schematic drift in CI and cite it for T1 item 1
-
-### 2026-10-01
-
-- **PR #44**: manifest: cite the PVT characterization report as T1 item 8 evidence
-- **PR #42**: design: resize opamp_core per DR-007 to close the GBW/rise-SR gaps
-- **Issue #43** (closed): manifest: cite the PVT characterization report as T1 item 8 evidence (the one T1 item achievable without layout)
-- **Issue #22** (closed): design: resize opamp_core devices to close the GBW / fall-slew-rate / output-swing gaps issue #20 reconciled
-
-### 2026-09-30
-
-- **PR #21**: spec: reconcile target-spec.md's six [P] rows against measured PVT data
-- **Issue #20** (closed): spec: reconcile target-spec.md's six [P] performance rows against sim/opamp-characterization measured PVT data
-
-### 2026-09-29
-
-- **PR #41**: refactor: extract shared --check-env tool/PDK report into sim/lib/spice_harness.py
-- **Issue #40** (closed): Extract check_env's duplicated tool/PDK-availability report into sim/lib/spice_harness.py
-
-### 2026-09-28
-
-- **PR #39**: docs: add DR-006 recording the keep-ngspice-default solver-tolerance convention
-- **Issue #38** (closed): ngspice solver-tolerance convention: keep the default (coordination from sg13g2-opamp DR-0005)
