@@ -11,6 +11,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-03
 
+- **PR #370**: refactor(sim): key the remaining PVT point joins through sim/lib/point_identity
+- **Issue #369** (closed): Consolidate the remaining six (corner, temp_c, vdd_v) point-key copies in pvt_sweep.py and pex_measure.py onto sim/lib/point_identity.py
+- **PR #403**: fix: normalize PVT report lookups and ICMR coverage checks
+- **Issue #402** (closed): Use shared point identity for PVT report lookups, Cartesian supplies and ICMR row matching
 - **PR #372**: docs: re-ground DR-017's −0% rejection on the exact-bound argument
 - **Issue #353** (closed): DR-017 lower-side rationale cites the superseded DR-002 grid without saying so
 - **PR #455**: fix: fail sizing_check validate on unreproducible populated rows
