@@ -118,7 +118,7 @@ from corners import (  # noqa: E402  -- the ratified PVT table; sim/lib/corners.
     DEFAULT_TEMPS_C,
     VDD_BY_CORNER,
 )
-from point_identity import IDENTITY_EXC, norm_corner, norm_num, point_key  # noqa: E402
+from point_identity import IDENTITY_EXC, NDIGITS, norm_corner, norm_num, point_key  # noqa: E402
 from spice_harness import (  # noqa: E402  -- import follows the sys.path bootstrap above
     BATCH_CAPACITY_WAIT_S,
     KLT_CMD,
@@ -704,7 +704,8 @@ class CampaignConfig:
 
 
 def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
-                     swing_slope_band: bool = False) -> dict:
+                     swing_slope_band: bool = False, supply_mode: str = DEFAULT_SUPPLY_MODE,
+                     supplies: Iterable[float] | None = None) -> dict:
     """Per-spec-row rollup of what the campaign's `klt sim` envelopes graded.
 
     Reads the envelopes' own `measurements[]` rollup (so it reports what klt
@@ -715,7 +716,19 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
     is wrong. Agreement is asserted RELATIVELY (KLT_VS_PYTHON_REL_TOL), because
     both paths consume the same 6-significant-figure `.meas` outputs and the
     slew cards divide a difference of two such times -- an absolute bound would
-    be reporting print precision, not disagreement."""
+    be reporting print precision, not disagreement.
+
+    The cross-check joins on the campaign's point identity. Paired mode (the
+    default) keys (corner, temperature): each corner has one VDD, and a report
+    unit may omit it. Cartesian mode keys (corner, temperature, supply) too --
+    the report unit's `supply_v.vdd` against the row's `vdd_v` -- because one
+    (corner, temperature) is then measured at several supplies and a
+    supply-blind join grades every supply's row against whichever unit came
+    last. The worst point is named with its voltage only when the supply axis
+    (`supplies`, the campaign's `matrix.supplies_v`) holds more than one, so
+    paired and single-supply records keep their `corner/tempC` label. Two values
+    for one checked measurement at one normalized point raise rather than be
+    resolved by report order (the `_corner_values` rule); a null card is no value."""
     rows: dict[str, dict] = {}
     for tag, report in reports:
         for m in report.get("measurements") or []:
@@ -744,25 +757,34 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
     checks = [("phase_margin_deg", "ac", "phase_margin_deg"), ("pq_w", "ac", "pq_w"),
               ("sr_rise_v_per_us", "tran_sr", "sr_rise_v_per_us"),
               ("sr_fall_v_per_us", "tran_sr", "sr_fall_v_per_us")]
+    by_supply = supply_mode == "cartesian"
+    name_supply = by_supply and len(supply_values([], supply_mode, supplies)) > 1
     agree: list[dict] = []
     for meas_name, analysis, col in checks:
         by_point: dict[tuple, float] = {}
-        for _tag, report in reports:
-            for c in report.get("corners") or []:
+        for tag, report in reports:
+            for i, c in enumerate(report.get("corners") or [], 1):
                 for m in c.get("measurements") or []:
                     if m.get("name") == meas_name and m.get("value") is not None:
                         try:
-                            pk = _report_key(c["process"], c["temperature_c"], None, by_supply=False)
-                        except IDENTITY_EXC as exc:
+                            supply = c.get("supply_v")
+                            pk = _report_key(c["process"], c["temperature_c"],
+                                             None if supply is None else supply.get("vdd"), by_supply=by_supply)
+                        except (*IDENTITY_EXC, AttributeError) as exc:
                             raise HarnessError(
                                 f"klt_vs_python[{meas_name}]: malformed report unit identity: {exc}") from exc
+                        if pk in by_point:
+                            # Two cards for this measurement at one operating point may
+                            # conflict; report order is no basis for picking one.
+                            raise HarnessError(
+                                f"klt_vs_python[{meas_name}]: duplicate value at normalized point {pk} ({tag} unit {i})")
                         by_point[pk] = float(m["value"])
         if not by_point:
             continue
         worst, worst_at, n = 0.0, None, 0
         for r in results.get(analysis) or []:
             try:
-                rk = _report_key(r["corner"], r["temp_c"], None, by_supply=False)
+                rk = _report_key(r["corner"], r["temp_c"], r["vdd_v"] if by_supply else None, by_supply=by_supply)
             except IDENTITY_EXC as exc:
                 raise HarnessError(f"klt_vs_python[{meas_name}]: malformed {analysis} row identity: {exc}") from exc
             v = by_point.get(rk)
@@ -773,6 +795,9 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
             d = abs(v - float(r[col])) / ref if ref else 0.0
             if d > worst:
                 worst, worst_at = d, f"{r['corner']}/{r['temp_c']:g}C"
+                if name_supply:
+                    voltage = f"{rk[2]:.{NDIGITS}f}".rstrip("0").rstrip(".")
+                    worst_at += f"/{voltage}V"
         agree.append({"measurement": meas_name, "python_column": f"{analysis}.{col}", "points": n,
                       "max_rel_delta": worst, "at": worst_at, "rel_tol": KLT_VS_PYTHON_REL_TOL,
                       # Zero matched points proves nothing: never "agrees".
@@ -2571,7 +2596,8 @@ def main(argv=None) -> int:
             **({"klt": klt_version(), "klt_cmd": " ".join(KLT_CMD)} if klt_analyses else {}),
         },
         **({"klt_jobs": klt_jobs, "klt_crosscheck": klt_crosscheck} if klt_analyses else {}),
-        **({"spec_row_grading": spec_row_grading(klt_reports, results, swing_slope_band=config.swing_slope_band)}
+        **({"spec_row_grading": spec_row_grading(klt_reports, results, swing_slope_band=config.swing_slope_band,
+                                                 supply_mode=supply_mode, supplies=supplies)}
            if klt_reports else {}),
         **({"tran_step_pm_crosscheck": pm_crosscheck} if pm_crosscheck else {}),
         **({"swing_fixcm_comparison": fixcm_comparison} if fixcm_comparison is not None else {}),
