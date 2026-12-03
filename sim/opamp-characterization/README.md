@@ -1407,12 +1407,40 @@ DUT snapshot resolves to the byte-identical, append-only October DUT.
 
 The November 25 source check separates thermal and flicker power at each
 selected spot and checks the total density at both neighboring frequencies.
-With ngspice 47 and the campaign's open_pdks revision, run from the repository root:
+To reproduce the November worker, use ngspice 47 and set `PDK_ROOT` to the
+directory containing the SKY130A installation for open_pdks
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The worker recorded that
+revision in its executed PDK stamp. The replay verifies the top-level model
+library hash and compares the spectra to the November CSV. From the repository
+root, run
 
 ```sh
 python3 sim/opamp-characterization/bin/check_noise_floor.py \
     "$PDK_ROOT/sky130A/libs.tech/ngspice/sky130.lib.spice" > /tmp/noise-floor-source-check.csv
 diff sim/opamp-characterization/records/20261125-noise-floor-source-check.csv /tmp/noise-floor-source-check.csv
+```
+
+To reproduce the 1 MHz comparison in DR-018 with that library, read the
+band-edge point from the same replay. In squared noise units each source's
+fraction of output power is also its fraction of input-referred power.
+
+```sh
+PYTHONPATH=sim/opamp-characterization/bin python3 - "$PDK_ROOT/sky130A/libs.tech/ngspice/sky130.lib.spice" <<'PYTHON'
+import csv, math, sys, tempfile
+from pathlib import Path
+import check_noise_floor as check
+
+lib = Path(sys.argv[1]).resolve()
+with (check.EXP / "records" / f"{check.RUN}-noise.csv").open() as f, tempfile.TemporaryDirectory() as tmp:
+    for row in csv.DictReader(f):
+        points = check.replay(row, lib, Path(tmp))
+        check.compare(row, points)  # verify the replayed spots against the fleet
+        edge = next(p for p in points if round(p["frequency"]) == 1_000_000)
+        flicker = sum(v for name, v in edge.items() if name.endswith(check.FLICKER))
+        fraction = flicker / edge["onoise_spectrum"]
+        thermal_nv = 1e9 * math.sqrt(edge["inoise_spectrum"] * (1 - fraction))
+        print(row["corner"], row["temp_c"], f"{100 * fraction:.1f}% flicker", f"{thermal_nv:.2f} nV/√Hz thermal")
+PYTHON
 ```
 
 All five 10 MHz endpoint minima are bracketed, including the 17.78 MHz
