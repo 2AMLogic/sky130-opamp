@@ -13,6 +13,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — only a h
 - **#372**: docs: re-ground DR-017's −0% rejection on the exact-bound argument
 - **#403**: fix: normalize PVT report lookups and ICMR coverage checks
 - **#423**: chore: resync installed Loom surfaces
+- **#457**: chore(loom): resync installed Loom to v0.20.77
 
 ## Very Important
 
@@ -54,7 +55,6 @@ PRs with `loom:review-requested`. Judge can review a held PR once its operator h
 - **#337**: ci: build fleet-pinned xschem 3.4.7 from source instead of noble apt 3.4.4 *(held)*
 - **#344**: ci: single-source the simulator-free gate in check_ci.py; drop the workflow-parity tests *(held)*
 - **#348**: ci: run append-only check in the merge queue, failing closed on an unresolvable base *(held)*
-- **#440**: chore(loom): resync installed Loom to v0.20.70 *(held)*
 
 ## Approved (Awaiting Merge)
 
@@ -66,6 +66,7 @@ PRs that passed review and are queued for Champion auto-merge (`loom:pr`).
 - **#372**: docs: re-ground DR-017's −0% rejection on the exact-bound argument — closes #353
 - **#403**: fix: normalize PVT report lookups and ICMR coverage checks — closes #402
 - **#423**: chore: resync installed Loom surfaces
+- **#457**: chore(loom): resync installed Loom to v0.20.77
 
 ## Proposed
 
@@ -98,13 +99,13 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 6 |
+| Operator merge-risk holds | 7 |
 | Very important | 1 |
 | Important | 3 |
 | Ready (`loom:issue`, excluding holds, builds in progress, and issues awaiting merge) | 3 |
 | In Progress (`loom:building`) | 6 |
-| PRs awaiting review | 4 |
-| Approved PRs awaiting merge | 6 |
+| PRs awaiting review | 3 |
+| Approved PRs awaiting merge | 7 |
 | Curated | 14 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
