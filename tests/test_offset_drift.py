@@ -130,6 +130,19 @@ class Quantiles(unittest.TestCase):
         self.assertAlmostEqual(od.chi2_quantile(0.025, 99), 73.361, places=2)
         self.assertAlmostEqual(od.chi2_quantile(0.5, 2), 2 * math.log(2), places=6)
 
+    def test_bracket_failure_raises_drift_error(self):
+        with self.assertRaisesRegex(od.DriftError, "t quantile did not bracket"):
+            od.t_quantile(1.1, 10)
+        with self.assertRaisesRegex(od.DriftError, "chi2 quantile did not bracket"):
+            od.chi2_quantile(1.1, 10)
+
+    def test_stats_symbols_reexported_from_sibling(self):
+        import _drift_stats
+
+        for name in ("DriftError", "_betacf", "betainc", "gammainc",
+                     "t_cdf", "t_quantile", "chi2_quantile", "paired_stats"):
+            self.assertIs(getattr(od, name), getattr(_drift_stats, name))
+
 
 def ok(v, seed=1):
     return {"ok": True, "vos_v": v, "seed": seed}

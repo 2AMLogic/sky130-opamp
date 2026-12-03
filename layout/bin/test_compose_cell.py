@@ -418,6 +418,12 @@ class ImportedCells(unittest.TestCase):
     def test_gds_cell_names(self):
         self.assertEqual(cc.gds_cell_names(self.child), ["TOP"])
 
+    def test_gds_cell_names_malformed_record_rejected(self):
+        bad = self.root / "bad.gds"
+        bad.write_bytes(struct.pack(">HH", 2, 0x0002))
+        with self.assertRaises(cc.BuildError):
+            cc.gds_cell_names(bad)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -118,7 +118,7 @@ from corners import (  # noqa: E402  -- the ratified PVT table; sim/lib/corners.
     DEFAULT_TEMPS_C,
     VDD_BY_CORNER,
 )
-from point_identity import norm_corner, norm_num, point_key  # noqa: E402  -- the (corner, temp_c, vdd_v) identity; sim/lib/point_identity.py owns it
+from point_identity import IDENTITY_EXC, norm_corner, norm_num, point_key  # noqa: E402
 from spice_harness import (  # noqa: E402  -- import follows the sys.path bootstrap above
     BATCH_CAPACITY_WAIT_S,
     KLT_CMD,
@@ -297,13 +297,21 @@ ITEM5_UNGRADED_ROWS = {
 KLT_VS_PYTHON_REL_TOL = 1e-3
 
 
+def _report_key(process, temperature_c, vdd, *, by_supply: bool) -> tuple:
+    """Key a requested or reported point, retaining None for a missing Cartesian VDD."""
+    key = (norm_corner(process), norm_num(temperature_c))
+    if by_supply:
+        key += (None if vdd is None else norm_num(vdd),)
+    return key
+
+
 def supply_values(corners: list[str], mode: str = DEFAULT_SUPPLY_MODE,
                   supplies: Iterable[float] | None = None) -> list[float]:
     """Distinct supply voltages (sorted) a campaign touches."""
     if mode == "paired":
         return sorted({VDD_BY_CORNER[c] for c in corners})
     if mode == "cartesian":
-        vals = sorted({round(float(v), 6) for v in (CARTESIAN_SUPPLIES_V if supplies is None else supplies)})
+        vals = sorted({norm_num(v) for v in (CARTESIAN_SUPPLIES_V if supplies is None else supplies)})
         if not vals:
             raise ValueError("cartesian supply mode needs at least one supply")
         return vals
@@ -319,7 +327,7 @@ def supply_points(corners: list[str], temps: list[float], mode: str = DEFAULT_SU
         vdds = [VDD_BY_CORNER[c]] if mode == "paired" else supply_values(corners, mode, supplies)
         for t in temps:
             out.extend((c, float(t), float(v)) for v in vdds)
-    if len(set(out)) != len(out):
+    if len({_report_key(*point, by_supply=True) for point in out}) != len(out):
         raise ValueError("duplicate (process, temperature, supply) tuple requested")
     return out
 
@@ -743,12 +751,21 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
             for c in report.get("corners") or []:
                 for m in c.get("measurements") or []:
                     if m.get("name") == meas_name and m.get("value") is not None:
-                        by_point[(c["process"], float(c["temperature_c"]))] = float(m["value"])
+                        try:
+                            pk = _report_key(c["process"], c["temperature_c"], None, by_supply=False)
+                        except IDENTITY_EXC as exc:
+                            raise HarnessError(
+                                f"klt_vs_python[{meas_name}]: malformed report unit identity: {exc}") from exc
+                        by_point[pk] = float(m["value"])
         if not by_point:
             continue
         worst, worst_at, n = 0.0, None, 0
         for r in results.get(analysis) or []:
-            v = by_point.get((r["corner"], float(r["temp_c"])))
+            try:
+                rk = _report_key(r["corner"], r["temp_c"], None, by_supply=False)
+            except IDENTITY_EXC as exc:
+                raise HarnessError(f"klt_vs_python[{meas_name}]: malformed {analysis} row identity: {exc}") from exc
+            v = by_point.get(rk)
             if v is None or r.get(col) is None:
                 continue
             n += 1
@@ -758,7 +775,8 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
                 worst, worst_at = d, f"{r['corner']}/{r['temp_c']:g}C"
         agree.append({"measurement": meas_name, "python_column": f"{analysis}.{col}", "points": n,
                       "max_rel_delta": worst, "at": worst_at, "rel_tol": KLT_VS_PYTHON_REL_TOL,
-                      "agrees": worst <= KLT_VS_PYTHON_REL_TOL})
+                      # Zero matched points proves nothing: never "agrees".
+                      "agrees": n > 0 and worst <= KLT_VS_PYTHON_REL_TOL})
     graded_rows, ungraded_rows = item5_row_partition(swing_slope_band or ("output_swing" in rows))
     return {"rows": rows, "klt_vs_python": agree,
             "klt_vs_python_agrees": all(c["agrees"] for c in agree) if agree else None,
@@ -929,15 +947,21 @@ def _corner_values(report: dict, by_supply: bool = False) -> dict[tuple, dict]:
     """Report units keyed (process, temperature) -- or, with by_supply,
     (process, temperature, vdd) so independent supplies cannot overwrite each other."""
     out = {}
-    for c in report.get("corners", []):
+    for i, c in enumerate(report.get("corners", []), 1):
+        try:
+            supply = c.get("supply_v")
+            vdd = None if supply is None else supply.get("vdd")
+            key = _report_key(c["process"], c["temperature_c"], vdd, by_supply=by_supply)
+        except (*IDENTITY_EXC, AttributeError) as exc:
+            raise HarnessError(f"malformed klt report unit {i} identity: {exc}") from exc
+        if key in out:
+            # Two units normalizing to one operating point may carry conflicting
+            # measurements; report order is no basis for picking one.
+            raise HarnessError(f"duplicate klt report unit {i} for normalized point {key}")
         vals = {m["name"]: m["value"] for m in c.get("measurements", [])}
-        key = (c["process"], float(c["temperature_c"]))
-        if by_supply:
-            v = (c.get("supply_v") or {}).get("vdd")
-            key += (None if v is None else round(float(v), 6),)
         out[key] = {
             "values": vals, "status": c.get("status"), "runtime_s": c.get("runtime_s"),
-            "diagnostics": c.get("diagnostics", []), "vdd": (c.get("supply_v") or {}).get("vdd"),
+            "diagnostics": c.get("diagnostics", []), "vdd": vdd,
             "artifacts": c.get("artifacts") or {},
         }
     return out
@@ -1983,6 +2007,25 @@ def plan_icmr_steps(icmr_rows: list[dict]) -> dict[tuple, dict]:
             for r in icmr_rows}
 
 
+def _icmr_rows_for_slew(rows, expected, errors):
+    """Check ICMR coverage and pass rows with usable identities to the step planner."""
+    present = set()
+    valid = []
+    for i, row in enumerate(rows, 1):
+        try:
+            key = point_key(row)
+        except IDENTITY_EXC as exc:
+            errors.append(f"tran_sr_icmr: malformed icmr row {i}: {exc}")
+            continue
+        present.add(key)
+        valid.append(dict(row, corner=key[0]))
+    missing = [f"{c}/{t:g}C/{v:g}V" for c, t, v in expected
+               if _report_key(c, t, v, by_supply=True) not in present]
+    if missing:
+        errors.append(f"tran_sr_icmr: no icmr row (failed or absent) for {', '.join(missing)} -- skipped")
+    return valid
+
+
 def tran_sr_icmr_summary(rows: list[dict]) -> dict:
     counts: dict[str, int] = {}
     for r in rows:
@@ -2054,7 +2097,6 @@ def run_tran_sr_icmr(pdk, corners, backend, req_dir, log_dir, snapshot_run_dir, 
             print(f"{label}: FAIL {exc}", file=sys.stderr)
             continue
         response_rel = write_klt_response(log_dir, tag, report, config.export_envelope_dir)
-        klt_reports.append((tag, report))
         env = report.get("environment", {})
         klt_jobs.append({
             "tag": tag, "backend": backend, "status": report.get("status"),
@@ -2069,8 +2111,10 @@ def run_tran_sr_icmr(pdk, corners, backend, req_dir, log_dir, snapshot_run_dir, 
         if backend == "batch" and not env.get("remote"):
             errors.append(f"{label}: batch response carries no environment.remote provenance -- refusing")
             continue
-        info = _corner_values(report, by_supply=True).get((corner, float(temp), round(vdd, 6)))
         try:
+            by_point = _corner_values(report, by_supply=True)
+            klt_reports.append((tag, report))
+            info = by_point.get(_report_key(corner, temp, vdd, by_supply=True))
             if info is None:
                 raise HarnessError("not in the klt response")
             bad = [d for d in info["diagnostics"] if d.get("severity") == "error"]
@@ -2174,7 +2218,6 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
             print(f"{tag}: FAIL {exc}", file=sys.stderr)
             continue
         response_rel = write_klt_response(log_dir, tag, report, config.export_envelope_dir)
-        klt_reports.append((tag, report))
         env = report.get("environment", {})
         klt_jobs.append({
             "tag": tag, "backend": backend, "status": report.get("status"),
@@ -2194,12 +2237,17 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
             errors.append(f"{tag}: batch response carries no environment.remote provenance -- refusing")
             continue
         cart = supply_mode == "cartesian"
-        by_point = _corner_values(report, by_supply=cart)
+        try:
+            by_point = _corner_values(report, by_supply=cart)
+        except HarnessError as exc:
+            errors.append(f"{tag}: {exc}")
+            continue
+        klt_reports.append((tag, report))
         group_vdds = ([vdd_group] if vdd_group is not None else supply_values(corners, supply_mode, supplies))
         for corner, temp, vdd in ((c, t, v) for c in group_corners for t in temps
                                   for v in (group_vdds if cart else [VDD_BY_CORNER[c]])):
             label = f"{tag}-{corner}-{temp:g}C" + (f"-{vdd:g}V" if cart else "")
-            info = by_point.get((corner, float(temp), round(vdd, 6)) if cart else (corner, float(temp)))
+            info = by_point.get(_report_key(corner, temp, vdd, by_supply=cart))
             if info is None:
                 errors.append(f"{label}: not in the klt response")
                 continue
@@ -2407,14 +2455,10 @@ def main(argv=None) -> int:
                 config=config,
             )
         if "tran_sr_icmr" in klt_analyses:
-            missing = [f"{c}/{t:g}C/{v:g}V" for c, t, v in expected
-                       if not any(r["corner"] == c and r["temp_c"] == t and abs(r["vdd_v"] - v) < 1e-6
-                                  for r in results["icmr"])]
-            if missing:
-                errors.append(f"tran_sr_icmr: no icmr row (failed or absent) for {', '.join(missing)} -- skipped")
+            icmr_rows = _icmr_rows_for_slew(results["icmr"], expected, errors)
             with tempfile.TemporaryDirectory(prefix="opamp-klt-sr-") as req_tmp:
                 run_tran_sr_icmr(pdk, corners, args.backend, Path(req_tmp), log_dir, snapshot_run_dir,
-                                 results, errors, klt_jobs, klt_reports, supply_mode, supplies, results["icmr"],
+                                 results, errors, klt_jobs, klt_reports, supply_mode, supplies, icmr_rows,
                                  results.get("tran_sr"), config=config)
             sr_icmr_summary = tran_sr_icmr_summary(results["tran_sr_icmr"])
             if "tran_sr" not in analyses:

@@ -26,6 +26,8 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 RECORDS = os.path.join(os.path.dirname(_HERE), "records")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(_HERE)), "lib"))
+sys.path.insert(0, _HERE)
+from _records import fmt_point  # noqa: E402
 from point_identity import SUPPLY_KEY, norm_num, validate_rows  # noqa: E402
 
 SUFFIXES = ("ac", "tran-sr", "dc-swing")
@@ -51,10 +53,6 @@ class CompareError(ValueError):
     """Input records cannot be compared (malformed, duplicate or nonfinite)."""
 
 
-def _fmt(k):
-    return f"{k[0].upper()}/{k[1]:g}C/{k[2]:g}V"
-
-
 def _short(k):
     return f"{k[0]}/{k[1]:g}/{k[2]:g}V"
 
@@ -71,7 +69,7 @@ def index_rows(rows, columns, source="<rows>"):
     nonfinite/missing value and duplicate point are all errors. Raises
     CompareError listing them.
     """
-    v = validate_rows(rows, columns, source, SUPPLY_KEY, _fmt)
+    v = validate_rows(rows, columns, source, SUPPLY_KEY, fmt_point)
     errs = v.errors + v.duplicate_errors
     if errs:
         raise CompareError("\n".join(errs))
@@ -141,7 +139,7 @@ def report(ids, data):
                 continue
             key = worst_point(rows, col, worst)
             ties = sum(1 for k in rows if k != key and float(rows[k][col]) == float(rows[key][col]))
-            cells.append(f"{float(rows[key][col]) * scale:.4g} {unit} @ {_fmt(key)}"
+            cells.append(f"{float(rows[key][col]) * scale:.4g} {unit} @ {fmt_point(key)}"
                          + (f" (+{ties} tied)" if ties else ""))
         better, worse, same, base_only, cand_only = tally(data[ids[0]][suf], data[ids[1]][suf], col, worst)
         extra = ""
@@ -163,7 +161,7 @@ def report(ids, data):
             k = (corner, t, v)
             vals = [f"{float(data[rid][suf][k][col]) * scale:.4g} {unit}" if k in data[rid][suf]
                     else "missing" for rid in ids]
-            p(f"  {label} @ {_fmt(k)}: " + " | ".join(f"{rid}={val}" for rid, val in zip(ids, vals)))
+            p(f"  {label} @ {fmt_point(k)}: " + " | ".join(f"{rid}={val}" for rid, val in zip(ids, vals)))
     p("")
     p("Full per-point delta (candidate - first baseline; exact corner/temp/supply matches only):")
     for label, suf, col, scale, worst, unit in METRICS:
