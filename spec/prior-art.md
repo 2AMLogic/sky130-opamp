@@ -103,9 +103,9 @@ unless another record is named):
 | Slew rate, **fall** (unity buffer, 2 pF) | 14.64 V/µs | **11.03 V/µs @ SS / −40 °C** | ≈ 20 V/µs, **partially closed (about 55 % of target at the worst point)** |
 | Output swing (unity-buffer linear range) | 1.431 Vpp (79.5 % of VDD) | **0.948 Vpp (58.5 % of 1.62 V) @ SS / −40 °C** | ≈ 1.39 Vpp estimate, **unmet at the worst corner** |
 | Quiescent current / power | 65.74 µA / 118.34 µW | 131.92 µW @ FF / 125 °C / 1.98 V | 131.92 µW at 1.98 V corresponds to 66.63 µA, above the item-5 harness ceiling of 65 µA. The 45-point maximum is 66.68 µA. [DR-017, proposed tolerance](decision-records/DR-017-quiescent-power-tolerance.md) |
-| PSRR+ (DC–1 kHz window minimum), record `20261009-073254-e06f2fc` | 67.72 dB | 63.57 dB @ FS / 125 °C | no own target (`[TBD]`) |
-| PSRR− (DC–1 kHz window minimum), record `20261009-073254-e06f2fc` | 75.17 dB | **54.90 dB @ SS / −40 °C** | no own target (`[TBD]`) |
-| CMRR @ 1 kHz, CM = 0.5·VDD, record `20261009-103006-566b9a5` | 71.15 dB | 55.11 dB @ SS / −40 °C | `[TBD]` |
+| PSRR+ (DC–1 kHz window minimum), record `20261009-073254-e06f2fc` | 67.72 dB | 63.57 dB @ FS / 125 °C | OPEN. DR-019 proposes ≥70 dB DC on VDD. The DR-013 minimum at the 0.1 Hz DC proxy is 63.60 dB. [DR-019](decision-records/DR-019-psrr-target.md) |
+| PSRR− (DC–1 kHz window minimum), record `20261009-073254-e06f2fc` | 75.17 dB | **54.90 dB @ SS / −40 °C** | OPEN. DR-019 proposes ≥70 dB DC on VSS. The DR-013 minimum at the 0.1 Hz DC proxy is 54.90 dB. [DR-019](decision-records/DR-019-psrr-target.md) |
+| CMRR @ 1 kHz, CM = 0.5·VDD, record `20261009-103006-566b9a5` | 71.15 dB | 55.11 dB @ SS / −40 °C | OPEN. DR-008 proposes ≥50 dB over DC–1 kHz at both 0.5·VDD and 0.956 V. [DR-008](decision-records/DR-008-cmrr-target.md) |
 | DR-013 total input noise density at 1 kHz | 541.18 nV/√Hz | 611.47 nV/√Hz @ FS / 125 °C | Includes flicker noise. The ≈ 30 nV/√Hz thermal-floor target remains unverified. |
 | DR-013 total input noise integrated over 100 Hz–1 MHz | 70.11 µV RMS | 82.19 µV RMS @ SS / 125 °C | No integrated RMS limit specified. |
 
