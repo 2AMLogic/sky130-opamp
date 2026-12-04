@@ -11,6 +11,7 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-03
 
+- **PR #470**: chore(loom): resync installed Loom to v0.20.82
 - **Issue #432** (closed): Split the three opt-in diagnostic subsystems out of pvt_sweep.py into sibling modules
 - **PR #468**: refactor: move the tran_step, swing_fixcm and tran_sr_icmr diagnostics into _pvt_* sibling modules
 - **Issue #466** (closed): Skip redundant offset-attribution submissions after non-capacity failures
