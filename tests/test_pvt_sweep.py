@@ -1028,6 +1028,171 @@ class CartesianSupplyTests(unittest.TestCase):
         self.assertEqual(list(pvt._corner_values(report)), [("tt", 27.0)])
         self.assertEqual(list(pvt._corner_values(report, by_supply=True)), [("tt", 27.0, None)])
 
+    # -- klt_vs_python join across supplies (issue #425) ------------------------
+    @staticmethod
+    def _unit(process, temp, vdd, **values):
+        unit = {"process": process, "temperature_c": temp, "status": "pass",
+                "measurements": [{"name": k, "value": v} for k, v in values.items()]}
+        if vdd is not None:
+            unit["supply_v"] = {"vdd": vdd}
+        return unit
+
+    @staticmethod
+    def _envelope(tag, *units):
+        return (tag, {"status": "pass", "corner_count": len(units), "measurements": [], "corners": list(units)})
+
+    @staticmethod
+    def _slew_rows(python_by_vdd):
+        """Python tran_sr rows, vdd -> sr_fall_v_per_us, all at tt/27C."""
+        return {"tran_sr": [{"corner": "tt", "temp_c": 27.0, "vdd_v": v, "sr_fall_v_per_us": val}
+                            for v, val in python_by_vdd.items()]}
+
+    def _slew_check(self, klt_by_vdd, python_by_vdd, **grading):
+        """Grade one tran-sr envelope of sr_fall_v_per_us cards (vdd -> klt value, tt/27C)
+        against Python rows (vdd -> row value); returns the single check."""
+        report = self._envelope("tran-sr", *(self._unit("tt", 27.0, v, sr_fall_v_per_us=val)
+                                             for v, val in klt_by_vdd.items()))
+        [chk] = pvt.spec_row_grading([report], self._slew_rows(python_by_vdd), **grading)["klt_vs_python"]
+        return chk
+
+    CARTESIAN = {"supply_mode": "cartesian", "supplies": [1.62, 1.98]}
+
+    def test_klt_vs_python_cartesian_join_grades_each_supply_against_its_own_row(self):
+        """Issue #425: two supplies at one (corner, temp) whose cards match their rows exactly
+        used to report a 67 % delta -- the last tt/27C card overwrote the first and was
+        compared against every supply's row. Both orders must grade both points."""
+        match = {1.62: 10.0, 1.98: 30.0}
+        for klt in (match, dict(reversed(list(match.items())))):
+            with self.subTest(report_order=list(klt)):
+                chk = self._slew_check(klt, match, **self.CARTESIAN)
+                self.assertEqual((chk["points"], chk["max_rel_delta"], chk["at"]), (2, 0.0, None))
+                self.assertIs(chk["agrees"], True)
+        self.assertIs(pvt.spec_row_grading(
+            [self._envelope("tran-sr", *(self._unit("tt", 27.0, v, sr_fall_v_per_us=val) for v, val in match.items()))],
+            self._slew_rows(match), **self.CARTESIAN)["klt_vs_python_agrees"], True)
+        # one perturbed Python row: the discrepancy is 2/12 and names ITS supply
+        chk = self._slew_check(match, {1.62: 12.0, 1.98: 30.0}, **self.CARTESIAN)
+        self.assertEqual(chk["points"], 2)
+        self.assertAlmostEqual(chk["max_rel_delta"], 1 / 6)
+        self.assertEqual(chk["at"], "tt/27C/1.62V")
+        self.assertIs(chk["agrees"], False)
+        out = pvt.spec_row_grading(
+            [self._envelope("tran-sr", *(self._unit("tt", 27.0, v, sr_fall_v_per_us=val) for v, val in match.items()))],
+            self._slew_rows({1.62: 12.0, 1.98: 30.0}), **self.CARTESIAN)
+        self.assertIs(out["klt_vs_python_agrees"], False)
+
+    def test_klt_vs_python_cartesian_join_normalizes_supply_on_both_sides(self):
+        """Whitespace / 6-decimal drift in the report and the row key the same point;
+        a supply is never inferred (1.98 V card vs 1.62 V row is no match)."""
+        report = self._envelope("tran-sr", self._unit(" tt ", "27.0000004", 1.62000004, sr_fall_v_per_us=10.0),
+                                self._unit("tt", 27.0, "1.98", sr_fall_v_per_us=30.0))
+        results = self._slew_rows({1.62: 10.0, 1.98000049: 30.0})
+        results["tran_sr"][0].update(corner=" tt ", temp_c="27.0000001")
+        [chk] = pvt.spec_row_grading([report], results, **self.CARTESIAN)["klt_vs_python"]
+        self.assertEqual((chk["points"], chk["max_rel_delta"], chk["at"]), (2, 0.0, None))
+        self.assertIs(chk["agrees"], True)
+        # a report unit that omits its VDD (None sentinel) cannot match a concrete row supply
+        [chk] = pvt.spec_row_grading(
+            [self._envelope("tran-sr", self._unit("tt", 27.0, None, sr_fall_v_per_us=10.0))],
+            self._slew_rows({1.62: 10.0}), **self.CARTESIAN)["klt_vs_python"]
+        self.assertEqual((chk["points"], chk["max_rel_delta"], chk["at"]), (0, 0.0, None))
+        self.assertIs(chk["agrees"], False)
+
+    def test_klt_vs_python_rejects_two_values_at_one_normalized_point(self):
+        """Two cards for one checked measurement at one normalized point may conflict; report
+        order is no basis for picking one (the _corner_values rule), across envelopes too."""
+        a, b = (self._unit(" tt ", "27.0000004", 1.62000004, sr_fall_v_per_us=10.0),
+                self._unit("tt", 27.0, 1.62, sr_fall_v_per_us=12.0))
+        rows = self._slew_rows({1.62: 10.0})
+        for units in ((a, b), (b, a)):
+            for envelopes in ([self._envelope("tran-sr", *units)],
+                              [self._envelope("tran-sr", units[0]), self._envelope("tran-sr-2", units[1])]):
+                with self.subTest(order=[u["measurements"][0]["value"] for u in units], envelopes=len(envelopes)):
+                    with self.assertRaisesRegex(pvt.HarnessError,
+                                                r"klt_vs_python\[sr_fall_v_per_us\]: duplicate.*\('tt', 27\.0, 1\.62\)"):
+                        pvt.spec_row_grading(envelopes, rows, **self.CARTESIAN)
+        # supply-blind (paired) keying collides on the corner/temp alone
+        with self.assertRaisesRegex(pvt.HarnessError, r"duplicate.*\('tt', 27\.0\)"):
+            pvt.spec_row_grading([self._envelope("tran-sr", self._unit("tt", 27.0, 1.8, sr_fall_v_per_us=10.0),
+                                                  self._unit("tt", 27.0, 1.8, sr_fall_v_per_us=12.0))], rows)
+
+    def test_klt_vs_python_distinct_measurements_at_one_point_may_span_envelopes(self):
+        """phase_margin_deg (ac) and pq_w (ac-iq companion) sit at the same point in
+        different envelopes, and both slew cards share one unit: none of that is a duplicate."""
+        for grading in ({}, self.CARTESIAN):
+            with self.subTest(grading=grading):
+                out = pvt.spec_row_grading(
+                    [self._envelope("ac", self._unit("tt", 27.0, 1.62, phase_margin_deg=60.0)),
+                     self._envelope("ac-iq", self._unit("tt", 27.0, 1.62, pq_w=2e-4)),
+                     self._envelope("tran-sr", self._unit("tt", 27.0, 1.62, sr_rise_v_per_us=8.0, sr_fall_v_per_us=6.48))],
+                    {"ac": [{"corner": "tt", "temp_c": 27.0, "vdd_v": 1.62, "phase_margin_deg": 60.0, "pq_w": 2e-4}],
+                     "tran_sr": [{"corner": "tt", "temp_c": 27.0, "vdd_v": 1.62,
+                                  "sr_rise_v_per_us": 8.0, "sr_fall_v_per_us": 6.48}]}, **grading)
+                self.assertEqual({c["measurement"]: (c["points"], c["agrees"]) for c in out["klt_vs_python"]},
+                                 {"phase_margin_deg": (1, True), "pq_w": (1, True),
+                                  "sr_rise_v_per_us": (1, True), "sr_fall_v_per_us": (1, True)})
+                self.assertIs(out["klt_vs_python_agrees"], True)
+
+    def test_klt_vs_python_skips_null_cards_and_keeps_zero_match_disagreeing(self):
+        """A null card carries no value: it is skipped, is no duplicate of a real card at
+        the same point, and a check left with no match must not agree."""
+        chk = self._slew_check({1.62: None, 1.98: 30.0}, {1.62: 99.0, 1.98: 30.0}, **self.CARTESIAN)
+        self.assertEqual((chk["points"], chk["max_rel_delta"], chk["at"]), (1, 0.0, None))
+        self.assertIs(chk["agrees"], True)
+        report = self._envelope("tran-sr", self._unit("tt", 27.0, 1.62, sr_fall_v_per_us=None),
+                                self._unit("tt", 27.0, 1.62, sr_fall_v_per_us=10.0))
+        [chk] = pvt.spec_row_grading([report], self._slew_rows({1.62: 10.0}), **self.CARTESIAN)["klt_vs_python"]
+        self.assertEqual((chk["points"], chk["max_rel_delta"]), (1, 0.0))
+        # a Python column that is None is skipped the same way
+        chk = self._slew_check({1.62: 10.0, 1.98: 30.0}, {1.62: None, 1.98: 30.0}, **self.CARTESIAN)
+        self.assertEqual((chk["points"], chk["agrees"]), (1, True))
+        out = pvt.spec_row_grading(
+            [self._envelope("tran-sr", self._unit("tt", 27.0, 1.62, sr_fall_v_per_us=None))],
+            self._slew_rows({1.62: 10.0}), **self.CARTESIAN)
+        self.assertEqual(out["klt_vs_python"], [])
+        self.assertIsNone(out["klt_vs_python_agrees"])
+
+    def test_klt_vs_python_label_carries_the_supply_only_on_a_multi_supply_axis(self):
+        """Paired (one VDD per corner) and single-supply cartesian campaigns keep their
+        committed `corner/tempC` worst-point label; only a multi-supply axis needs the
+        voltage, with or without an explicit --supplies."""
+        cases = [({"supply_mode": "paired"}, "tt/27C"),
+                 ({"supply_mode": "paired", "supplies": [1.62, 1.8, 1.98]}, "tt/27C"),
+                 ({"supply_mode": "cartesian", "supplies": [1.8]}, "tt/27C"),
+                 ({"supply_mode": "cartesian", "supplies": [1.62, 1.98]}, "tt/27C/1.8V"),
+                 ({"supply_mode": "cartesian"}, "tt/27C/1.8V")]  # default axis 1.62/1.8/1.98
+        for grading, at in cases:
+            with self.subTest(grading=grading):
+                chk = self._slew_check({1.8: 10.0}, {1.8: 12.0}, **grading)
+                self.assertEqual((chk["points"], chk["at"]), (1, at))
+                self.assertAlmostEqual(chk["max_rel_delta"], 1 / 6)
+                self.assertIs(chk["agrees"], False)
+
+    def test_committed_paired_grading_block_replays_unchanged(self):
+        """The committed paired record's klt_vs_python block -- nonzero print-precision
+        deltas labelled `corner/tempC` -- is reproduced exactly by the supply-aware
+        grader, with its recorded supply mode and with the paired default."""
+        rec_id = "20261113-150556-60489db-8101bf"
+        rec = json.loads((RECORDS / f"{rec_id}.json").read_text())
+        self.assertEqual(rec["matrix"]["supply_mode"], "paired")
+        prefix = f"{rec_id}-"
+        reports = [(p.name[len(prefix):-len(".klt.json")], json.loads(p.read_text()))
+                   for p in sorted((REPO / "manifests" / "envelopes").glob(f"{prefix}*.klt.json"))]
+        self.assertEqual(len(reports), 9)
+        results = {}
+        for analysis in ("ac", "tran_sr"):
+            with (RECORDS / f"{rec_id}-{analysis.replace('_', '-')}.csv").open() as f:
+                results[analysis] = [{k: (v if k == "corner" or v == "" else float(v)) for k, v in r.items()}
+                                     for r in csv.DictReader(f)]
+        committed = rec["spec_row_grading"]
+        self.assertTrue(any(c["max_rel_delta"] for c in committed["klt_vs_python"]))  # labels are exercised
+        for grading in ({}, {"supply_mode": "paired", "supplies": rec["matrix"]["supplies_v"]}):
+            with self.subTest(grading=grading):
+                out = pvt.spec_row_grading(reports, results, **grading)
+                self.assertEqual(out["klt_vs_python"], committed["klt_vs_python"])
+                self.assertEqual(out["klt_vs_python_agrees"], committed["klt_vs_python_agrees"])
+        self.assertTrue(all(c["at"].count("/") == 1 for c in committed["klt_vs_python"]))
+
     def test_pm_overshoot_table_distinguishes_supplies(self):
         ac = [{"corner": "tt", "temp_c": "27", "vdd_v": v, "phase_margin_deg": pm}
               for v, pm in (("1.62", "50"), ("1.98", "70"))]
@@ -1582,6 +1747,54 @@ class FleetAnalysisTests(unittest.TestCase):
                     self.assertEqual(record["matrix"]["n_runs"], 1)
                     row = record["spec_row_grading"]["rows"]["slew_rate"]
                     self.assertEqual((row["graded_measurement_points"], row["status"]), (1, status))
+
+    @staticmethod
+    def _slew_card(vdd):
+        """The sr_fall_v_per_us card klt grades for the mocked tran-sr crossings: exactly
+        the value tran_sr_row() computes from them, so the two paths agree."""
+        vals = {m["name"]: m["value"] for m in FleetAnalysisTests._measurements("tran_sr", vdd)}
+        return pvt.tran_sr_row("tt", 27.0, {"values": vals, "status": "pass", "runtime_s": 1.5}, vdd)["sr_fall_v_per_us"]
+
+    def test_campaign_grading_joins_by_supply_and_names_the_worst_supply(self):
+        """Issue #425: main() hands spec_row_grading the campaign's supply mode and axis.
+        A multi-supply cartesian run grades each supply of one (corner, temp) against its
+        own row (the supply-blind join reported a 67 % delta on exact agreement) and names
+        a worst point with its voltage; one supply per corner keeps the `corner/tempC` label."""
+        def with_slew_card(scale_by_vdd):
+            def mutate(kind, unit):
+                vdd = unit["supply_v"]["vdd"]
+                unit["measurements"].append(
+                    {"name": "sr_fall_v_per_us", "value": self._slew_card(vdd) * scale_by_vdd.get(vdd, 1.0)})
+                return unit
+            return mutate
+
+        base = ["--analyses", "tran_sr", "--corners", "tt", "--temps", "27", "--backend", "batch"]
+        cases = [  # (argv tail, klt card scaled by vdd, expected (points, max_rel_delta, at))
+            (["--supply-mode", "cartesian", "--supplies", "1.62,1.98"], {}, (2, 0.0, None)),
+            (["--supply-mode", "cartesian", "--supplies", "1.98,1.62"], {}, (2, 0.0, None)),
+            (["--supply-mode", "cartesian", "--supplies", "1.62,1.98"], {1.62: 1.2}, (2, 1 / 6, "tt/27C/1.62V")),
+            (["--supply-mode", "cartesian", "--supplies", "1.62,1.98"], {1.98: 1.2}, (2, 1 / 6, "tt/27C/1.98V")),
+            (["--supply-mode", "cartesian", "--supplies", "1.800001,1.800002"], {1.800001: 1.2},
+             (2, 1 / 6, "tt/27C/1.800001V")),
+            (["--supply-mode", "cartesian", "--supplies", "1.800001,1.800002"], {1.800002: 1.2},
+             (2, 1 / 6, "tt/27C/1.800002V")),
+            (["--supply-mode", "cartesian", "--supplies", "1.8"], {1.8: 1.2}, (1, 1 / 6, "tt/27C")),
+            (["--supply-mode", "cartesian"], {1.62: 1.2}, (3, 1 / 6, "tt/27C/1.62V")),  # default axis 1.62/1.8/1.98
+            (["--supply-mode", "paired"], {1.8: 1.2}, (1, 1 / 6, "tt/27C")),
+        ]
+        for tail, scale, (points, delta, at) in cases:
+            with self.subTest(argv=tail, scale=scale), tempfile.TemporaryDirectory() as d:
+                root = Path(d) / "repo"
+                rc = self._run_fleet_main(root, base + tail, self._fake_klt(d, mutate=with_slew_card(scale)))
+                self.assertEqual(rc, 0)
+                rec = json.loads(next((root / "records").glob("*.json")).read_text())
+                self.assertEqual(rec["errors"], [])
+                [chk] = rec["spec_row_grading"]["klt_vs_python"]
+                self.assertEqual(chk["measurement"], "sr_fall_v_per_us")
+                self.assertEqual((chk["points"], chk["at"]), (points, at))
+                self.assertAlmostEqual(chk["max_rel_delta"], delta)
+                self.assertIs(chk["agrees"], delta == 0)
+                self.assertIs(rec["spec_row_grading"]["klt_vs_python_agrees"], delta == 0)
 
     def test_end_to_end_fleet_record_with_selected_netlist(self):
         """main(): the default invocation (--netlist, no --fleet) writes a 45-unit
@@ -2585,6 +2798,82 @@ class IcmrAwareSlewTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("unrelated reason", errors[0])
         self.assertNotIn("fleet at capacity", err)
+
+
+class DiagnosticSiblingModuleTests(unittest.TestCase):
+    """Issue #432: the three opt-in diagnostics (tran_step, swing_fixcm, tran_sr_icmr)
+    are private sibling modules of pvt_sweep.py whose public names the runner
+    re-exports, so `pvt.X` keeps resolving for the tests and for the
+    spec_from_file_location loaders. The runner keeps the waveform loader, the
+    row folds that read waveform artifacts and every `klt sim` submission, and
+    hands the siblings the few runner-side values they need (AC-reference join
+    key, sweep grid, standard stimulus fractions): a sibling that imported the
+    runner would be a cycle, and a sibling that *copied* a runner constant
+    would miss a runner-side override."""
+
+    SIBLING_FUNCTIONS = {
+        "_pvt_tran_step": ("tran_step_measurements", "step_metrics", "analyze_waveform", "pm_to_overshoot_pct",
+                           "tran_step_row", "pm_overshoot_summary"),
+        "_pvt_swing_fixcm": ("fixcm_body_subs", "swing_fixcm_measurements", "fixcm_proxy_columns", "fixcm_extract",
+                             "swing_fixcm_comparison"),
+        "_pvt_tran_sr_icmr": ("icmr_sr_edge", "icmr_sr_verdict", "icmr_sr_extract", "icmr_sr_unusable_row",
+                              "tran_sr_icmr_summary"),
+    }
+    SIBLING_CONSTANTS = {
+        "_pvt_tran_step": ("STEP_V", "STEP_PM_TOL_PP"),
+        "_pvt_swing_fixcm": ("FIXCM_PRIMARY", "FIXCM_GAIN_FLOORS_DB", "FIXCM_PROXY_NODES"),
+        "_pvt_tran_sr_icmr": ("ICMR_SR_GUARD_V", "ICMR_SR_CLASSES", "ICMR_SR_PROXY_NODES"),
+    }
+    RUNNER_OWNED = ("load_wave", "swing_fixcm_row", "buffer_edge_headroom", "tran_sr_icmr_row", "_icmr_rows_for_slew",
+                    "run_tran_sr_icmr", "run_klt_analyses", "_timed_klt_submit")
+
+    def _sibling(self, name):
+        import sys
+        mod = sys.modules.get(name)
+        return mod if mod is not None else _paths.load_module(name, EXP / "bin" / f"{name}.py")
+
+    def test_diagnostic_names_are_reexported_from_the_siblings(self):
+        for name, funcs in self.SIBLING_FUNCTIONS.items():
+            mod = self._sibling(name)
+            for fn in funcs:
+                with self.subTest(module=name, name=fn):
+                    self.assertIs(getattr(pvt, fn), getattr(mod, fn))
+                    self.assertEqual(getattr(pvt, fn).__module__, name)
+            for const in self.SIBLING_CONSTANTS[name]:
+                with self.subTest(module=name, name=const):
+                    self.assertIs(getattr(pvt, const), getattr(mod, const))
+
+    def test_no_sibling_imports_the_runner(self):
+        import ast
+        for name in self.SIBLING_FUNCTIONS:
+            tree = ast.parse((EXP / "bin" / f"{name}.py").read_text())
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    self.assertFalse(any(a.name == "pvt_sweep" for a in node.names), name)
+                elif isinstance(node, ast.ImportFrom):
+                    self.assertNotEqual((node.module or "").split(".")[0], "pvt_sweep", name)
+            self.assertTrue(all(fn.__module__ == name for fn in (getattr(self._sibling(name), f) for f in self.SIBLING_FUNCTIONS[name])))
+
+    def test_runner_keeps_waveform_io_and_every_klt_submission(self):
+        for fn in self.RUNNER_OWNED:
+            with self.subTest(name=fn):
+                self.assertEqual(getattr(pvt, fn).__module__, pvt.__name__)
+
+    def test_runner_side_values_reach_the_siblings_live(self):
+        with mock.patch.object(pvt, "SWING_POINTS", 60):
+            sweep = pvt.fixcm_settings()["sweep"]
+        self.assertEqual(sweep, f"Vsw 0 {pvt.SWING_END:.8g} {1.0 / 60:.12g} (v(set) = VDD*v(sw))")
+        self.assertNotIn(f"{1.0 / 360:.12g}", sweep)  # a copy of the production constant would land here
+        with mock.patch.object(pvt, "SR_FRAC_LOW", 0.4), mock.patch.object(pvt, "SR_FRAC_HIGH", 0.6):
+            s = pvt.select_icmr_step(1.8, 0.0, 1.8)
+            plan = pvt.plan_icmr_steps([{"corner": "tt", "temp_c": 27.0, "vdd_v": 1.8, "icmr_low_v": 0.0,
+                                         "icmr_high_v": 1.8}])
+        for got, want in ((s["std_low_v"], 0.72), (s["std_high_v"], 1.08),
+                          (plan[("tt", 27.0, 1.8)]["std_low_v"], 0.72), (plan[("tt", 27.0, 1.8)]["std_high_v"], 1.08)):
+            self.assertAlmostEqual(got, want)
+        with mock.patch.object(pvt, "SOLVER_SETTINGS", {"policy": "TEST"}):
+            self.assertEqual(pvt.tran_sr_icmr_settings()["solver_settings"], {"policy": "TEST"})
+            self.assertEqual(pvt.fixcm_settings()["solver_settings"], {"policy": "TEST"})
 
 
 if __name__ == "__main__":
