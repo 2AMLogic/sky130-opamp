@@ -53,6 +53,32 @@ Full per-row detail, every one of the 45 measured points, and the exact
 DR-002 citations each verdict is checked against, are in "Results by row"
 below.
 
+**Erratum (issue #474) to record `20261001-074923-c317ff9`**: the record's
+claim that the DR-007 resize improved fall SR at every point is not
+supported by its own
+[`20261001-074923-c317ff9-tran-sr.csv`](records/20261001-074923-c317ff9-tran-sr.csv)
+joined to the DR-002 baseline
+[`20260916-032327-edc9f22-tran-sr.csv`](records/20260916-032327-edc9f22-tran-sr.csv)
+on `(corner, temp_c, vdd_v)` (15 matched points, same step levels at every
+point). Two statements carry it: the "every grid point improves" clause of
+the Slew rate (fall) row in the "Headline worst/best corner per row" table,
+and the no-regression bullet "Slew rate, fall: improves at all 15 points
+(smallest gain +0.7 V/us at tt/-40 C, largest +9.3 at ss/-40 C)".
+Recomputing `sr_fall_v_per_us` (DR-007) minus `sr_fall_v_per_us` (DR-002)
+per point gives a signed change from **-0.5572 V/us** (ff / 125 C) to
+**+9.3011 V/us** (ss / -40 C); 12 rows rise and 3 fall, all three at ff
+(1.98 V): -0.4206, -0.5427 and -0.5572 V/us at -40, 27 and 125 C. The
+smallest rise is +0.2438 V/us at sf / 125 C and tt / -40 C gains +2.4969
+V/us, so the bullet's "smallest gain +0.7 V/us at tt/-40 C" is wrong as
+well; its largest gain is right. Rise SR improves at all 15 points (+1.13
+to +3.30 V/us) and output swing Vpp at all 15, so those bullets stand, as
+does the worst case 1.73 -> 11.03 V/us at ss / -40 C (8.65% -> 55% of
+target). The same three ff rows are lower on the current (DR-013) sizing
+([`20261011-140526-04489d4-7e5893-tran-sr.csv`](records/20261011-140526-04489d4-7e5893-tran-sr.csv):
+15.2650, 15.1773 and 14.9669 V/us). The record and CSVs are unchanged
+(append-only evidence); this note is the correction. This is a re-reading
+of archived data, not a new simulation.
+
 ## Cold-start invocation
 
 Given the pinned PDK (below) is installed and `klt` is on PATH, regenerate the
