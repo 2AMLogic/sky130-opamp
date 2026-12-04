@@ -38,14 +38,14 @@
         "role": "hygiene",
         "path": ".gitignore",
         "passed": true,
-        "content_hash": "sha256:e8aec61e4b662ae1e60f7626614a74bad58284a98ddeb5696503880180da6ec9"
+        "content_hash": "sha256:35104127218708eb7cb6c9f86f41fb768a649af89819a6281770e78649f48604"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "CLAUDE.md",
         "passed": true,
-        "content_hash": "sha256:48f21f89de607b9df39a3021a95ae4b506e2ce9139223bb9fab3cae4c2647285"
+        "content_hash": "sha256:ff477aa476c70ff321b1bffb60773b235c47d606612e0a235eab607b34347a5d"
       },
       {
         "check": "present",
