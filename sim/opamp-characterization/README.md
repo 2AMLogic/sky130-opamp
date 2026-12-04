@@ -530,6 +530,7 @@ volare enable --pdk sky130 c6d73a35f524070e85faff4a6a9eef49553ebc2b
 | `testbench/opamp_tran_sr.klt.spice.tmpl` | Unity-gain-buffer large-step slew-rate testbench, `klt sim` circuit body |
 | `testbench/opamp_dc_swing.klt.spice.tmpl` | Unity-gain-buffer DC transfer (output swing) testbench, `klt sim` circuit body |
 | `bin/pvt_sweep.py` | The sweep runner — the one cold-start command above (every analysis as `klt sim` requests) |
+| `bin/_pvt_tran_step.py`, `_pvt_swing_fixcm.py`, `_pvt_tran_sr_icmr.py` | Private siblings of the runner (issue #432): the constants, `.meas` cards and reduction rules of the three opt-in waveform diagnostics (`tran_step`, `swing_fixcm`, `tran_sr_icmr`). The runner imports and re-exports their public names (`pvt.step_metrics`, `pvt.fixcm_extract`, ...), keeps the `klt sim` requests and the waveform loader; the siblings never import the runner back, so the import graph is acyclic |
 | `manifests/envelopes/<record_id>-<tag>.klt.json` | Unmodified `klt sim` response envelopes of an `--export-envelopes` campaign: committed evidence, cited per spec row by `manifests/sky130-opamp.json` (issue #246) |
 | `testbench/opamp_icmr.spice.tmpl`, `opamp_cmrr.spice.tmpl` | `klt sim` circuit-body benches: input common-mode range (output held at mid-rail) and CMRR (Adm and Acm in one deck) (issue #53) |
 | `records/<id>-{icmr,cmrr}.csv` | Per-point ICMR edges / CMRR(f) for the issue #53 benches; `<id>-logs/` holds the klt requests, responses and per-corner decks |

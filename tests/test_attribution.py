@@ -1,7 +1,11 @@
 """Simulator-free tests for sim/offset-capability/bin/attribution.py (issue #107)."""
+import io
+import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 import _paths
 from _paths import REPO
@@ -110,6 +114,55 @@ class Plan(unittest.TestCase):
         self.assertEqual(r["netlist"], "../bench/attribution/offset_dc_attr_mirror.cir")
         self.assertEqual(r["corners"]["process"], ["tt_mm"])
         self.assertEqual(r["monte_carlo"]["vary"], "mismatch")
+
+
+class RunRetries(unittest.TestCase):
+    def run_chunks(self, only, submit, *options):
+        with (
+            patch.object(at.op, "run_one", submit),
+            patch.object(at.time, "sleep") as sleep,
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            at.main(["run", "--label", "test", "--base-seed", "10", "--only", only, *options])
+        return sleep, [json.loads(line) for line in output.getvalue().splitlines()]
+
+    def test_permanent_failure_advances_to_next_chunk_without_waiting(self):
+        failure = {"record_id": "failed", "exit_code": 1, "stderr": "ngspice: singular matrix"}
+        submit = Mock(return_value=failure)
+        sleep, log = self.run_chunks("pair:0,pair:1", submit)
+
+        sleep.assert_not_called()
+        self.assertEqual(submit.call_count, 2)
+        self.assertEqual(
+            [(row["chunk"], row["attempt"], row["got_samples"]) for row in log],
+            [(0, 1, False), (1, 1, False)],
+        )
+
+    def test_capacity_refusal_waits_and_retries_same_seed(self):
+        submit = Mock(
+            side_effect=[
+                {"record_id": "refused", "exit_code": 1, "stderr": "batch_no_capacity"},
+                {"record_id": "ok", "exit_code": 0, "samples": [{"ok": True}]},
+            ]
+        )
+        sleep, log = self.run_chunks("none:0", submit, "--retry-wait-s", "7")
+
+        sleep.assert_called_once_with(7)
+        self.assertEqual(
+            [call.args[0]["monte_carlo"]["seed"] for call in submit.call_args_list], [10, 10]
+        )
+        self.assertEqual(
+            [(row["attempt"], row["got_samples"]) for row in log], [(1, False), (2, True)]
+        )
+
+    def test_capacity_refusals_stop_at_attempt_limit(self):
+        submit = Mock(
+            return_value={"record_id": "refused", "exit_code": 1, "stderr": "batch_no_capacity"}
+        )
+        sleep, _ = self.run_chunks("none:0", submit, "--max-attempts", "2", "--retry-wait-s", "7")
+
+        self.assertEqual(submit.call_count, 2)
+        sleep.assert_called_once_with(7)
 
 
 if __name__ == "__main__":
