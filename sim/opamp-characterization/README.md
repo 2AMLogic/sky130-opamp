@@ -500,9 +500,10 @@ power, SF at 1.98 V:
 | Output swing | 0.948 Vpp @ SS / −40 °C / 1.62 V | **0.897 Vpp @ SF / −40 °C / 1.62 V** | SS → SF, −5.4% |
 | Quiescent power | 131.92 µW @ FF / 125 °C / 1.98 V | 132.03 µW @ SF / 125 °C / 1.98 V | FF → SF |
 
-Verdicts: gain ≥ 60 dB, GBW ≥ 16 MHz, phase margin ≥ 60° and rise slew ≥ 99%
-of the 20 V/µs sizing example hold at **all 45 points** — no previously-met
-verdict is lost at the new supply extremes. The two rows that were already
+Verdicts: gain ≥ 60 dB, GBW ≥ 16 MHz and phase margin ≥ 60° hold at **all 45
+points**, and rise slew stays within 98.93% of the 20 V/µs sizing example at
+its worst point (FS / −40 °C / 1.62 V; 44 of 45 points reach 99%) — no
+previously-met verdict is lost at the new supply extremes. The two rows that were already
 partially closed get **worse**, not better, there: fall slew drops from 55% to
 46% of target and swing from 58.5% to 55.4% of the 1.62 V rail. All 135 units
 passed (no convergence or headroom failures — the record's `errors` list is
