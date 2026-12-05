@@ -1,6 +1,8 @@
 """Reproduce DR-018's source breakdown from the November noise campaign.
 
 Pass the campaign's SKY130A sky130.lib.spice. The CSV is written to stdout.
+With --device-split, write instead the TT / 27 C thermal split by device group
+at every sampled spot (input pair, mirror, bias, second stage).
 Requires ngspice 47. Run from any directory.
 """
 
@@ -82,15 +84,45 @@ def compare(row, points):
             f"{20 * math.log10(density / thermal_nv):.5f}", f"{neighbor_db:.5f}")
 
 
+GROUPS = (("pair", ("xm1", "xm2")), ("mirror", ("xm3", "xm4")), ("bias", ("xmb1",)),
+          ("stage2", ("xm5", "xm6", "xm7")))
+
+
+def device_split(points):
+    """Rows of input-referred thermal density (nV/rtHz) per device group at each spot."""
+    rows = []
+    for point in points[:9]:
+        total, inoise = point["onoise_spectrum"], point["inoise_spectrum"]
+        thermal = {k: v for k, v in point.items() if k.endswith(THERMAL)}
+        sums = {g: sum(v for k, v in thermal.items() if k.split(".")[2:3] and k.split(".")[2] in names)
+                for g, names in GROUPS}
+        sums["other"] = sum(thermal.values()) - sum(sums.values())  # resistors and any ungrouped source
+        rows.append((f'{point["frequency"]:.8g}', f"{1e9 * math.sqrt(inoise):.6f}",
+                     f"{1e9 * math.sqrt(inoise * sum(thermal.values()) / total):.6f}",
+                     *(f"{1e9 * math.sqrt(inoise * max(sums[g], 0) / total):.6f}" for g in sums)))
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model_library", type=Path)
-    lib = parser.parse_args().model_library.resolve()
+    parser.add_argument("--device-split", action="store_true")
+    args = parser.parse_args()
+    lib = args.model_library.resolve()
     record = json.loads((EXP / "records" / f"{RUN}-psrr-noise.json").read_text())
     model_sha = record["benches"]["noise"]["backend_remote"]["runner_models_lib_sha256"]
     if hashlib.sha256(lib.read_bytes()).hexdigest() != model_sha:
         parser.error("model library hash differs from the November fleet run")
     writer = csv.writer(sys.stdout, lineterminator="\n")
+    if args.device_split:
+        with (EXP / "records" / f"{RUN}-noise.csv").open() as f, tempfile.TemporaryDirectory() as tmp:
+            row = next(r for r in csv.DictReader(f) if (r["corner"], r["temp_c"]) == ("tt", "27"))
+            points = replay(row, lib, Path(tmp))
+        compare(row, points)  # verify the replayed spots against the fleet
+        writer.writerow(("selected_hz", "total_nv_rthz", "thermal_nv_rthz",
+                         *(f"{g}_thermal_nv_rthz" for g in (*(g for g, _ in GROUPS), "other"))))
+        writer.writerows(device_split(points))
+        return
     writer.writerow(("corner", "temp_c", "vdd_v", "selected_hz", "total_nv_rthz", "thermal_nv_rthz",
                      "flicker_pct_power", "total_over_thermal_db", "max_neighbor_delta_db"))
     with (EXP / "records" / f"{RUN}-noise.csv").open() as f, tempfile.TemporaryDirectory() as tmp:

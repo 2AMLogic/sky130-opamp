@@ -1421,6 +1421,15 @@ python3 sim/opamp-characterization/bin/check_noise_floor.py \
 diff sim/opamp-characterization/records/20261125-noise-floor-source-check.csv /tmp/noise-floor-source-check.csv
 ```
 
+The TT / 27 °C thermal split by device group (input pair, mirror, bias,
+second stage) at the nine sampled spots comes from the same replay:
+
+```sh
+python3 sim/opamp-characterization/bin/check_noise_floor.py --device-split \
+    "$PDK_ROOT/sky130A/libs.tech/ngspice/sky130.lib.spice" > /tmp/noise-tt27-device-split.csv
+diff sim/opamp-characterization/records/20261205-noise-tt27-device-split.csv /tmp/noise-tt27-device-split.csv
+```
+
 To reproduce the 1 MHz comparison in DR-018 with that library, read the
 band-edge point from the same replay. In squared noise units each source's
 fraction of output power is also its fraction of input-referred power.
