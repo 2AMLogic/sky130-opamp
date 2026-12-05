@@ -2,7 +2,8 @@
 
 Pass the campaign's SKY130A sky130.lib.spice. The CSV is written to stdout.
 With --device-split, write instead the TT / 27 C thermal split by device group
-at every sampled spot (input pair, mirror, bias, second stage).
+at every sampled spot (input pair, mirror, tail and bias,
+second stage).
 Requires ngspice 47. Run from any directory.
 """
 
@@ -84,8 +85,8 @@ def compare(row, points):
             f"{20 * math.log10(density / thermal_nv):.5f}", f"{neighbor_db:.5f}")
 
 
-GROUPS = (("pair", ("xm1", "xm2")), ("mirror", ("xm3", "xm4")), ("bias", ("xmb1",)),
-          ("stage2", ("xm5", "xm6", "xm7")))
+GROUPS = (("pair", ("xm1", "xm2")), ("mirror", ("xm3", "xm4")), ("tail_bias", ("xmb1", "xm5")),
+          ("stage2", ("xm6", "xm7")))
 
 
 def device_split(points):

@@ -1421,8 +1421,8 @@ python3 sim/opamp-characterization/bin/check_noise_floor.py \
 diff sim/opamp-characterization/records/20261125-noise-floor-source-check.csv /tmp/noise-floor-source-check.csv
 ```
 
-The TT / 27 °C thermal split by device group (input pair, mirror, bias,
-second stage) at the nine sampled spots comes from the same replay:
+The TT / 27 °C thermal split by device group (input pair, mirror, tail and bias
+sinks `XMB1`/`XM5`, second stage `XM6`/`XM7`) at the nine sampled spots comes from the same replay:
 
 ```sh
 python3 sim/opamp-characterization/bin/check_noise_floor.py --device-split \
