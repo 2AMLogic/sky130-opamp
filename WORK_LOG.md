@@ -9,6 +9,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-04
+
+- **PR #481**: feat: screen AC-coupled output drive at two slew corners
+
 ### 2026-12-03
 
 - **PR #470**: chore(loom): resync installed Loom to v0.20.82
