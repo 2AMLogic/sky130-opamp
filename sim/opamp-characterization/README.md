@@ -42,10 +42,12 @@ hidden or softened.
 > L=0.3 µm, NMOS mirror group gm/ID 18, Rz 2.50 kΩ) was measured by
 > re-running this bench unchanged: see record
 > [`records/20261001-074923-c317ff9`](records/20261001-074923-c317ff9.md)
-> (GBW and rise SR now met everywhere; fall SR ×6.4; swing +11% at the
-> worst corner; the fall-SR mechanism — first-stage tail starvation, not
-> `M7`'s sink magnitude — is diagnosed and measured in
-> [`DR-007`](../../spec/decision-records/DR-007-device-resize-gbw-slew-swing.md)).
+> for the paired grid. GBW clears its target at all 15 points. The lowest
+> rise SR is 19.88 V/µs against a 20.0 V/µs floor. At SS / −40 °C, fall SR
+> increases 6.4× and swing increases 11%. The instrumented transient at
+> that corner traces slow falling slew to first-stage tail starvation.
+> [DR-007, diagnosis](../../spec/decision-records/DR-007-device-resize-gbw-slew-swing.md).
+>
 > The fall-SR "Not done" bench below remains open and is now better-specified
 > by that diagnosis.
 
@@ -53,14 +55,15 @@ Full per-row detail, every one of the 45 measured points, and the exact
 DR-002 citations each verdict is checked against, are in "Results by row"
 below.
 
-**Erratum (issue #474) to record `20261001-074923-c317ff9`**: the record's
-claim that the DR-007 resize improved fall SR at every point is not
-supported by its own
+### Erratum to the DR-007 resize record (issue #474)
+
+The [resize record](records/20261001-074923-c317ff9.md) says fall SR
+improves at every point. The three exceptions appear when its
 [`20261001-074923-c317ff9-tran-sr.csv`](records/20261001-074923-c317ff9-tran-sr.csv)
-joined to the DR-002 baseline
+is joined to the DR-002 baseline
 [`20260916-032327-edc9f22-tran-sr.csv`](records/20260916-032327-edc9f22-tran-sr.csv)
 on `(corner, temp_c, vdd_v)` (15 matched points, same step levels at every
-point). Two statements carry it: the "every grid point improves" clause of
+point). The claim appears in the "every grid point improves" clause of
 the Slew rate (fall) row in the "Headline worst/best corner per row" table,
 and the no-regression bullet "Slew rate, fall: improves at all 15 points
 (smallest gain +0.7 V/us at tt/-40 C, largest +9.3 at ss/-40 C)".
@@ -75,9 +78,17 @@ to +3.30 V/us) and output swing Vpp at all 15, so those bullets stand, as
 does the worst case 1.73 -> 11.03 V/us at ss / -40 C (8.65% -> 55% of
 target). The same three ff rows are lower on the current (DR-013) sizing
 ([`20261011-140526-04489d4-7e5893-tran-sr.csv`](records/20261011-140526-04489d4-7e5893-tran-sr.csv):
-15.2650, 15.1773 and 14.9669 V/us). The record and CSVs are unchanged
-(append-only evidence); this note is the correction. This is a re-reading
-of archived data, not a new simulation.
+15.2650, 15.1773 and 14.9669 V/us). DR-007 traced tail starvation at
+SS / −40 °C. Extra parasitic capacitance from the wider devices at fixed
+sink bias could slow the FF falling edge, but the archived FF slew
+measurements do not isolate that cause.
+
+The same 15-point join of the [DR-002 AC CSV](records/20260916-032327-edc9f22-ac.csv)
+and [DR-007 AC CSV](records/20261001-074923-c317ff9-ac.csv) corrects two
+other bullets in the record’s no-regression comparison. GBW increases at
+all 15 points, by **1.633× at FF / 125 °C to 2.512× at SS / −40 °C**.
+DC gain falls at all 15 points, by **3.52 dB at SF / 27 °C to 9.98 dB at
+FS / −40 °C**. The resized gain still exceeds 60 dB at every point.
 
 ## Cold-start invocation
 
@@ -226,7 +237,8 @@ canonical design untouched). Fleet records `20261010-234414-b96590d-ea93d0`
 (FS/125 C gain screen) and `20261010-234542-1d6c918-7dfe83` (45/45, 0 failed).
 Fall SR improves at all 15 points (worst 11.03 -> 12.03 V/us @ SS/-40 C; TT/27 C
 14.64 -> 18.63), but remains below ~20 V/us at 12 of 15 points, and quiescent
-power rises 17 % (worst 154.9 uW). Gain, GBW, rise SR and PM >= 60 deg stay met.
+power rises 17 % (worst 154.9 uW). Gain, GBW and PM still meet their bounds.
+The minimum rise SR is 19.87 V/us.
 The topology comparison against the #78 tail-clamp result is the proposed
 [DR-012](../../spec/decision-records/DR-012-output-topology-comparison.md).
 
@@ -500,12 +512,15 @@ power, SF at 1.98 V:
 | Output swing | 0.948 Vpp @ SS / −40 °C / 1.62 V | **0.897 Vpp @ SF / −40 °C / 1.62 V** | SS → SF, −5.4% |
 | Quiescent power | 131.92 µW @ FF / 125 °C / 1.98 V | 132.03 µW @ SF / 125 °C / 1.98 V | FF → SF |
 
-Verdicts: gain ≥ 60 dB, GBW ≥ 16 MHz and phase margin ≥ 60° hold at **all 45
-points**, and rise slew stays within 98.93% of the 20 V/µs sizing example at
-its worst point (FS / −40 °C / 1.62 V; 44 of 45 points reach 99%) — no
-previously-met verdict is lost at the new supply extremes. The two rows that were already
-partially closed get **worse**, not better, there: fall slew drops from 55% to
-46% of target and swing from 58.5% to 55.4% of the 1.62 V rail. All 135 units
+Gain ≥ 60 dB, GBW ≥ 16 MHz and phase margin ≥ 60° hold at **all 45 points**.
+Worst-case rise slew reaches **98.93% of target** at FS / −40 °C / 1.62 V.
+On the paired grid, 14 of 15 rise measurements meet the current 20.0 V/µs
+floor, and the [grading envelope](../../manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json)
+reports a rise failure at SS / −40 °C. On the cartesian grid, 40 of 45 meet
+that floor and 44 of 45 reach 99% of target. [DR-016](../../spec/decision-records/DR-016-slew-rate-tolerance.md)
+proposes a 19.4 V/µs floor, which rise would meet on both grids.
+At the new supply extremes, fall slew drops from 55% to 46% of target
+and swing from 58.5% to 55.4% of the 1.62 V rail. All 135 units
 passed (no convergence or headroom failures — the record's `errors` list is
 empty), so this grid is complete coverage; a complete grid with two unmet
 rows still supports no "met across the supply range" claim for those rows,

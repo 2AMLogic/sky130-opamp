@@ -100,6 +100,9 @@ with the same interpolation DR-002 quotes literally:
 
 ### (b) Why each knob, and what it buys (all measured, full 15-point grid)
 
+The [2026-12-04 erratum on falling slew](#erratum-2026-12-04--falling-slew-rate-in-decision-b)
+identifies the three FF points where the NMOS mirror comparison below reverses.
+
 - **Input pair gm/ID 10 → 17** raises design `gm1` 50 → 85 µS at the same
   `I_SS = 10 µA` — the GBW lever. GBW is `gm1/(2π·Cc)`; the measured
   worst point moves **8.45 → 17.92 MHz @ SS/125 °C** (112 % of target, was
