@@ -36,10 +36,18 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "sim" / "lib"))
-import sink_sizing as ss  # noqa: E402
+from _gmid import (  # noqa: E402
+    CANON,  # noqa: F401 (re-exported for callers)
+    GM_ID_PFET,
+    canonical_body,
+    card,
+    interp_gmid,
+    legal,
+    load,
+    snap,
+)
 from spice_harness import BATCH_CAPACITY_WAIT_S  # noqa: E402
 
-CANON = REPO / "design" / "netlist" / "opamp_core.spice"
 OUT_DIR = HERE / "bias-margin"
 FRACTIONS = {"ic090": 0.90, "ic075": 0.75, "ic060": 0.60}
 ORIGINAL = "ic090"
@@ -49,28 +57,12 @@ VDD_TT = 1.8
 
 
 def widths(frac: float) -> dict:
-    n = ss.load("nfet", 1.2)[("tt", 27.0)]
-    p = ss.load("pfet", 0.3)[("tt", 27.0)]
-    jn, *_ = ss.interp_gmid(n, 18.0)
-    jp, *_ = ss.interp_gmid(p, ss.GM_ID_PFET)
-    return {"n_unit": ss.snap(I_UNIT_UA / jn), "p_rep": ss.snap(I_UNIT_UA / jp),
-            "p_ic": ss.snap(frac * I_UNIT_UA / jp), "jp": jp}
-
-
-def card(name, d, g, s_, b, kind, w, l, mult=1):
-    """One xschem-style MOS card (diffusion terms by the canonical rule: ad = as = 0.29 W,
-    pd = ps = 2 (W + 0.29), nrd = nrs = 0.29 / W)."""
-    r = 0.29 / w
-    return (f"{name} {d} {g} {s_} {b} sky130_fd_pr__{kind}_01v8 L={l:g} W={w:.3f} nf=1 "
-            f"ad={w * 0.29:.6g} as={w * 0.29:.6g} pd={2 * (w + 0.29):.6g} ps={2 * (w + 0.29):.6g} nrd={r!r}\n"
-            f"+ nrs={r!r} sa=0 sb=0 sd=0 mult={mult} m={mult}\n")
-
-
-def canonical_body() -> str:
-    """Canonical card lines verbatim, from the first card to just before `**.ends`."""
-    text = CANON.read_text()
-    start = text.index("*.iopin vdd")
-    return text[start:text.index("**.ends")]
+    n = load("nfet", 1.2)[("tt", 27.0)]
+    p = load("pfet", 0.3)[("tt", 27.0)]
+    jn, *_ = interp_gmid(n, 18.0)
+    jp, *_ = interp_gmid(p, GM_ID_PFET)
+    return {"n_unit": snap(I_UNIT_UA / jn), "p_rep": snap(I_UNIT_UA / jp),
+            "p_ic": snap(frac * I_UNIT_UA / jp), "jp": jp}
 
 
 def netlist(tag: str) -> str:
@@ -151,17 +143,17 @@ def check() -> list[str]:
     """Problems: file differs from the generator, a canonical card changed, or an off-grid width."""
     import re
     probs = []
-    canon_cards = [ln for ln in canonical_body().splitlines()]
+    canon = canonical_body()
     for tag in FRACTIONS:
         p = path(tag)
         if not p.exists() or p.read_text() != netlist(tag):
             probs.append(f"{p.name}: missing or differs from the generator")
             continue
         text = p.read_text()
-        if canonical_body() not in text:
+        if canon not in text:
             probs.append(f"{p.name}: canonical cards not byte-identical")
         for m in re.finditer(r"^(X\w+) .* W=([0-9.]+) ", text, re.M):
-            if not ss.legal(float(m.group(2))):
+            if not legal(float(m.group(2))):
                 probs.append(f"{p.name}: {m.group(1)} W={m.group(2)} off the 0.005 um grid")
     return probs
 
@@ -196,15 +188,16 @@ def _pvt():
 
 
 def build_static_request(pvt, req_dir: Path, tag: str, backend: str, mc: dict | None = None,
-                         corner: str = "tt", temp: float = 27.0) -> Path:
+                         corner: str = "tt", temp: float = 27.0, dut_path: Path | None = None) -> Path:
     """Same body as the AC bench's `ac-iq` companion (DC servo, Vinp at mid-supply, one dc point
     at Vinp offset 0 = the AC bias point), plus the XMS probe current and v(out).  Grid: all
-    5 corners x 3 T paired supplies (15 units) or, with `mc`, one `<corner>_mm` point."""
+    5 corners x 3 T paired supplies (15 units) or, with `mc`, one `<corner>_mm` point.
+    `dut_path` is the DUT netlist the request includes (default: pvt.DESIGN_NETLIST)."""
     pdk = pvt.resolve_pdk()
     req_dir.mkdir(parents=True, exist_ok=True)
     dst = req_dir / pvt.dut_identity.SNAPSHOT_NAME
     if not dst.exists():   # already the captured snapshot when the record dir is the request dir
-        shutil.copyfile(pvt.ACTIVE_DUT[0], dst)
+        shutil.copyfile(pvt.DESIGN_NETLIST if dut_path is None else dut_path, dst)
     body = pvt.render(pvt.TESTBENCH_DIR / "opamp_ac.klt.spice.tmpl", {
         "OPAMP_NETLIST": pvt.dut_identity.SNAPSHOT_NAME, "VDD_NOM": pvt.VDD_BY_CORNER[corner if mc else "tt"],
         "IBIAS_A": pvt.IBIAS_A, "CL_F": pvt.CL_F, "RFB": pvt.AC_RFB, "CFB": pvt.AC_CFB})
@@ -269,9 +262,10 @@ def cmd_fleet(a, mc: bool):
     snap = pvt.SNAPSHOT_DIR / rid
     pvt.make_new_dir(snap)
     dut = pvt.dut_identity.capture_dut(src, snap, REPO)
-    pvt.ACTIVE_DUT[0] = REPO / dut["snapshot_path"]
     req = build_static_request(pvt, snap, f"{kind}-{tag}", a.backend,
-                               {"n": a.n, "seed": MC_SEED + a.seed_offset} if mc else None, a.corner, a.temp)
+                               {"n": a.n, "seed": MC_SEED + a.seed_offset} if mc else None,
+                               **({"corner": a.corner, "temp": a.temp} if mc else {}),
+                               dut_path=REPO / dut["snapshot_path"])
     t0 = time.monotonic()
     report = pvt.run_klt_sim(req, rec / f"{rid}-logs" / kind, a.backend)
     wall = time.monotonic() - t0
@@ -309,10 +303,11 @@ def main(argv=None):
         q = sub.add_parser(n)
         q.add_argument("--tag", required=True, choices=sorted(FRACTIONS))
         q.add_argument("--backend", default="batch")
-        q.add_argument("--n", type=int, default=100)
-        q.add_argument("--seed-offset", type=int, default=0)
-        q.add_argument("--corner", default="tt")
-        q.add_argument("--temp", type=float, default=27.0)
+        if mc:   # mc-only (issue #400): static runs the fixed 15-unit paired grid and ignores them
+            q.add_argument("--n", type=int, default=100)
+            q.add_argument("--seed-offset", type=int, default=0)
+            q.add_argument("--corner", default="tt")
+            q.add_argument("--temp", type=float, default=27.0)
         q.set_defaults(fn=lambda a, mc=mc: cmd_fleet(a, mc))
     a = ap.parse_args(argv)
     return a.fn(a) or 0

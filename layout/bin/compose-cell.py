@@ -21,6 +21,11 @@ Kept: the single-stage chain, ``run_klt``/``write_json`` (``_klt_common.py``),
 relative-path invocation from the output directory, the unrouted-net hard
 failure, and ``--check``'s rebuild-into-a-temp-dir shape.
 
+The GDSII byte-hygiene and committed-cell import helpers live in
+``_gds_import.py`` and the extracted-geometry check in ``_extract_verify.py``;
+both are imported here, so every name this script has always exposed stays
+resolvable from it (``test_compose_cell.py`` resolves them off this module).
+
 Dropped (not needed by any cell here yet): multi-stage composition,
 dependency/variant reference rewriting, and the bare-literal ``u`` unit rewrite (klayout-tools#1492 is
 fixed in the pinned klt for ``reference.deck: "sky130"``).
@@ -78,33 +83,40 @@ Usage
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import os
 import shutil
-import struct
 import sys
 import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from _klt_common import BuildError, run_klt, write_json  # noqa: E402
+from _extract_verify import (  # noqa: E402
+    AREA_REL_TOL,
+    LENGTH_TOL_UM,
+    PERIMETER_TOL_UM,
+    verify_extraction,
+)
+from _gds_import import (  # noqa: E402
+    IMPORT_RECORD,
+    gds_cell_names,
+    normalize_gds_timestamps,
+    sha256,
+    stage_import,
+    validate_blocks,
+)
+from _klt_common import BuildError, check_toolchain, run_klt, write_json  # noqa: E402
 from stage_reference import (  # noqa: E402
-    PASSIVE_MODELS,
     ReferenceError,
-    card_kind,
     card_terminals,
-    effective_multiplicity,
     expand_body,
-    passive_geometry,
     terminal_names,
     write_reference,
 )
 
 REPO_ROOT = HERE.parents[1]
-PDK_PIN = REPO_ROOT / "layout" / "pdk.json"
 
 #: Verdict-bearing fields --check compares, per artifact (sibling's set).
 CHECK_FIELDS: dict[str, tuple[str, ...]] = {
@@ -113,182 +125,6 @@ CHECK_FIELDS: dict[str, tuple[str, ...]] = {
     "lvs.json": ("status", "mismatch_count", "error_count", "counts"),
     "compose.response.json": ("cell_name", "bbox_um"),
 }
-
-#: GDSII record types whose payload is two 6-short timestamps.
-_GDS_BGNLIB = 0x0102
-_GDS_BGNSTR = 0x0502
-
-
-# --------------------------------------------------------------------------
-# GDS byte hygiene
-# --------------------------------------------------------------------------
-
-
-def normalize_gds_timestamps(path: Path) -> bool:
-    """Zero the BGNLIB/BGNSTR timestamps of a GDSII stream in place.
-
-    Returns True when any timestamp was non-zero (i.e. the file changed).
-    """
-    data = bytearray(path.read_bytes())
-    changed = False
-    offset = 0
-    while offset + 4 <= len(data):
-        length, rectype = struct.unpack_from(">HH", data, offset)
-        if length < 4:
-            raise BuildError(f"{path}: malformed GDS record at byte {offset}")
-        if rectype in (_GDS_BGNLIB, _GDS_BGNSTR):
-            payload = slice(offset + 4, offset + length)
-            if any(data[payload]):
-                data[payload] = bytes(length - 4)
-                changed = True
-        if rectype == 0x0400:  # ENDLIB
-            break
-        offset += length
-    if changed:
-        path.write_bytes(bytes(data))
-    return changed
-
-
-def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-# --------------------------------------------------------------------------
-# Imported (committed) cells
-# --------------------------------------------------------------------------
-
-#: Suffix of the per-import identity record written next to the staged copy.
-IMPORT_RECORD = ".import.json"
-
-
-def gds_cell_names(path: Path) -> list[str]:
-    """STRNAME records of a GDSII stream (the cells it defines), in order."""
-    data = path.read_bytes()
-    names: list[str] = []
-    offset = 0
-    while offset + 4 <= len(data):
-        length, rectype = struct.unpack_from(">HH", data, offset)
-        if length < 4:
-            raise BuildError(f"{path}: malformed GDS record at byte {offset}")
-        if rectype == 0x0606:
-            names.append(data[offset + 4 : offset + length].rstrip(b"\x00").decode())
-        if rectype == 0x0400:
-            break
-        offset += length
-    return names
-
-
-def validate_blocks(spec: dict, spec_dir: Path) -> dict[str, Path]:
-    """Validate block ids and imported-cell metadata before any tool runs.
-
-    Returns ``{block id: resolved source GDS}`` for every ``blocks[].cell``
-    (committed-cell import). Source paths are resolved relative to the recipe
-    directory. Hard errors: duplicate/missing block ids, a block with zero or
-    several of ``draw``/``generator``/``cell``, malformed ``cell`` metadata,
-    a missing source file, or a ``cell_name`` the stream does not define.
-    """
-    blocks = spec.get("blocks")
-    if not isinstance(blocks, list) or not blocks:
-        raise BuildError("cell.json: blocks must be a non-empty list")
-    seen: set[str] = set()
-    sources: dict[str, Path] = {}
-    for block in blocks:
-        bid = block.get("id") if isinstance(block, dict) else None
-        if not isinstance(bid, str) or not bid or "/" in bid or bid.startswith("."):
-            raise BuildError(f"cell.json: malformed block id {bid!r}")
-        if bid in seen:
-            raise BuildError(f"cell.json: duplicate block id {bid!r}")
-        seen.add(bid)
-        kinds = [k for k in ("draw", "generator", "cell") if k in block]
-        if len(kinds) != 1:
-            raise BuildError(
-                f"block {bid}: exactly one of draw/generator/cell required, got {kinds}"
-            )
-        if kinds[0] != "cell":
-            continue
-        cell = block["cell"]
-        if not isinstance(cell, dict):
-            raise BuildError(f"block {bid}: cell must be an object")
-        extra = sorted(set(cell) - {"gds", "cell_name", "ports"})
-        if extra:
-            raise BuildError(f"block {bid}: unknown cell key(s) {extra}")
-        for key in ("gds", "cell_name"):
-            if not isinstance(cell.get(key), str) or not cell[key]:
-                raise BuildError(f"block {bid}: cell.{key} must be a non-empty string")
-        ports = cell.get("ports", [])
-        if not isinstance(ports, list) or not all(
-            isinstance(p, dict) and isinstance(p.get("name"), str) and p["name"]
-            for p in ports
-        ):
-            raise BuildError(f"block {bid}: cell.ports must be a list of objects with a name")
-        names = [p["name"] for p in ports]
-        if len(set(names)) != len(names):
-            raise BuildError(f"block {bid}: duplicate port name in cell.ports")
-        if Path(cell["gds"]).is_absolute():
-            raise BuildError(f"block {bid}: cell.gds must be relative to the recipe directory")
-        source = (spec_dir / cell["gds"]).resolve()
-        try:
-            source.relative_to(REPO_ROOT)
-        except ValueError:
-            raise BuildError(f"block {bid}: cell.gds {cell['gds']!r} leaves the repository") from None
-        if not source.is_file():
-            raise BuildError(f"block {bid}: cell.gds source {cell['gds']!r} not found")
-        if cell["cell_name"] not in gds_cell_names(source):
-            raise BuildError(
-                f"block {bid}: {cell['cell_name']!r} is not defined in {cell['gds']}"
-            )
-        sources[bid] = source
-    return sources
-
-
-def stage_import(block: dict, source: Path, *, gen_dir: Path) -> dict:
-    """Copy a committed cell into the scratch ``gen/`` and record identity.
-
-    Only the scratch copy is timestamp-normalised; *source* is never written.
-    The record carries the source and staged SHA-256 and the metadata, so
-    ``--check`` notices a changed child.
-    """
-    bid, cell = block["id"], block["cell"]
-    staged = gen_dir / f"{bid}.gds"
-    if staged.resolve() == source.resolve():
-        raise BuildError(f"block {bid}: source cell is its own staging path")
-    shutil.copyfile(source, staged)
-    normalize_gds_timestamps(staged)
-    record = {
-        "source": cell["gds"],
-        "source_sha256": sha256(source),
-        "staged_sha256": sha256(staged),
-        "cell_name": cell["cell_name"],
-        "ports": cell.get("ports", []),
-    }
-    write_json(gen_dir / f"{bid}{IMPORT_RECORD}", record)
-    return record
-
-
-# --------------------------------------------------------------------------
-# Toolchain pin
-# --------------------------------------------------------------------------
-
-
-def check_toolchain(env: dict[str, str], variant: str, allow_unpinned: bool) -> dict:
-    pin = json.loads(PDK_PIN.read_text())
-    version = run_klt(["version"], env=env)
-    pdk = run_klt(["pdk", "find", "--pdk", variant], env=env)
-    problems = []
-    if version.get("git_commit") != pin["klt_commit"]:
-        problems.append(
-            f"klt git_commit {version.get('git_commit')} != pinned {pin['klt_commit']}"
-        )
-    if pin["open_pdks_commit"] not in str(pdk.get("version")):
-        problems.append(
-            f"PDK version {pdk.get('version')!r} != pinned {pin['open_pdks_commit']}"
-        )
-    if problems:
-        message = "toolchain does not match layout/pdk.json: " + "; ".join(problems)
-        if not allow_unpinned:
-            raise BuildError(message + " (see layout/README.md, 'Toolchain')")
-        print(f"warning: {message}", file=sys.stderr)
-    return {"klt": version.get("version"), "pdk": pdk.get("version")}
 
 
 # --------------------------------------------------------------------------
@@ -458,148 +294,6 @@ def run_lvs(
     return run_klt(["lvs", f"{prefix}lvs.request.json"], env=env, cwd=out_dir)
 
 
-def _net(name: str) -> str:
-    return name.lstrip("\\")
-
-
-def _extracted_key(dev: dict) -> tuple | None:
-    """Canonical connectivity key of an extracted device (None = unsupported).
-
-    MOS source/drain, resistor ends and capacitor plates are each
-    interchangeable, so those terminal pairs are sorted; the resistor's
-    substrate net is part of the key, so a miswired substrate never groups
-    with its reference card.
-    """
-    nets = {k: _net(v) for k, v in dev["nets"].items()}
-    cls = dev["class"]
-    if cls in ("nfet", "pfet"):
-        return (cls, *min((nets["d"], nets["s"]), (nets["s"], nets["d"])), nets["g"], nets["b"])
-    for info in PASSIVE_MODELS.values():
-        if cls == info["extract_class"]:
-            ends = tuple(sorted((nets["a"], nets["b"])))
-            return (cls, *ends, nets["w"]) if info["kind"] == "resistor" else (cls, *ends)
-    return None
-
-
-def _reference_key(card: str) -> tuple:
-    name, terms, model = card_terminals(card)
-    if card_kind(model) == "mos":
-        d, g, s, b = terms
-        cls = "nfet" if "nfet" in model.lower() else "pfet"
-        return (cls, *min((d, s), (s, d)), g, b)
-    info = PASSIVE_MODELS[model.lower()]
-    ends = tuple(sorted(terms[:2]))
-    if info["kind"] == "resistor":
-        return (info["extract_class"], *ends, terms[2])
-    return (info["extract_class"], *ends)
-
-
-#: Passive geometry tolerances (um / um^2). The klt extract rounds lengths to
-#: 1e-6 um and areas to 1e-4 um^2; anything beyond that is a real difference.
-LENGTH_TOL_UM = 1e-6
-AREA_REL_TOL = 1e-6
-PERIMETER_TOL_UM = 1e-4
-
-
-def _check_mos(card: str, units: list[dict]) -> list[str]:
-    name, _terms, _model = card_terminals(card)
-    params = {
-        k.lower(): v for k, v in (t.split("=", 1) for t in card.split() if "=" in t)
-    }
-    want_l = float(params["l"])
-    # Effective parallel copies are the instance m only; mult is a
-    # mismatch-statistics parameter of the sky130 subckt (see
-    # stage_reference.effective_multiplicity), so mult=2 m=2 is 2 units.
-    want_w = float(params["w"]) * effective_multiplicity(card)
-    problems = []
-    got_l = {round(u["params"]["l_um"], 6) for u in units}
-    got_w = round(sum(u["params"]["w_um"] for u in units), 6)
-    if got_l != {round(want_l, 6)}:
-        problems.append(f"{name}: extracted L {sorted(got_l)} != netlist L={want_l}")
-    if got_w != round(want_w, 6):
-        problems.append(
-            f"{name}: extracted total W {got_w} ({len(units)} units) != "
-            f"netlist W={want_w}"
-        )
-    return problems
-
-
-def _check_passive(card: str, units: list[dict]) -> list[str]:
-    """Resistor: L and W of every body, count = m*mult. Capacitor: summed
-    plate area and perimeter. Resistance/capacitance values are not compared
-    (klt LVS excludes them as placeholders, and the extractor's R/C come
-    from the extraction deck's own sheet data, not the SPICE model)."""
-    name, _terms, _model = card_terminals(card)
-    want = passive_geometry(card)
-    problems = []
-    if want["kind"] == "resistor":
-        if len(units) != want["units"]:
-            problems.append(
-                f"{name}: {len(units)} extracted resistor bodies != "
-                f"netlist m*mult={want['units']}"
-            )
-        for u in units:
-            if abs(u["params"]["l_um"] - want["l_um"]) > LENGTH_TOL_UM:
-                problems.append(
-                    f"{name}: extracted L {u['params']['l_um']} != netlist L={want['l_um']}"
-                )
-            if abs(u["params"]["w_um"] - want["w_um"]) > LENGTH_TOL_UM:
-                problems.append(
-                    f"{name}: extracted W {u['params']['w_um']} != netlist W={want['w_um']}"
-                )
-        return problems
-    area = sum(u["params"]["area_um2"] for u in units)
-    perimeter = sum(u["params"]["perimeter_um"] for u in units)
-    if abs(area - want["area_um2"]) > AREA_REL_TOL * want["area_um2"]:
-        problems.append(
-            f"{name}: extracted plate area {area} um2 != netlist W*L*MF*m="
-            f"{want['area_um2']} um2"
-        )
-    if abs(perimeter - want["perimeter_um"]) > PERIMETER_TOL_UM:
-        problems.append(
-            f"{name}: extracted plate perimeter {perimeter} um != netlist "
-            f"{want['perimeter_um']} um"
-        )
-    return problems
-
-
-def verify_extraction(
-    extract: dict, reference_body: list[str], pins: list[str]
-) -> list[str]:
-    """Extracted devices vs. reference cards; returns a list of problems.
-
-    MOS: L exactly and W as the sum of unit widths. Passives: see
-    :func:`_check_passive` (resistor L/W/body count, capacitor plate
-    area/perimeter). Every device is grouped by terminal nets first, so a
-    miswired net (including the resistor substrate) is a "no extracted
-    device on nets" problem before any geometry is compared.
-    """
-    problems: list[str] = []
-    groups: dict[tuple, list[dict]] = {}
-    for dev in extract.get("devices", []):
-        key = _extracted_key(dev)
-        if key is None:
-            problems.append(f"extracted device class {dev['class']!r} is unsupported")
-            continue
-        groups.setdefault(key, []).append(dev)
-    for card in reference_body[1:-1]:
-        name, _terms, model = card_terminals(card)
-        key = _reference_key(card)
-        units = groups.pop(key, [])
-        if not units:
-            problems.append(f"{name}: no extracted {key[0]} on nets {key[1:]}")
-            continue
-        check = _check_mos if card_kind(model) == "mos" else _check_passive
-        problems += check(card, units)
-    for key, units in groups.items():
-        problems.append(f"extracted device(s) on {key} match no reference card")
-    names = {_net(str(n.get("name", ""))) for n in extract.get("nets", [])}
-    missing = [p for p in pins if p not in names]
-    if missing:
-        problems.append(f"pin net(s) {missing} not named in the extracted netlist")
-    return problems
-
-
 def compose_cell(
     spec: dict, spec_dir: Path, out_dir: Path, *, allow_unpinned: bool
 ) -> dict:
@@ -608,7 +302,7 @@ def compose_cell(
     deck = spec["pdk"]["deck"]
     env = {**os.environ, "PDK": variant}
     sources = validate_blocks(spec, spec_dir)  # before any tool runs
-    toolchain = check_toolchain(env, variant, allow_unpinned)
+    toolchain, _ = check_toolchain(env, variant=variant, allow_unpinned=allow_unpinned)
 
     blocks_request = build_blocks(
         spec, variant=variant, env=env, out_dir=out_dir, sources=sources

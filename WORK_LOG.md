@@ -2,8 +2,126 @@
 
 Chronological record of merged pull requests and closed issues, maintained by the Loom Guide role. Newest entries appear first.
 
+## Archives
+
+- [2026-10](work_log/WORK_LOG_2026-10.md)
+- [2026-09](work_log/WORK_LOG_2026-09.md)
+
+## Entries
+
+### 2026-12-05
+
+- **PR #485**: chore(loom): resync installed Loom to v0.20.92
+- **PR #482**: chore(loom): resync installed Loom to v0.20.87
+- **PR #478**: docs: correct the falling slew rate comparison in DR-007
+- **Issue #476** (closed): Correct the all-points fall-SR clause in DR-007 section (b) (same claim as #474)
+
+### 2026-12-04
+
+- **PR #484**: Install Repo Skills 0.27.8
+- **PR #481**: feat: screen AC-coupled output drive at two slew corners
+
+### 2026-12-03
+
+- **PR #470**: chore(loom): resync installed Loom to v0.20.82
+- **Issue #432** (closed): Split the three opt-in diagnostic subsystems out of pvt_sweep.py into sibling modules
+- **PR #468**: refactor: move the tran_step, swing_fixcm and tran_sr_icmr diagnostics into _pvt_* sibling modules
+- **Issue #466** (closed): Skip redundant offset-attribution submissions after non-capacity failures
+- **PR #469**: fix: retry offset attribution chunks only on capacity refusals
+- **Issue #425** (closed): spec_row_grading's klt_vs_python join is supply-blind: multi-supply cartesian campaigns grade against the wrong report unit
+- **PR #463**: fix: key the PVT klt-vs-Python grading join by supply in cartesian campaigns
+- **PR #370**: refactor(sim): key the remaining PVT point joins through sim/lib/point_identity
+- **Issue #369** (closed): Consolidate the remaining six (corner, temp_c, vdd_v) point-key copies in pvt_sweep.py and pex_measure.py onto sim/lib/point_identity.py
+- **PR #403**: fix: normalize PVT report lookups and ICMR coverage checks
+- **Issue #402** (closed): Use shared point identity for PVT report lookups, Cartesian supplies and ICMR row matching
+- **PR #372**: docs: re-ground DR-017's −0% rejection on the exact-bound argument
+- **Issue #353** (closed): DR-017 lower-side rationale cites the superseded DR-002 grid without saying so
+- **PR #455**: fix: fail sizing_check validate on unreproducible populated rows
+- **Issue #454** (closed): Remove the silent skip for unreproducible DR-002 sizing rows
+
+### 2026-12-02
+
+- **PR #452**: fix: reject unsupported flags on dut_identity current-offset
+- **Issue #394** (closed): Drop the two ignored options from the current-offset DUT check
+- **PR #451**: refactor: extract the sizing probe and campaign summary
+- **Issue #449** (closed): Split the operating-point probe and post-campaign summary subsystems out of sim/offset-capability/bin/sizing_feasibility.py
+- **PR #448**: refactor: extract paired-stats math from offset_drift.py
+- **Issue #444** (closed): Split the pure-math paired-statistics subsystem out of sim/offset-capability/bin/offset_drift.py
+- **PR #439**: refactor: extract GDS import and extraction-verify helpers from compose-cell.py
+- **Issue #438** (closed): Split GDS import helpers and extraction verification out of layout/bin/compose-cell.py
+
+### 2026-11-30
+
+- **Issue #434** (closed): spec_figures_check: record_exists() is dead production code after resolve_record() landed
+- **PR #430**: refactor: consolidate record/replicate helpers into _records.py
+- **Issue #426** (closed): Consolidate duplicated variant replicate-merging and DUT-check helpers across sink_bias_report.py and input-stage/collate.py
+- **PR #429**: refactor: scope PVT campaign options and step plans to explicit parameters
+- **Issue #428** (closed): Remove the remaining seven process-wide mutable globals and post-#278 dead code from pvt_sweep.py
+- **PR #287**: feat(spec): record measured PSRR and propose a 70 dB DC target in DR-019
+- **PR #374**: docs(dr-017): list DR-007 in the Related entries
+- **Issue #282** (closed): Reconcile the PSRR spec row against the committed PSRR benches and propose a target
+- **Issue #373** (closed): DR-017 cites DR-007 inline but omits it from the Related list
+
+### 2026-11-26
+
+- **PR #420**: fix: scope PVT grading reports to each campaign
+- **Issue #408** (closed): Remove the process-wide PVT report list so each campaign grades only its own measurements
+- **PR #418**: fix: strip end-of-line comments in the Pelgrom geometry reader
+- **Issue #417** (closed): Share SPICE end-of-line comment handling with the Pelgrom geometry reader
+- **Issue #413** (closed): Remove the unused ICMR supply-group planner and test the emitted requests
+- **PR #414**: refactor: drop unused ICMR VDD-group planner, test emitted requests
+- **PR #407**: feat: record M3/M4/M5 length candidate for DC PSRR and reject on GBW/slew regression
+- **Issue #396** (closed): Improve DC PSRR on both rails toward the proposed 70 dB floor
+- **PR #411**: refactor: route dc_swing_row through shared load_wave
+- **Issue #410** (closed): Remove duplicate pvt_sweep.load_sweep and route dc_swing_row through load_wave
+- **PR #406**: fix: share MOS card parsing across op-amp variants
+- **Issue #405** (closed): Consolidate duplicated variant MOS-card helpers, continuation parsers, and dead bindings onto variants/_gmid.py
+- **PR #401**: fix: reject mc-only CLI flags on sink_bias_margin static subcommand
+- **Issue #400** (closed): Drop the four ignored mc-only flags from sink_bias_margin.py static
+- **PR #399**: fix: log fleet capacity waits from the ICMR-aware slew submitter too
+- **Issue #395** (closed): Share the PVT capacity-retry loop so ICMR-aware slew logs its waits
+- **PR #398**: fix: reuse the shared gm/ID sweep loader in input-stage sizing
+- **Issue #397** (closed): Restore input-stage sizing by reusing the shared gm/ID sweep loader
+- **PR #393**: perf: compute buffer headroom only for fixed-CM comparisons
+- **Issue #391** (closed): Skip buffer headroom extraction when the fixed-common-mode comparison is disabled
+
+### 2026-11-25
+
+- **PR #365**: sim: input-stage icmr-rebias screen — 17-point fleet evidence, collation, DR-015 (proposed)
+- **Issue #359** (closed): Design iteration: screen an input-stage candidate that widens the common-mode range, against the ratified output-swing row (and the SS / -40 C fall-slew share)
+
+### 2026-11-24
+
+- **PR #363**: feat(sim): emit the ratified output-swing row natively as gated slope_band entries
+- **PR #378**: refactor: remove the local ngspice executor from pvt_sweep.py, klt sim becomes the only executor
+- **Issue #278** (closed): Remove the hand-rolled local ngspice executor from pvt_sweep.py: every record since 2026-10-10 used the klt path
+- **PR #384**: chore: drop 262 uncited waveform.raw.json dumps from sim records
+- **Issue #298** (closed): Drop the 263 legacy waveform.raw.json blobs: 116 MiB (72% of tracked bytes) that no record cites
+- **PR #386**: refactor: derive stage_reference logical_lines from shared spice_text joiner
+- **Issue #385** (closed): Fold layout stage_reference.logical_lines into shared lib/spice_text.join_continuations
+
+### 2026-11-23
+
+- **PR #381**: refactor: consolidate SPICE continuation joining into lib/spice_text.py
+- **Issue #301** (closed): Consolidate the two comment-unaware SPICE continuation parsers in sim/offset-capability (the #237 remainder)
+- **Issue #383** (closed): Guide doc-maintenance appended 87 foreign work-log entries to WORK_LOG.md (PR #382)
+- **PR #380**: refactor: extract shared gm/ID helpers into variants/_gmid.py
+- **Issue #377** (closed): Consolidate duplicated gm/ID sweep and grid-sizing helpers across sim/opamp-characterization/variants/
+
+### 2026-11-22
+
+- **PR #375**: refactor: consolidate duplicate check_toolchain into layout/bin/_klt_common.py
+- **Issue #371** (closed): Consolidate compose-cell.py and probe-passives.py's duplicate check_toolchain into layout/bin/_klt_common.py (the #227 remainder)
+- **PR #350**: spec: propose DR-016 grading band for the slew-rate row
+- **Issue #289** (closed): The ratified slew row is also an "≈" row: item 5 grades rise SR at zero tolerance (19.88 vs 20.0 V/µs) while the spec calls it met
+- **PR #320**: manifests: attest sim/lib/corners.py in the item-9 inventory
+- **Issue #302** (closed): T1 item 9: no sim/lib module is attested, so the ratified corner table leaves the hashed surface once it has an owner module
+- **PR #352**: spec: propose DR-017 grading band for the quiescent-power row
+- **Issue #277** (closed): Propose a quiescent-power tolerance and report the T1 item-5 grade under it
+
 ### 2026-11-17
 
+- **Issue #339** (closed): WORK_PLAN's Ready bucket reports 0 while #302 carries loom:issue
 - **PR #333**: chore(loom): resync installed Loom to v0.19.1306
 
 ### 2026-11-16
@@ -290,69 +408,3 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **Issue #53** (closed): Add input common-mode range (ICMR) and CMRR benches to the PVT characterization
 - **Issue #56** (closed): Add simulator-free CI tests for the Python harness and DR-002 sizing check (T1 items 9/10)
 - **Issue #55** (closed): Guard design/netlist/opamp_core.spice against schematic drift in CI and cite it for T1 item 1
-
-### 2026-10-01
-
-- **PR #44**: manifest: cite the PVT characterization report as T1 item 8 evidence
-- **PR #42**: design: resize opamp_core per DR-007 to close the GBW/rise-SR gaps
-- **Issue #43** (closed): manifest: cite the PVT characterization report as T1 item 8 evidence (the one T1 item achievable without layout)
-- **Issue #22** (closed): design: resize opamp_core devices to close the GBW / fall-slew-rate / output-swing gaps issue #20 reconciled
-
-### 2026-09-30
-
-- **PR #21**: spec: reconcile target-spec.md's six [P] rows against measured PVT data
-- **Issue #20** (closed): spec: reconcile target-spec.md's six [P] performance rows against sim/opamp-characterization measured PVT data
-
-### 2026-09-29
-
-- **PR #41**: refactor: extract shared --check-env tool/PDK report into sim/lib/spice_harness.py
-- **Issue #40** (closed): Extract check_env's duplicated tool/PDK-availability report into sim/lib/spice_harness.py
-
-### 2026-09-28
-
-- **PR #39**: docs: add DR-006 recording the keep-ngspice-default solver-tolerance convention
-- **Issue #38** (closed): ngspice solver-tolerance convention: keep the default (coordination from sg13g2-opamp DR-0005)
-
-### 2026-09-23
-
-- **PR #37**: docs: record DR-005 declining the 3.3 V I/O-device flavor
-- **Issue #36** (closed): spec: both same-PDK consumers need a 3.3 V-rail / 5 V-gate amplifier position this block's 1.8 V-core scope does not serve (2am rule 9 step 4)
-
-### 2026-09-22
-
-- **PR #34**: docs: name consumers in spec, publish integrator view (2am rule 9)
-- **PR #33**: docs: correct fall-slew ratio wording in characterization evidence
-- **Issue #31** (closed): 2am: reuse rule 9 — name this block's consumers in the spec, carry their requirement rows, publish the integrator view as data
-- **Issue #30** (closed): docs: fix fall-slew-ratio wording in sim/opamp-characterization README (1.73/17.26 is 10%, not under 9%)
-
-### 2026-09-21
-
-- **PR #29**: docs: ratify target-spec partially via DR-003 (13 rows, 4 open)
-- **PR #28**: feat: make the klt signoff block manifest the T1 verdict of record
-- **Issue #26** (closed): spec: ratify target-spec.md — it is DRAFT, which blocks T1 item 5 (and items 6/7/8 that grade against its rows)
-- **Issue #25** (closed): Commit a klt signoff block manifest so this block's T1 state is graded, not hand-read
-
-### 2026-09-16
-
-- **PR #24**: refactor: extract shared PDK/ngspice-harness helpers into sim/lib/spice_harness.py
-- **PR #19**: test: add op-amp-level PVT testbenches for DR-002's sizing estimates
-- **Issue #23** (closed): Extract shared PDK/ngspice-harness helpers duplicated across sweep.py and pvt_sweep.py
-- **Issue #17** (closed): sim: build PVT-corner testbenches to verify DR-002's schematic-level sizing estimates
-
-### 2026-09-15
-
-- **PR #18**: spec: add input-common-mode-range row, reconcile §2 with DR-002 sizing
-- **PR #15**: design: size devices from the gm/ID sweep and capture the op-amp schematic (DR-002)
-- **PR #12**: spec: ratify target-spec.md performance rows, promote DR-001
-- **Issue #16** (closed): spec: add an input-common-mode-range row and reconcile §2 rows with DR-002's committed sizing
-- **Issue #13** (closed): design: schematic capture — size devices from gm/ID sweep and DR-001, draft xschem schematic
-- **Issue #14** (closed): design: schematic entry for the two-stage Miller-compensated op-amp (DR-001 topology, xschem)
-- **Issue #10** (closed): spec: ratify target-spec.md performance rows — size from gm/ID data, promote DR-001
-- **Issue #11** (closed): Ratify spec/target-spec.md: fill [TBD] performance rows and promote DR-001
-
-### 2026-09-09
-
-- **PR #9**: spec: decide two-stage topology and CL target (DR-001)
-- **PR #7**: feat(sim): gm/ID characterization sweep for sky130 1.8V-core MOS devices
-- **Issue #8** (closed): spec: DR-001 — two-stage topology (input-pair polarity, output stage, cascode-or-not) and CL target, informed by the gm/ID study (#6)
-- **Issue #6** (closed): sim: gm/ID characterization sweep of sky130 1.8 V-core MOS + corner-grid confirmation — the first engineering task (porting-plan §4)
