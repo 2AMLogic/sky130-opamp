@@ -512,7 +512,10 @@ def check_binding(name, fig, tied, sk, has_matrix):
     sv = at.get("supply_v")
     if has_matrix and sv is None:
         return [f"{name}: mapping at.supply_v (binding supply, volts) is required for matrix figures"]
-    ac, at_t = norm_corner(at["corner"]), norm_num(at["temp_c"])
+    try:
+        ac, at_t = norm_corner(at["corner"]), norm_num(at["temp_c"])
+    except IDENTITY_EXC as e:
+        return [f"{name}: invalid mapping at.corner or at.temp_c: {e}"]
 
     def supply(r):
         try:
