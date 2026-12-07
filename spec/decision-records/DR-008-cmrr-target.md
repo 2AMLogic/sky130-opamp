@@ -64,11 +64,15 @@ values):
 | 0.5·VDD (mid-rail) | **51.37 dB @ FS / −40 °C / VDD = 1.62 V** | 6 / 45 | 0 / 45 |
 | 0.956 V (target-window centre) | **62.17 dB @ SF / −40 °C / VDD = 1.62 V** | 0 / 45 | 0 / 45 |
 
-The binding process moves from SS to FS because, at VDD = 1.62 V, the NMOS
-tail source loses V<sub>ds</sub> headroom (its g<sub>ds</sub> rises, so the
-common-mode gain rises) and V<sub>cm</sub> = 0.81 V lies below the ICMR low
-edge. That is the same cartesian-grid effect the spec's gain, GBW, slew and
-swing rows already record. **The 45-point figures are the ones this record
+The binding process moves from SS to FS. At FS / −40 °C / 1.62 V the
+mid-rail point (V<sub>cm</sub> = 0.810 V) lies *above* both measured ICMR
+low edges for that point (0.7408 V at the 40 dB criterion, 0.8027 V at 50 dB),
+so it is inside the measured ICMR, but only 7 mV above the 50 dB edge. The
+ratified target-window edge of 0.888 V is a different quantity and is not
+the edge involved here. A plausible explanation is that the NMOS tail source
+(`XM5`) loses V<sub>ds</sub> headroom at this point, raising its
+g<sub>ds</sub> and hence the common-mode gain. That is a hypothesis: no
+`XM5` operating-point data is cited here to confirm it. **The 45-point figures are the ones this record
 grades against.** The 15-point figures above and in the bullets below are
 the superseded diagonal-slice values, kept so the derivation stays
 traceable. The 50 dB value itself still holds: 51.37 dB ≥ 50 dB, with
@@ -83,15 +87,20 @@ traceable. The 50 dB value itself still holds: 51.37 dB ≥ 50 dB, with
   rely on the 1 MHz figure.
 - The ICMR bench in the same record gives an independent check, because it
   uses a different loop (output held at mid-rail) and a local DC sensitivity.
-  Its mid-rail DC CMRR at SS / −40 °C is 54.94 dB, 0.17 dB below the AC
-  bench's figure at the same point.
+  At the binding FS / −40 °C / 1.62 V point its mid-rail DC CMRR is
+  51.44 dB against the AC bench's 51.37 dB, a 0.07 dB difference. (The
+  0.17 dB figure sometimes quoted is the SS / −40 °C value on the earlier
+  15-point slice, not the binding point.)
 - The same record's 50 dB ICMR sensitivity columns show that local DC CMRR
   is at least 50 dB over the whole 0.888–1.024 V target window at all 15
   points. The highest 50 dB low edge is 0.8009 V and the lowest 50 dB high
   edge is 1.1311 V.
-- The worst mid-rail point is at a common-mode voltage *outside* the
-  ratified ICMR window. At SS, VDD/2 = 0.81 V, which is below the 0.888 V
-  window edge. This is why mid-rail CMRR is weakest there.
+- The mid-rail point (VDD/2 = 0.81 V at VDD = 1.62 V) is below the 0.888 V
+  low edge of the ratified ICMR *target window*, but that window is a
+  sizing-estimate target, not the measured range. At the binding FS /
+  −40 °C / 1.62 V point, mid-rail is inside the measured ICMR (above the
+  0.7408 V and 0.8027 V edges). Mid-rail CMRR is weakest because it is the
+  point nearest the 50 dB low edge, not because it is outside the range.
 
 ## Decision
 
@@ -117,8 +126,11 @@ Proposed `spec/target-spec.md` §2 CMRR row:
 
 The 50 dB figure is set below the measured worst case rather than at it,
 for two reasons. First, the two independent methods disagree by about
-0.2 dB at the binding point. Second, the post-layout and mismatch effects
-listed below can only lower CMRR. A 50 dB floor is also consistent with the
+0.07 dB at the binding point. Second, the post-layout and mismatch effects
+listed below are not covered by the schematic grid. Their signed
+contribution can reinforce or cancel the systematic common-mode gain, so
+the direction of their effect on the 1.37 dB margin is left open: it is a
+schematic margin only. A 50 dB floor is also consistent with the
 block's own ICMR definition. ICMR is defined by a 40 dB local-CMRR edge, and
 the 50 dB sensitivity band already covers the target window at every point.
 
@@ -129,9 +141,9 @@ the 50 dB sensitivity band already covers the target window at every point.
   reads.
 - **Target at the measured worst case (51.37 dB, 45-point grid).** Not
   chosen. It leaves essentially no margin (0.00 dB by construction), and
-  the ICMR-bench cross-check already reads 0.17 dB lower than the
-  CMRR bench at the earlier 15-point worst case (55.11 dB). The 50 dB
-  target leaves 1.37 dB on the 45-point grid.
+  the two benches already differ by 0.07 dB at the binding point
+  (51.44 dB local DC vs 51.37 dB AC). The 50 dB target leaves 1.37 dB on
+  the 45-point grid.
 - **≥ 60 dB as the target.** Not chosen as the target. It is a common
   textbook figure for a two-stage Miller OTA and is kept as the stretch.
   As a target it would be unmet at 6 of 45 mid-rail points under the
