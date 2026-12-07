@@ -252,6 +252,44 @@ class SupplyBindingTests(unittest.TestCase):
         self.write_rows()
         self.assertTrue(any("claimed" in e for e in sf.check(self.tmp)))
 
+    def test_binding_accepts_the_corner_and_temp_spellings_the_matrix_accepts(self):
+        """Issue #490: matrix coverage keys a stripped corner and a six-decimal
+        temperature (point_identity); the binding row must compare the same way."""
+        for spelling in (" ff ,125.0,1.98", "ff,125.0000001,1.98"):
+            self.write_rows([r.replace("ff,125.0,1.98", spelling) for r in self.rows])
+            self.assertEqual(sf.check(self.tmp), [], spelling)
+
+    def test_supply_mismatch_detail_selected_under_equivalent_spelling(self):
+        self.write_rows([r.replace("ff,125.0,1.98", " ff ,125.0000001,1.98") for r in self.rows])
+        self.write_spec(self.PSPEC.replace("1.98 V", "1.62 V"))
+        self.set_map(at={"corner": "ff", "temp_c": 125, "supply_v": 1.62},
+                     printed=["131.92 µW @ FF / 125 °C / 1.62 V"])
+        errs = [e for e in sf.check(self.tmp) if "binding" in e]
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn("measured supply 1.98 V != claimed supply 1.62 V", errs[0])
+
+    def test_unusable_authored_point_reports_errors_for_both_figures(self):
+        self.write_rows([r.replace("61.6392", "60.0") for r in self.rows])
+        mapping = json.loads((self.tmp / sf.MAPPING).read_text())
+        power = mapping["figures"][0]
+        mapping["figures"].append(MAPPING["figures"][0])
+        for corner, temp, reason in ((" ", 125, "empty corner"),
+                                     ("ff", "NaN", "nonfinite value"),
+                                     ("ff", "Infinity", "nonfinite value")):
+            with self.subTest(corner=corner, temp=temp):
+                power["at"].update(corner=corner, temp_c=temp)
+                self.write_map(mapping)
+                errs = sf.check(self.tmp)
+                self.assertTrue(any(e.startswith("Quiescent power: invalid mapping at")
+                                    and reason in e for e in errs), errs)
+                self.assertTrue(any(e.startswith("Open-loop DC gain: recomputed min gain_dc_db")
+                                    for e in errs), errs)
+
+    def test_unusable_identity_on_the_tied_row_is_a_mismatch_not_a_crash(self):
+        self.write_rows([r.replace("ff,125.0,1.98", ",125.0,1.98") for r in self.rows])
+        errs = [e for e in sf.check(self.tmp) if "binding corner is" in e]
+        self.assertEqual(len(errs), 1, errs)
+
 
 class MatrixTests(FixtureTests):
     def csv(self, text):
@@ -575,6 +613,111 @@ class ScopeProvenanceTests(unittest.TestCase):
         self.assertTrue(any("does not occur within" in e for e in self.errs()))
 
 
+class RecordResolutionTests(FixtureTests):
+    """Campaign records are written as `<rid>-<campaign>.json` with no bare
+    `<rid>.json` sibling (issue #282: the PSRR/noise campaign writes only
+    `<rid>-psrr-noise.json`). Both the section-2 citation check and the
+    figure's own provenance load must resolve that spelling, and an id that
+    matches two campaign records must be an error rather than a silent pick.
+    Inherits the whole FixtureTests battery, re-run against that spelling."""
+
+    CAMPAIGN = "psrr-noise"
+
+    def setUp(self):
+        super().setUp()
+        rec = self.tmp / sf.OPAMP_RECORDS
+        (rec / f"{RID}.json").rename(rec / f"{RID}-{self.CAMPAIGN}.json")
+
+    def test_resolve_record_finds_the_campaign_file(self):
+        path, err = sf.resolve_record(self.tmp, RID)
+        self.assertIsNone(err)
+        self.assertEqual(path.name, f"{RID}-{self.CAMPAIGN}.json")
+
+    def test_tokenized_record_cannot_satisfy_a_shortened_citation(self):
+        short_id = "20261114-032827-96d9fbc"
+        full_id = f"{short_id}-288af8"
+        record = Path(sf.OPAMP_RECORDS) / f"{full_id}-{self.CAMPAIGN}.json"
+        (self.tmp / record).write_text("{}")
+        citation = f"[{full_id}](../{record})"
+        self.write_spec(SPEC.replace("Summary:", citation))
+        self.assertEqual(sf.check(self.tmp), [])
+
+        broken_link = f"[{full_id}](../{record.parent}/{short_id}-{self.CAMPAIGN}.json)"
+        for shortened in (short_id, broken_link):
+            with self.subTest(citation=shortened):
+                self.write_spec(SPEC.replace("Summary:", shortened))
+                self.assertIn(f"section 2 cites record {short_id} which does not exist under {sf.RECORDS_GLOB}",
+                              sf.check(self.tmp))
+
+    def test_tokenized_citation_cannot_stand_in_for_legacy_figure_id(self):
+        full_id = f"{RID}-288af8"
+        (self.tmp / sf.OPAMP_RECORDS / f"{full_id}-{self.CAMPAIGN}.json").write_text("{}")
+        self.assertEqual(sf.check(self.tmp), [])
+        self.alter_row(RID, full_id)
+        self.assertEqual(sf.check(self.tmp),
+                         [f"Open-loop DC gain: record {RID} is not cited in its section 2 row"])
+
+    def test_bare_spelling_still_wins_when_both_exist(self):
+        (self.tmp / sf.OPAMP_RECORDS / f"{RID}.json").write_text("{}")
+        path, err = sf.resolve_record(self.tmp, RID)
+        self.assertIsNone(err)
+        self.assertEqual(path.name, f"{RID}.json")
+
+    def test_replay_envelope_siblings_are_not_records(self):
+        # `<rid>-<bench>.klt.json` / `.request.json` are replay envelopes, and
+        # several share one record id: they must not resolve, and must not
+        # manufacture an ambiguity between themselves.
+        rec = self.tmp / sf.OPAMP_RECORDS
+        (rec / f"{RID}-{self.CAMPAIGN}.json").rename(rec / f"{RID}-psrr-vdd.klt.json")
+        (rec / f"{RID}-psrr-vss.klt.json").write_text("{}")
+        (rec / f"{RID}-psrr-vdd.request.json").write_text("{}")
+        path, err = sf.resolve_record(self.tmp, RID)
+        self.assertIsNone(err)
+        self.assertIsNone(path)
+        errs = sf.check(self.tmp)
+        self.assertTrue(any("does not exist" in e for e in errs), errs)
+
+    def test_two_campaign_records_are_ambiguous_not_a_silent_pick(self):
+        (self.tmp / sf.OPAMP_RECORDS / f"{RID}-ac-pvt.json").write_text("{}")
+        path, err = sf.resolve_record(self.tmp, RID)
+        self.assertIsNone(path)
+        self.assertIn("ambiguously", err)
+        errs = sf.check(self.tmp)
+        self.assertTrue(any("ambiguously" in e for e in errs), errs)
+        self.assertTrue(any(e.startswith("Open-loop DC gain:") and "ambiguously" in e
+                            for e in errs), errs)
+
+    def test_same_record_stem_in_different_directories_is_ambiguous(self):
+        other = self.tmp / "sim/other/records"
+        other.mkdir(parents=True)
+        for stem in (f"{RID}-{self.CAMPAIGN}", RID):
+            with self.subTest(stem=stem):
+                record = self.tmp / sf.OPAMP_RECORDS / f"{stem}.json"
+                record.write_text("{}")
+                record.with_suffix(".md").write_text("companion report")
+                self.assertEqual(sf.resolve_record(self.tmp, RID), (record, None))
+
+                duplicate = other / record.name
+                duplicate.write_text('{"other": true}')
+                errors = sf.check(self.tmp)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn(f"section 2: record id {RID} resolves ambiguously to 2", errors[0])
+                for path in (record, duplicate):
+                    self.assertIn(str(path.relative_to(self.tmp)), errors[0])
+
+    def test_md_only_campaign_record_satisfies_the_citation_check(self):
+        rec = self.tmp / sf.OPAMP_RECORDS
+        (rec / f"{RID}-{self.CAMPAIGN}.json").rename(rec / f"{RID}-{self.CAMPAIGN}.md")
+        path, err = sf.resolve_record(self.tmp, RID)
+        self.assertIsNone(err)
+        self.assertEqual(path.name, f"{RID}-{self.CAMPAIGN}.md")
+        # ...but a figure still needs the record JSON for its DUT identity.
+        path, err = sf.resolve_record(self.tmp, RID, exts=(".json",),
+                                      dirs=(sf.OPAMP_RECORDS,))
+        self.assertIsNone(err)
+        self.assertIsNone(path)
+
+
 class CommittedTests(unittest.TestCase):
     def test_committed_spec_agrees_with_records(self):
         self.assertEqual(sf.check(_paths.REPO), [])
@@ -586,15 +729,16 @@ class CommittedTests(unittest.TestCase):
         # Offset evidence has no canonical campaign: it must stay explicitly historical.
         self.assertTrue(all(f["scope"] == "historical" and f.get("legacy_unverified")
                             for f in m["campaign_figures"]))
-        # Deterministic current claims cite the DR-013 canonical records or
-        # the issue-#110 independent-supply (cartesian) campaign on the same
-        # canonical DUT snapshot.
+        # Deterministic current claims cite the DR-013 canonical records, the
+        # issue-#110 independent-supply (cartesian) campaign, or the issue-#282
+        # PSRR re-run -- all on the same canonical DUT snapshot.
         for f in m["figures"]:
             if f["scope"] == "current":
                 self.assertIn(f["record"], (
                     "20261011-140526-04489d4-7e5893",  # DR-013 paired ac/tran-sr/dc-swing
                     "20261011-141126-04489d4-b4ac6f",  # DR-013 paired icmr/cmrr/tran-step
                     "20261011-194651-046fe81-86146b",  # issue #110 cartesian fleet campaign
+                    "20261114-032827-96d9fbc-288af8",  # issue #282 PSRR+/PSRR- re-run
                 ))
 
 
