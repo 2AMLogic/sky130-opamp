@@ -147,6 +147,23 @@ class IntegratorCheckTests(unittest.TestCase):
         self.assertEqual(len(errs), 1)
         self.assertIn("area_um2: expected 9780.44", errs[0])
 
+    def test_area_record_outside_root_fails(self):
+        outside = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, outside, True)
+        shutil.copy(self.tmp / "layout/opamp_core/area.json", outside / "area.json")
+        rel = "../" * 8 + str(outside / "area.json").lstrip("/")
+        self.mutate(lambda m: m.update(area_record=rel))
+        errs = ic.check(self.tmp)
+        self.assertEqual(len(errs), 1)
+        self.assertIn("area_record: expected path inside repository root", errs[0])
+
+    def test_area_record_malformed_fails(self):
+        for v in ("", 5, "a\0b"):
+            self.mutate(lambda m, v=v: m.update(area_record=v))
+            errs = ic.check(self.tmp)
+            self.assertEqual(len(errs), 1, repr(v))
+            self.assertIn("malformed", errs[0])
+
     def test_refresh_fixes_derived_keeps_authored(self):
         def drift(m):
             m["maturity"]["t1_met"] = 9
