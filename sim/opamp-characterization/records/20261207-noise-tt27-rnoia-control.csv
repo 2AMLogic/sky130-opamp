@@ -1,0 +1,3 @@
+case,pair_rnoia,gm1_uS,gm2_uS,signal_gain,pair_id_nv_rthz,pair_thermal_nv_rthz,thermal_nv_rthz
+campaign,0.94,83.415041,83.536106,0.99976603,27.977760,27.978425,32.666716
+bsim4v5_default_rnoia,0.577,83.415041,83.536106,0.99976603,16.020506,16.021666,23.259748

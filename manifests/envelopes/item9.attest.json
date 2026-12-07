@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 21/21 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 22/22 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventory/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 21,
-    "passed_count": 21,
+    "check_count": 22,
+    "passed_count": 22,
     "checks": [
       {
         "check": "present",
@@ -94,21 +94,28 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/README.md",
         "passed": true,
-        "content_hash": "sha256:643f712d440e195347e3ffd60be1e9c7e410e42db94df57a12a87f16c9579685"
+        "content_hash": "sha256:957b2f3a226ad909f2904278ddf44a328f5b27f6827f7b2589076f8648b96474"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/opamp-characterization/bin/check_noise_floor.py",
+        "passed": true,
+        "content_hash": "sha256:182e83673b5024fc370987e6c5d2a49f6e7943e7338b87a65b06b5eca9135821"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/opamp-characterization/bin/psrr_noise_sweep.py",
         "passed": true,
-        "content_hash": "sha256:aca2313817009f4162b66e20a1577200e813abe4544884418af44e31937e0eaf"
+        "content_hash": "sha256:01bb2d30eb7c455efa043b74e1feb9ee75d0921640583f2cca67998bebc3bd00"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/opamp-characterization/bin/pvt_sweep.py",
         "passed": true,
-        "content_hash": "sha256:2d91d49910a01024eae957358a0a7e7b9980c273e1f4f84b7d15a505768a8c2e"
+        "content_hash": "sha256:6f6bc997ba69fd41274285de34cbfa6126debb8219eeb7b693700a9e5cf8dd66"
       },
       {
         "check": "present",
@@ -185,7 +192,7 @@
         "path": "manifests/inventory/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:01c94046498db53381f01888f82614e62aeab49ca8610320c75e330843bded44"
+      "content_hash": "sha256:5d1325083cd973dc5e708608df1ae250ea4e9fb1a9fe235f6d2943233abe78f8"
     }
   }
 }
