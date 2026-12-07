@@ -17,21 +17,21 @@
         "role": "hygiene",
         "path": ".github/workflows/design-sources.yml",
         "passed": true,
-        "content_hash": "sha256:46bae8a09053d53116aa08902fced60d8e1d1a275696b9eb5e193e4c10b20874"
+        "content_hash": "sha256:1bdd370591f8f4299537fea4076800f255c45c7c4a991441d9815fdcf8d6b493"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": ".github/workflows/signoff.yml",
         "passed": true,
-        "content_hash": "sha256:ab9f13df3ff869f03af0cdda05c231f7cb8ff96adff461c28fb0e3ae0d119c55"
+        "content_hash": "sha256:2c3b5f54688a513213b95cbc3a453d9242f721cdc3943d884cf7fac59e230195"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": ".github/workflows/tests.yml",
         "passed": true,
-        "content_hash": "sha256:26c4e32cd775652bd9644e16745ae16983f1dff8754818e74e8a5328f7ab49e3"
+        "content_hash": "sha256:d28a7ee17e5014b729db1cee70cb277d5b65fca716ac1434476ddb925d13ab42"
       },
       {
         "check": "present",

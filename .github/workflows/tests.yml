@@ -11,14 +11,16 @@ name: unit tests
 #   - layout/bin/test_*.py: tool-free layout flow tests (stage_reference,
 #     compose-cell, magic-signoff); no klt, Magic or PDK. Must run from a
 #     full checkout. Full layout regeneration stays out of CI.
-# On pull_request the gate adds the committed-only append-only evidence
-# check against the merge base. Run locally with
+# On pull_request and merge_group the gate adds the committed-only
+# append-only evidence check against the base (merge_group.base_sha in the
+# merge queue). Run locally with
 # `python3 design/bin/check_ci.py` (see README.md).
 
 on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
   workflow_dispatch:
 
 permissions:
@@ -39,8 +41,18 @@ jobs:
           python-version: "3.10"
 
       - name: Simulator-free CI gate (design/bin/check_ci.py)
+        # PRs: base = origin/<base_ref>. Merge queue (merge_group): base =
+        # merge_group.base_sha (head is HEAD, the trial merge commit); an empty
+        # base fails closed (append_only_check.py exits non-zero), so a
+        # merge-queue run can never pass by skipping the append-only check.
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          MG_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            set -- --pr-base "origin/${GITHUB_BASE_REF:?}"
+          if [ "$EVENT" = pull_request ]; then
+            set -- --pr-base "origin/$BASE_REF"
+          elif [ "$EVENT" = merge_group ]; then
+            set -- --pr-base "$MG_BASE"
           fi
           python design/bin/check_ci.py "$@"
