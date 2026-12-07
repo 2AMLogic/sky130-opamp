@@ -3,17 +3,15 @@
 
 The single documented cold-start invocation named in ../README.md:
 
-    python3 sim/opamp-characterization/bin/pvt_sweep.py --backend local
+    python3 sim/opamp-characterization/bin/pvt_sweep.py
 
-Regenerates the full evidence set for this experiment from a clean checkout
-(given the pinned PDK in ../gm-id-characterization/pdk.json is installed):
-renders each of ../testbench/opamp_{ac,tran_sr,dc_swing}.spice.tmpl once per
-(corner, temperature) point against `design/netlist/opamp_core.spice`, drives
-`ngspice -b` on each rendered deck, parses its `.meas`/`print` output (AC,
-transient) or `wrdata` sweep output (DC), and writes a new timestamped,
-append-only record under ../records/ plus a raw ngspice log per run under
-../records/<record_id>-logs/ and a rendered-deck snapshot per run under
-../netlist-snapshots/<record_id>/.
+Submits every analysis as a `klt sim` request (issue #278: the hand-rolled
+local `ngspice -b` executor was removed; `klt sim` is the only executor) and
+maps the per-corner measurement values in klt's JSON response into a new
+timestamped, append-only record under ../records/ plus a request/body snapshot
+per analysis under ../netlist-snapshots/<record_id>/. The klt request, response
+and per-corner raw artifacts are staged into the git-ignored STAGE_REL tree and
+handed to the fleet artifact store (issue #240); git keeps only the manifest.
 
 Reuses (does not re-resolve or duplicate) the MOS process-corner model-file
 resolution already committed at
@@ -23,18 +21,28 @@ acceptance criteria. Adds its own ../pdk.json only for the R+C ("typical")
 corner choice this experiment introduces (Rz/Cc are not swept by the sibling
 bare-MOS-device experiment).
 
-The PDK-resolution and ngspice-harness *code* that applies the same principle
-(`HarnessError`, `load_json`, `volare_path`, the `Pdk` base, `first_line`,
+The PDK-resolution and harness *code* that applies the same principle
+(`HarnessError`, `load_json`, `volare_path`, the `Pdk` base,
 `render`, `git_sha`, and the `--check-env` report pair
 `report_tool_status`/`report_pdk`) is likewise not duplicated here -- it lives
 once in `sim/lib/spice_harness.py` and is imported below (issues #23 and #40).
 Only this experiment's own additions stay in this file: the `OpampPdk`
-subclass that resolves the R+C corner includes, the per-analysis run/parse
-logic, and `check_env()`'s own netlist and R+C-include report lines around the
-shared report.
+subclass that resolves the R+C corner includes, the klt-request builders and
+per-analysis row logic, and `check_env()`'s own netlist and R+C-include report
+lines around the shared report.
+
+The three opt-in waveform diagnostics (`tran_step`, `swing_fixcm`,
+`tran_sr_icmr`; issues #86, #181, #185) are private sibling modules beside this
+file -- `_pvt_tran_step.py`, `_pvt_swing_fixcm.py`, `_pvt_tran_sr_icmr.py` --
+holding their constants, `.meas` cards and reduction rules (issue #432). This
+file keeps the runner side: the `klt sim` requests, the waveform loader, the
+per-unit row folds and every submission. It imports the siblings and
+re-exports their public names, so `pvt.step_metrics`, `pvt.fixcm_extract` and
+friends keep resolving for `tests/` and for the `spec_from_file_location`
+loaders.
 
 Stdlib only -- no third-party Python dependencies, so the only tools this
-script itself requires are python3 and ngspice (plus, to resolve the PDK,
+script itself requires are python3 and `klt` (plus, to resolve the PDK,
 either `volare` on PATH or PDK_ROOT/PDK set by hand -- see --check-env).
 
     --check-env        report tool/PDK availability and exit (no simulation)
@@ -43,27 +51,22 @@ either `volare` on PATH or PDK_ROOT/PDK set by hand -- see --check-env).
     --analyses A,A       subset of {ac,tran_sr,dc_swing,icmr,cmrr,tran_step,swing_fixcm,tran_sr_icmr}
                          (default: ac,tran_sr,dc_swing -- icmr/cmrr/tran_step/swing_fixcm
                          are opt-in klt analyses)
-    --backend NAME       effective `klt sim` backend for the icmr/cmrr/tran_step
-                         requests AND the local-grid guard, resolved once per
-                         run as explicit --backend > nonempty $KLT_SIM_BACKEND
-                         > batch (empty/unset env falls back to batch; the CLI
-                         always wins, in both directions). On batch, a run
-                         needing more than ONE local ngspice execution unit
-                         (local analyses x supply points) is refused up front;
-                         use --fleet --backend batch, or select local to run a
-                         local grid on purpose (issue #163)
-    --klt-cmd CMD        the klt invocation for icmr/cmrr (default: `klt`, or
+    --backend NAME       effective `klt sim` backend for every analysis,
+                         resolved once per run as explicit --backend >
+                         nonempty $KLT_SIM_BACKEND > batch (empty/unset env
+                         falls back to batch; the CLI always wins, in both
+                         directions -- issue #163's resolution order).
+                         `batch` submits the requests to the shared Spot
+                         fleet; `local` runs them on this host via `klt sim`
+    --klt-cmd CMD        the klt invocation (default: `klt`, or
                          $KLT_CMD). The batch fleet refuses a client whose
                          `klt --version` differs from the fleet image's
                          (`batch_runner_version_mismatch`); pin a matching one
                          without touching the host tool, e.g.
                          --klt-cmd 'uvx --from klayout-tools==0.5.0 klt'
-    --fleet             run ac,tran_sr,dc_swing as `klt sim` requests on --backend
-                        (default batch) too -- no local ngspice subprocess at all
-                        (issue #77); default off. Without it, a batch-backend
-                        run executes at most one local ngspice unit: the default
-                        45-unit local campaign refuses and asks for
-                        --fleet --backend batch (or --backend local; issue #163)
+    --fleet             deprecated no-op: every analysis runs as a `klt sim`
+                         request by default (issue #278); accepted so saved
+                         invocations and callers keep working
     --netlist PATH      characterize this flat DUT netlist (ports vdd vss inn inp
                         out ibias) instead of design/netlist/opamp_core.spice; the
                         record snapshots it, the canonical design is not touched
@@ -72,8 +75,6 @@ either `volare` on PATH or PDK_ROOT/PDK set by hand -- see --check-env).
                         append-only) instead of the git-ignored stage, for the
                         campaign whose envelopes are cited as T1 item 5 evidence
                         (issue #246)
-    --keep-work         do not delete the scratch ngspice decks/outputs
-
 Every `klt sim` request grades the ratified spec rows it can express: the
 measurements carry `limits` (the unchanged DR-003 bound) and a `spec_row` tag,
 so the envelope itself records per-corner pass/fail and the binding corner, and
@@ -81,19 +82,18 @@ so the envelope itself records per-corner pass/fail and the binding corner, and
 spec-row grading" block below for the per-row provenance of each bound and for
 the rows no `klt sim` request of this harness can grade (declared gaps).
 
-`ac`, `tran_sr` and `dc_swing` are unchanged: this script renders their full
-decks and drives `ngspice -b` itself, one subprocess per (corner, temperature)
-point -- but only under an effective `local` backend, or as a single-unit probe
-on batch: a multi-unit local grid on the batch backend is refused before any
-work starts (issue #163). `icmr`, `cmrr` (issue #53) and `tran_step` (issue #86) are different by design: their templates
-are `klt sim` circuit BODIES, the whole 5x3 grid of each is declared as ONE
-`klt sim` request (corner/supply/temperature axes) and submitted with
-`klt sim <request> --backend batch`, and the per-corner measurement values in
-klt's JSON response are mapped into the same CSV/record scheme. No ngspice loop
-is ever run for them. Requires `klt` on PATH. `swing_fixcm` (issue #181) is a
-klt analysis of the same kind: an output sweep at a FIXED input common mode,
-returned as a waveform and reduced by `fixcm_extract`; run it together with
-`--fleet --analyses dc_swing,swing_fixcm,icmr` so the record's
+Every analysis runs as ONE `klt sim` request (corner/supply/temperature
+axes) over circuit-BODY templates (`klt` supplies the `.lib`/`.temp`/
+`alter vdd` cards and the `.control` block; the analysis card and the
+`.meas` cards live in the request), submitted with
+`klt sim <request> --backend batch|local`; the per-corner measurement values
+in klt's JSON response are mapped into the CSV/record scheme. `ac`, `tran_sr`
+and `dc_swing` (issue #77) join the klt-only analyses with issue #278: same
+stimulus, same measurement definitions, same row/CSV schema as before -- only
+the executor changed. Requires `klt` on PATH. `swing_fixcm` (issue #181) is a
+klt analysis whose output sweep at a FIXED input common mode is returned as
+a waveform and reduced by `fixcm_extract`; run it together with
+`--analyses dc_swing,swing_fixcm,icmr` so the record's
 `swing_fixcm_comparison` sets it against the unchanged unity-buffer metric and
 the ICMR window of the same DUT snapshot.
 """
@@ -106,15 +106,14 @@ import json
 import math
 import os
 import platform
-import re
 import shlex
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -129,13 +128,13 @@ from corners import (  # noqa: E402  -- the ratified PVT table; sim/lib/corners.
     DEFAULT_TEMPS_C,
     VDD_BY_CORNER,
 )
+from point_identity import IDENTITY_EXC, NDIGITS, norm_corner, norm_num, point_key  # noqa: E402
 from spice_harness import (  # noqa: E402  -- import follows the sys.path bootstrap above
     BATCH_CAPACITY_WAIT_S,
     KLT_CMD,
     HarnessError,
     Pdk,
     allocate_record_id,
-    first_line,
     git_sha,
     klt_version,
     load_json,
@@ -145,6 +144,89 @@ from spice_harness import (  # noqa: E402  -- import follows the sys.path bootst
     report_tool_status,
     run_klt_sim,
     write_new,
+)
+
+# The three opt-in waveform diagnostics are private siblings of this file (the
+# design/bin/_common.py pattern). Everything a test or another loader reaches
+# through this module is re-exported below, unchanged in name; the siblings
+# never import this file, so the graph is acyclic and a `spec_from_file_location`
+# load of this runner never pulls in a second copy of it under another name.
+# The few runner-side values a sibling needs are handed in by the thin wrappers
+# further down (AC-reference join key, sweep grid, standard stimulus fractions).
+BIN_DIR = Path(__file__).resolve().parent
+if str(BIN_DIR) not in sys.path:
+    sys.path.insert(0, str(BIN_DIR))
+from _pvt_tran_step import (  # noqa: E402, F401  -- re-exported for callers
+    STEP_BAND_FRAC,
+    STEP_EDGE_MID_S,
+    STEP_HALF_V,
+    STEP_PM_TOL_PP,
+    STEP_T_DELAY_S,
+    STEP_T_EDGE_S,
+    STEP_T_PRE_S,
+    STEP_T_STOP_S,
+    STEP_TOL_V,
+    STEP_V,
+    analyze_waveform,
+    pm_overshoot_summary,
+    pm_overshoot_table as _pm_overshoot_table,
+    pm_to_overshoot_pct,
+    step_metrics,
+    tran_step_measurements,
+    tran_step_row,
+)
+from _pvt_swing_fixcm import (  # noqa: E402, F401  -- re-exported for callers
+    FIXCM_ATTRIB_TOL_V,
+    FIXCM_CM_TOL_V,
+    FIXCM_GAIN_FLOORS_DB,
+    FIXCM_G,
+    FIXCM_KS,
+    FIXCM_PRIMARY,
+    FIXCM_PROXY_NODES,
+    FIXCM_REQUIRED,
+    FIXCM_VCM_FRAC,
+    FIXCM_VID_CLAMP_V,
+    FIXCM_VID_CONSISTENCY_V,
+    FIXCM_VID_VALID_V,
+    fixcm_body_subs,
+    fixcm_extract,
+    fixcm_proxy_columns,
+    fixcm_settings as _fixcm_settings,
+    swing_fixcm_comparison,
+    swing_fixcm_measurements,
+)
+from _pvt_tran_sr_icmr import (  # noqa: E402, F401  -- re-exported for callers
+    ICMR_SR_CLASSES,
+    ICMR_SR_CL_F,
+    ICMR_SR_END_MARGIN_S,
+    ICMR_SR_GAIN_RATIO,
+    ICMR_SR_GUARD_V,
+    ICMR_SR_IBIAS_A,
+    ICMR_SR_LINEAR_MAX_FRAC,
+    ICMR_SR_MIN_SPAN_V,
+    ICMR_SR_PAIR_VDS_LOSS_V,
+    ICMR_SR_PLATEAU_FRAC,
+    ICMR_SR_PROXY_NODES,
+    ICMR_SR_RATE_WINDOW_S,
+    ICMR_SR_REACH_TOL,
+    ICMR_SR_REQUIRED,
+    ICMR_SR_SAME_BAND,
+    ICMR_SR_SETTLE_TOL,
+    ICMR_SR_SLEW_MIN_FRAC,
+    ICMR_SR_TAIL_VDS_LOSS_V,
+    ICMR_SR_T_DELAY_S,
+    ICMR_SR_T_EDGE_S,
+    ICMR_SR_T_PW_S,
+    ICMR_SR_T_STOP_S,
+    icmr_sr_edge,
+    icmr_sr_extract,
+    icmr_sr_row_fields,
+    icmr_sr_unusable_row,
+    icmr_sr_verdict,
+    plan_icmr_steps as _plan_icmr_steps,
+    select_icmr_step as _select_icmr_step,
+    tran_sr_icmr_settings as _tran_sr_icmr_settings,
+    tran_sr_icmr_summary,
 )
 
 GMID_DIR = EXP_DIR.parent / "gm-id-characterization"
@@ -157,12 +239,8 @@ ARTIFACT_BENCH = "opamp-characterization"
 STAGE_REL = "sim/.work/.stage"
 SNAPSHOT_DIR = EXP_DIR / "netlist-snapshots"
 DESIGN_NETLIST = REPO_ROOT / "design" / "netlist" / "opamp_core.spice"
-# The DUT netlist the campaign actually includes (issue #104). Defaults to the
-# live design netlist (unit tests, --check-env); main() replaces it with the
-# immutable per-campaign snapshot before any analysis is scheduled.
-ACTIVE_DUT: list[Path] = [DESIGN_NETLIST]
 
-DEFAULT_ANALYSES = ("ac", "tran_sr", "dc_swing")  # icmr/cmrr (issue #53) are opt-in: they go to the klt batch fleet
+DEFAULT_ANALYSES = ("ac", "tran_sr", "dc_swing")  # the historical default set; icmr/cmrr/tran_step/swing_fixcm/tran_sr_icmr are opt-in
 DEFAULT_KLT_BACKEND = "batch"
 
 CL_F = "2p"  # DR-001's CL = 2 pF
@@ -247,6 +325,24 @@ CARTESIAN_SUPPLIES_V = (1.62, 1.80, 1.98)
 #                      so the measured 40 dB window must CONTAIN it: low edge
 #                      <= 0.888 V and high edge >= 1.024 V.
 #
+#                     output_swing     NOT in ITEM5_GRADED_ROWS yet (Phase A of issue #358): no
+#                     committed envelope grades the row until a released klt
+#                     carries klayout-tools#5518's `slope_band` form (v0.9.2,
+#                     2026-11-15, predates the close). The bounds exist so the
+#                     opt-in native emission (--swing-slope-band,
+#                     swing_slope_band_measurements) already grades the ratified
+#                     row verbatim. target-spec.md Sec 2 "Output swing": "~ 0.072
+#                     - 1.464 V (~ 1.39 Vpp, ~ 86% of the 1.62 V worst-case-low
+#                     rail) [P]" -- like the ratified ICMR window, a range the
+#                     design commits to COVERING, so it grades as containment
+#                     plus span: low edge <= 0.072 V, high edge >= 1.464 V, and
+#                     vpp >= 1.392 V (the row's own endpoints' difference; the
+#                     row prints it rounded as "~ 1.39 Vpp"). The expected
+#                     outcome is a graded FAIL at the binding corner -- the row
+#                     itself already records 0.948 Vpp @ SS/-40 C/1.62 V vs the
+#                     ~1.39 Vpp estimate ("measured, partially closed") -- a
+#                     finding, never a reason to touch the bounds.
+#
 # Rows this harness's `klt sim` requests cannot grade are declared gaps in
 # `manifests/sky130-opamp.json` (`spec_rows."5"`), never silently dropped --
 # see manifests/README.md item 5 and ITEM5_UNGRADED_ROWS below.
@@ -255,6 +351,9 @@ SPEC_GBW_MIN_HZ = 16e6
 SPEC_PM_MIN_DEG = 60.0
 SPEC_SR_MIN_V_PER_US = 20.0
 SPEC_IQ_MAX_A = 65e-6
+SPEC_SWING_LOW_MAX_V = 0.072
+SPEC_SWING_HIGH_MIN_V = 1.464
+SPEC_SWING_VPP_MIN_V = 1.392
 # Radians -> degrees as an ngspice `.meas ... param=` literal (no `pi` in a
 # param expression); 180/pi to 16 significant digits.
 RAD_TO_DEG = "57.29577951308232"
@@ -291,13 +390,21 @@ ITEM5_UNGRADED_ROWS = {
 KLT_VS_PYTHON_REL_TOL = 1e-3
 
 
+def _report_key(process, temperature_c, vdd, *, by_supply: bool) -> tuple:
+    """Key a requested or reported point, retaining None for a missing Cartesian VDD."""
+    key = (norm_corner(process), norm_num(temperature_c))
+    if by_supply:
+        key += (None if vdd is None else norm_num(vdd),)
+    return key
+
+
 def supply_values(corners: list[str], mode: str = DEFAULT_SUPPLY_MODE,
                   supplies: Iterable[float] | None = None) -> list[float]:
     """Distinct supply voltages (sorted) a campaign touches."""
     if mode == "paired":
         return sorted({VDD_BY_CORNER[c] for c in corners})
     if mode == "cartesian":
-        vals = sorted({round(float(v), 6) for v in (CARTESIAN_SUPPLIES_V if supplies is None else supplies)})
+        vals = sorted({norm_num(v) for v in (CARTESIAN_SUPPLIES_V if supplies is None else supplies)})
         if not vals:
             raise ValueError("cartesian supply mode needs at least one supply")
         return vals
@@ -313,16 +420,9 @@ def supply_points(corners: list[str], temps: list[float], mode: str = DEFAULT_SU
         vdds = [VDD_BY_CORNER[c]] if mode == "paired" else supply_values(corners, mode, supplies)
         for t in temps:
             out.extend((c, float(t), float(v)) for v in vdds)
-    if len(set(out)) != len(out):
+    if len({_report_key(*point, by_supply=True) for point in out}) != len(out):
         raise ValueError("duplicate (process, temperature, supply) tuple requested")
     return out
-
-
-def point_tag(analysis: str, corner: str, temp: float, vdd: float, mode: str = DEFAULT_SUPPLY_MODE) -> str:
-    """Deck / log / artifact name of one point. Paired names are the historical
-    ones; cartesian names add the supply so points never collide."""
-    base = f"{analysis}-{corner}-{temp:g}C"
-    return base if mode == "paired" else f"{base}-{vdd:g}V"
 
 
 # --------------------------------------------------------------------------
@@ -368,170 +468,47 @@ def check_env(backend: str | None = None) -> int:
     if pdk is not None:
         for inc in pdk.rc_includes():
             print(f"  R+C corner include: {inc}")
-    # klt is only required by the icmr/cmrr analyses -- report it, but a
-    # missing klt must not fail the legacy ac/tran_sr/dc_swing workflow.
+    # klt is required by every analysis: each runs as one `klt sim` request
+    # (issue #278 removed the local ngspice executor).
     klt = klt_available()
     if klt:
         print(f"klt     : OK   {' '.join(KLT_CMD)} ({klt_version()})")
         print(f"  klt sim backend: {resolve_backend(backend)} (precedence: --backend > "
               f"nonempty KLT_SIM_BACKEND={os.environ.get('KLT_SIM_BACKEND', '<unset>')!r} > "
-              f"{DEFAULT_KLT_BACKEND}; at most one local ngspice unit runs on batch, "
-              "issue #163)")
+              f"{DEFAULT_KLT_BACKEND})")
     else:
-        print("klt     : MISSING (not on PATH) -- needed only for --analyses icmr,cmrr")
+        print("klt     : MISSING (not on PATH) -- required: every analysis runs as a `klt sim` request")
+        status |= 1
     return status | pdk_status
 
 
-# --------------------------------------------------------------------------
-# Running + parsing (deck rendering itself is spice_harness.render)
-# --------------------------------------------------------------------------
-
-
-MEAS_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([-+0-9.eE]+)")
-
-
-def parse_meas(stdout: str) -> dict[str, float]:
-    """Parse every `name = value ...` line ngspice's .meas/print emit to stdout.
-
-    `.meas ... trig ... targ ...` lines print extra `targ=... trig=...`
-    trailer text after the primary value -- match only the leading
-    `name = value` token, not the whole line, so those lines still parse.
-    """
-    out: dict[str, float] = {}
-    for line in stdout.splitlines():
-        m = MEAS_RE.match(line.strip())
-        if m:
-            try:
-                out[m.group(1)] = float(m.group(2))
-            except ValueError:
-                continue
-    return out
-
-
-LOCAL_SIM_FORBIDDEN = [False]  # set by main() for --fleet on the batch backend: no local simulator, ever
-
-
-def run_ngspice(ngspice: str, deck_text: str, workdir: Path, log_path: Path, timeout_s: int = 120):
-    if LOCAL_SIM_FORBIDDEN[0]:
-        raise HarnessError("local ngspice is forbidden for a batch/fleet campaign (no silent local fallback)")
-    deck_path = workdir / "tb.spice"
-    deck_path.write_text(deck_text)
-    start = time.monotonic()
-    try:
-        proc = subprocess.run(
-            [ngspice, "-b", str(deck_path)],
-            cwd=workdir,
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise HarnessError(f"ngspice timed out after {timeout_s}s") from exc
-    elapsed = time.monotonic() - start
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    log_path.write_text(
-        f"$ ngspice -b {deck_path.name}\n\n--- stdout ---\n{proc.stdout}\n--- stderr ---\n{proc.stderr}\n"
-    )
-    if proc.returncode != 0:
-        raise HarnessError(f"ngspice failed (exit {proc.returncode}) -- see {log_path}")
-    return proc.stdout, elapsed
-
-
-# --------------------------------------------------------------------------
-# Per-analysis run + parse
-# --------------------------------------------------------------------------
-
-
-def common_subs(pdk: OpampPdk, corner: str, temp: float, vdd: float) -> dict:
-    rc = pdk.rc_includes()
-    return {
-        "CORNER_INCLUDE": pdk.corner_include(corner),
-        "RC_INCLUDE_BASE": rc[0],
-        "RC_INCLUDE_LIN": rc[1],
-        "OPAMP_NETLIST": ACTIVE_DUT[0],
-        "TEMP": temp,
-        "VDD": vdd,
-        "IBIAS_A": IBIAS_A,
-        "CL_F": CL_F,
-    }
-
-
-def run_ac(pdk, ngspice, corner, temp, workdir, log_path, vdd=None):
-    vdd = VDD_BY_CORNER[corner] if vdd is None else float(vdd)
-    vcm = 0.5 * vdd
-    subs = common_subs(pdk, corner, temp, vdd)
-    subs.update({
-        "VCM": vcm,
-        "RFB": "1e12",
-        "CFB": "1",
-        "FSTART": "1",
-        "FSTOP": "1g",
-        "PTS_PER_DEC": "20",
-    })
-    deck = render(TESTBENCH_DIR / "opamp_ac.spice.tmpl", subs)
-    stdout, elapsed = run_ngspice(ngspice, deck, workdir, log_path)
-    meas = parse_meas(stdout)
-    for key in ("iq_a", "pq_w", "gain_dc_db", "gbw_hz", "phase_at_gbw_rad"):
-        if key not in meas:
-            raise HarnessError(f"ac[{corner}/{temp}C]: missing measurement '{key}' -- see {log_path}")
-    phase_at_gbw_deg = math.degrees(meas["phase_at_gbw_rad"])
-    phase_margin_deg = 180.0 + phase_at_gbw_deg  # gbw phase is negative for a stable 2-pole system
-    row = {
-        "corner": corner, "temp_c": temp, "vdd_v": vdd, "vcm_v": vcm,
-        "iq_a": meas["iq_a"], "pq_w": meas["pq_w"],
-        "gain_dc_db": meas["gain_dc_db"], "gbw_hz": meas["gbw_hz"],
-        "phase_at_gbw_deg": phase_at_gbw_deg, "phase_margin_deg": phase_margin_deg,
-        "elapsed_s": round(elapsed, 2),
-    }
-    return row, deck
-
-
-def run_tran_sr(pdk, ngspice, corner, temp, workdir, log_path, vdd=None):
-    vdd = VDD_BY_CORNER[corner] if vdd is None else float(vdd)
-    v_lo = 0.5 * vdd - 0.2 * vdd
-    v_hi = 0.5 * vdd + 0.2 * vdd
-    span = v_hi - v_lo
-    v20 = v_lo + 0.2 * span
-    v80 = v_lo + 0.8 * span
-    subs = common_subs(pdk, corner, temp, vdd)
-    subs.update({
-        "V_LOW": v_lo, "V_HIGH": v_hi, "V20": v20, "V80": v80,
-        "T_DELAY": "200n", "T_EDGE": "1n", "T_PW": "1u", "T_PER": "2u",
-        "T_STEP": "2n", "T_STOP": "2.2u",
-    })
-    deck = render(TESTBENCH_DIR / "opamp_tran_sr.spice.tmpl", subs)
-    stdout, elapsed = run_ngspice(ngspice, deck, workdir, log_path)
-    meas = parse_meas(stdout)
-    for key in ("sr_rise_s", "sr_fall_s"):
-        if key not in meas:
-            raise HarnessError(f"tran_sr[{corner}/{temp}C]: missing measurement '{key}' -- see {log_path}")
-    sr_rise_v_per_s = 0.6 * span / meas["sr_rise_s"]
-    sr_fall_v_per_s = 0.6 * span / meas["sr_fall_s"]
-    row = {
-        "corner": corner, "temp_c": temp, "vdd_v": vdd,
-        "v_low_v": v_lo, "v_high_v": v_hi,
-        "sr_rise_v_per_us": sr_rise_v_per_s / 1e6, "sr_fall_v_per_us": sr_fall_v_per_s / 1e6,
-        "elapsed_s": round(elapsed, 2),
-    }
-    return row, deck
+# The ratified swing rule's unity-slope band (spec/target-spec.md Sec 2 "Output
+# swing"; ../testbench/opamp_dc_swing.klt.spice.tmpl's header states the rationale).
+# One owner for both consumers of the rule: swing_row()'s Python reduction and
+# the native slope_band emission (swing_slope_band_measurements) -- the two can
+# never drift into grading different bands.
+SWING_SLOPE_MIN = 0.8
+SWING_SLOPE_MAX = 1.2
 
 
 def swing_row(corner: str, temp: float, vdd: float, vin: list[float], vout: list[float]) -> dict:
-    """Output-swing metrics from a unity-gain-buffer DC transfer sweep (shared by
-    the local-ngspice and the klt-waveform paths so the rule cannot diverge).
+    """Output-swing metrics from a unity-gain-buffer DC transfer sweep -- the
+    single definition of the slope-window rule, applied to the `dc_swing`
+    `klt sim` waveform (issue #278 removed the local-ngspice path it once
+    shared this rule with).
 
     Finds the largest contiguous run around mid-supply where the local slope
-    d(vout)/d(vin) stays within [0.8, 1.2] of unity -- see
-    ../testbench/opamp_dc_swing.spice.tmpl's header for the rationale."""
+    d(vout)/d(vin) stays within [SWING_SLOPE_MIN, SWING_SLOPE_MAX] of unity -- see
+    ../testbench/opamp_dc_swing.klt.spice.tmpl's header for the rationale."""
     n = len(vin)
     slopes = [(vout[i + 1] - vout[i]) / (vin[i + 1] - vin[i]) if vin[i + 1] != vin[i] else 0.0
               for i in range(n - 1)]
     center = min(range(n), key=lambda i: abs(vin[i] - 0.5 * vdd))
     lo = center
-    while lo > 0 and 0.8 <= slopes[min(lo - 1, len(slopes) - 1)] <= 1.2:
+    while lo > 0 and SWING_SLOPE_MIN <= slopes[min(lo - 1, len(slopes) - 1)] <= SWING_SLOPE_MAX:
         lo -= 1
     hi = center
-    while hi < n - 1 and 0.8 <= slopes[min(hi, len(slopes) - 1)] <= 1.2:
+    while hi < n - 1 and SWING_SLOPE_MIN <= slopes[min(hi, len(slopes) - 1)] <= SWING_SLOPE_MAX:
         hi += 1
     vout_min, vout_max = vout[lo], vout[hi]
     return {
@@ -543,37 +520,13 @@ def swing_row(corner: str, temp: float, vdd: float, vin: list[float], vout: list
     }
 
 
-def run_dc_swing(pdk, ngspice, corner, temp, workdir, log_path, vdd=None):
-    vdd = VDD_BY_CORNER[corner] if vdd is None else float(vdd)
-    vstep = vdd / 360.0
-    out_path = workdir / "dc_out.txt"
-    subs = common_subs(pdk, corner, temp, vdd)
-    subs.update({"VSTEP": vstep, "OUT_FILE": out_path})
-    deck = render(TESTBENCH_DIR / "opamp_dc_swing.spice.tmpl", subs)
-    _stdout, elapsed = run_ngspice(ngspice, deck, workdir, log_path)
-    if not out_path.is_file():
-        raise HarnessError(f"dc_swing[{corner}/{temp}C]: missing sweep output -- see {log_path}")
-    vin, vout = [], []
-    for line in out_path.read_text().splitlines():
-        parts = line.split()
-        if not parts:
-            continue
-        vin.append(float(parts[1]))
-        vout.append(float(parts[3]))
-    if len(vin) < 3:
-        raise HarnessError(f"dc_swing[{corner}/{temp}C]: too few sweep points -- see {log_path}")
-    row = swing_row(corner, temp, vdd, vin, vout)
-    row["elapsed_s"] = round(elapsed, 2)
-    return row, deck
-
-
 # --------------------------------------------------------------------------
-# klt-sim analyses (issue #53): ICMR and CMRR.
+# klt-sim analyses: every analysis of this harness is a `klt sim` request.
 #
-# Unlike the three analyses above these are NOT driven through run_ngspice():
-# each is one `klt sim` request that declares the whole corner x supply x
-# temperature grid, submitted on the batch backend. The templates are circuit
-# bodies (see ../testbench/opamp_{icmr,cmrr}.spice.tmpl); the analysis card,
+# Each is one `klt sim` request that declares the whole corner x supply x
+# temperature grid, submitted on the resolved backend (batch by default). The
+# templates are circuit bodies (see ../testbench/opamp_{icmr,cmrr}.spice.tmpl
+# and the .klt.spice.tmpl twins); the analysis card,
 # `.lib`/`.temp`/`alter vdd` cards and the measurements live in the request.
 # --------------------------------------------------------------------------
 
@@ -584,12 +537,6 @@ SKY130_LIB = "libs.tech/ngspice/sky130.lib.spice"  # sections tt/ff/ss/sf/fs
 # "ICMR bench" section and ../testbench/opamp_icmr.spice.tmpl's header state the
 # same criterion: ICMR = contiguous Vcm range around VDD/2, output held at
 # mid-rail, over which the local DC CMRR 1/|d vid/d Vcm| stays >= 40 dB.
-# One icmr request per corner (3 units each: the temperatures), not per VDD group.
-# Observed on the fleet (ngspice-46): the 9-unit tt/sf/fs 1.8 V group request had 7 of
-# 9 units sit in gmin/source stepping until the per-corner timeout (twice, with
-# different sets of units each time), while the 3-unit 1.62 V / 1.98 V group
-# requests and a 1-unit tt/27 C request of the same deck converged in 40-150 s.
-ICMR_REQUEST_PER_CORNER = True
 ICMR_VSTEP_V = 0.005  # swept-Vcm resolution (edges are interpolated between points)
 ICMR_DV_V = 0.01  # Vcm offset between the two amplifier copies (finite-difference step)
 ICMR_VSWEEP_START_V = 0.0  # NOT below ground: the fleet's ngspice-46 stalled in source stepping from -0.02 V (README)
@@ -620,7 +567,7 @@ CROSSCHECK_TOL_IQ_FRAC = 0.01  # ICMR mid-point supply current vs committed ac i
 def icmr_measurements(vdd: float) -> list[dict]:
     """`.meas dc` cards for one VDD group (mid-supply and the sweep's `to`/`from`
     limits are literal numbers in a .meas card, hence one request per VDD; and see
-    ICMR_REQUEST_PER_CORNER for why each corner is its own request)."""
+    run_klt_analyses for why each corner is its own request)."""
     mid = 0.5 * vdd
     ms = [
         {"name": "vout_mid_v", "unit": "V", "spice": f".meas dc vout_mid_v find v(out_1) at={mid:g}"},
@@ -653,19 +600,19 @@ def cmrr_measurements() -> list[dict]:
 
 
 # --------------------------------------------------------------------------
-# Fleet (klt sim) twins of the three local analyses (issue #77): ac, tran_sr,
-# dc_swing. Same stimulus, same measurement definitions, same row/CSV schema as
-# run_ac/run_tran_sr/run_dc_swing; only the executor differs. Opt-in with
-# --fleet; the bodies are ../testbench/opamp_{ac,tran_sr,dc_swing}.klt.spice.tmpl.
+# The three historical analyses (issue #77): ac, tran_sr, dc_swing. Since
+# issue #278 they run on the same `klt sim` path as every other analysis --
+# the hand-rolled local ngspice executor was removed. The bodies are
+# ../testbench/opamp_{ac,tran_sr,dc_swing}.klt.spice.tmpl.
 # --------------------------------------------------------------------------
 
 FLEET_ANALYSES = ("ac", "tran_sr", "dc_swing")
-AC_ARGS = "dec 20 1 1g"  # PTS_PER_DEC=20, FSTART=1, FSTOP=1g of run_ac
+AC_ARGS = "dec 20 1 1g"  # PTS_PER_DEC=20, FSTART=1, FSTOP=1g of the ac request
 AC_RFB, AC_CFB = "1e12", "1"
-SR_TIMING = {"T_DELAY": "200n", "T_EDGE": "1n", "T_PW": "1u", "T_PER": "2u"}  # run_tran_sr
-SR_TRAN_ARGS = "2n 2.2u"  # T_STEP T_STOP of run_tran_sr
+SR_TIMING = {"T_DELAY": "200n", "T_EDGE": "1n", "T_PW": "1u", "T_PER": "2u"}  # tran_sr request
+SR_TRAN_ARGS = "2n 2.2u"  # T_STEP T_STOP of the tran_sr request
 SR_FRAC_LOW, SR_FRAC_HIGH = 0.3, 0.7  # V_LOW/V_HIGH = VDD/2 -/+ 0.2*VDD
-SWING_POINTS = 360  # run_dc_swing: VSTEP = VDD/360
+SWING_POINTS = 360  # dc_swing request: VSTEP = VDD/360
 SWING_END = 1.000001  # sweep end (x VDD): a hair past 1.0 so float step accumulation keeps the k=360 point
 # Solver settings written into every fleet record (DR-006: ngspice defaults,
 # no reltol/abstol/vntol override anywhere; the bodies' only .option is scale).
@@ -674,8 +621,8 @@ SOLVER_SETTINGS = {"policy": "DR-006", "option_scale": "1u", "reltol": "default"
 
 
 def body_template(analysis: str) -> Path:
-    """Circuit-body template of a klt analysis. The fleet twins of ac/tran_sr/dc_swing
-    live next to the full local decks as `.klt.spice.tmpl`."""
+    """Circuit-body template of a klt analysis. The bodies of ac/tran_sr/dc_swing
+    are the `.klt.spice.tmpl` twins; the other analyses use their own templates."""
     analysis = "ac" if analysis == "ac_iq" else analysis
     suffix = ".klt.spice.tmpl" if analysis in FLEET_ANALYSES else ".spice.tmpl"
     return TESTBENCH_DIR / f"opamp_{analysis}{suffix}"
@@ -745,30 +692,113 @@ def tran_sr_measurements() -> list[dict]:
     return ms
 
 
-def swing_measurements() -> list[dict]:
-    """One sanity `.meas` (mid-sweep output); the sweep itself is the waveform artifact."""
-    return [{"name": "vout_mid_v", "unit": "V", "spice": ".meas dc vout_mid_v find v(out) at=0.5"}]
+def swing_measurements(swing_slope_band: bool = False) -> list[dict]:
+    """One sanity `.meas` (mid-sweep output); the sweep itself is the waveform
+    artifact. With `swing_slope_band` set (issue #358, --swing-slope-band) the
+    contiguous-run reduction also rides the request natively as three
+    `measurements[].slope_band` entries; swing_row()'s waveform reduction of
+    record, and this CSV it writes, are unchanged either way."""
+    ms = [{"name": "vout_mid_v", "unit": "V", "spice": ".meas dc vout_mid_v find v(out) at=0.5"}]
+    if swing_slope_band:
+        ms += swing_slope_band_measurements()
+    return ms
+
+
+def item5_row_partition(swing_graded: bool = False) -> tuple[tuple[str, ...], dict[str, str]]:
+    """(graded_rows, ungraded_rows) partition of the 12 Sec 2 rows.
+
+    Default (Phase A of issue #358): `ITEM5_GRADED_ROWS` (6) +
+    `ITEM5_UNGRADED_ROWS` (6, including `output_swing`). When `swing_graded` is
+    True (`--swing-slope-band` or envelopes that already grade `output_swing`),
+    `output_swing` moves from the ungraded gap dict into the graded tuple so the
+    two remain disjoint and still partition all 12 rows. The committed signoff
+    manifest's gap stays untouched until Phase B of issue #358."""
+    if not swing_graded:
+        return ITEM5_GRADED_ROWS, dict(ITEM5_UNGRADED_ROWS)
+    return (*ITEM5_GRADED_ROWS, "output_swing"), {
+        k: v for k, v in ITEM5_UNGRADED_ROWS.items() if k != "output_swing"
+    }
+
+
+def swing_slope_band_measurements() -> list[dict]:
+    """Native twin of swing_row()'s rule (issue #358; klayout-tools#5518): three
+    `slope_band` entries -- low end, high end, difference -- reducing the dc
+    sweep to the largest contiguous run around each corner's own VDD/2 over
+    which d(vout)/d(vinp) stays in [SWING_SLOPE_MIN, SWING_SLOPE_MAX], each
+    tagged `spec_row: output_swing` and graded against the ratified row's own
+    numbers (SPEC_SWING_*_V: window containment plus span).
+
+    A slope_band anchor is ONE number per request, while the paired and
+    cartesian supply axes span multiple VDDs (1.62/1.8/1.98 V). The dc_swing
+    body exposes `Bmid inp_mid 0 V = v(inp) - 0.5*v(vdd)`, so `v(inp_mid) == 0`
+    at EVERY corner's own active VDD/2 (0.81 V at 1.62 V, 0.90 V at 1.80 V,
+    0.99 V at 1.98 V) with identical slope d(v(out))/d(v(inp_mid)) ==
+    d(v(out))/d(v(inp)) in V/V and unchanged reported output voltages (`y =
+    v(out)`). One request therefore spans the whole supply axis without ever
+    pinning an off-nominal corner to TT's 0.9 V midpoint.
+
+    The klt-side numerics still differ from swing_row()'s by construction:
+    slope_band grades central-difference slopes AT sample points (edges are the
+    outermost in-band points, no interpolation), swing_row() forward-difference
+    slopes on the segments between points -- on record
+    20261113-150556-60489db-8101bf the two agree to <= 2 sweep steps per edge
+    (VDD/360 = 4.5-5.5 mV; worst vpp difference 9.98 mV, binding corner
+    ss/-40C/1.62V). Needs klt >= the first release carrying
+    klayout-tools#5518; the pinned CI client (0.8.0) must never see these
+    entries, hence the `swing_slope_band` opt-in gate (CampaignConfig)."""
+    band = {"y": "v(out)", "x": "v(inp_mid)", "anchor": 0.0,
+            "min_slope": SWING_SLOPE_MIN, "max_slope": SWING_SLOPE_MAX}
+    return [
+        {"name": "swing_lo_v", "unit": "V", "slope_band": {**band, "report": "y_lo"},
+         "limits": {"max": SPEC_SWING_LOW_MAX_V}, "spec_row": "output_swing"},
+        {"name": "swing_hi_v", "unit": "V", "slope_band": {**band, "report": "y_hi"},
+         "limits": {"min": SPEC_SWING_HIGH_MIN_V}, "spec_row": "output_swing"},
+        {"name": "swing_vpp_v", "unit": "V", "slope_band": {**band, "report": "y_span"},
+         "limits": {"min": SPEC_SWING_VPP_MIN_V}, "spec_row": "output_swing"},
+    ]
 
 
 KLT_MAX_PARALLEL_SUBMITS = 2  # the fleet is shared and capped; do not grab 5 instances at once
 CAPACITY_RETRIES = 30
 CAPACITY_WAIT_S = 60
-# Directory (repo-relative) a campaign writes its `klt sim` response envelopes to
-# instead of the git-ignored stage, set by --export-envelopes. An exported
-# envelope is committed evidence (it is what the block manifest cites), so it is
-# deliberately NOT also handed to the artifact store -- committing bytes the
-# store already holds is what sim/lib/check_artifact_manifests.py refuses.
-EXPORT_ENVELOPE_DIR: list[Path | None] = [None]
-RUNNER_VERSION_CHECK = ["warn"]  # set from --batch-runner-check
-KLT_TIMEOUT_S = [1200]  # per-corner ngspice timeout in the klt request; set from --timeout-s
 
 
-# (tag, report) of every `klt sim` response this campaign collected, so the
-# record can summarise the spec-row grading the envelopes carry (issue #246).
-KLT_REPORTS: list[tuple[str, dict]] = []
+@dataclass(frozen=True)
+class CampaignConfig:
+    """One campaign's options: built by main() from the CLI and validated before
+    any work runs, then passed down explicitly (never module state, so a failed
+    or non-default main() cannot leak into the next call; issue #428).
+
+    dut_path: the DUT netlist every request includes. Defaults to the live design
+        netlist (unit tests, --check-env); main() replaces it with the immutable
+        per-campaign snapshot before any analysis is scheduled (issue #104).
+    export_envelope_dir: absolute directory a campaign writes its `klt sim`
+        response envelopes to instead of the git-ignored stage (--export-envelopes;
+        None = stage). An exported envelope is committed evidence (it is what the
+        block manifest cites), so it is deliberately NOT also handed to the
+        artifact store: committing bytes the store already holds is what
+        sim/lib/check_artifact_manifests.py refuses.
+    runner_version_check: klt batch.runner_version_check, from --batch-runner-check.
+    timeout_s: per-corner ngspice timeout in the klt request, from --timeout-s.
+    swing_slope_band: --swing-slope-band (issue #358): also emit the dc_swing
+        request's contiguous-run reduction natively (swing_slope_band_measurements).
+        Default OFF: the form needs klt >= the first release carrying
+        klayout-tools#5518 (closed 2026-11-17, after v0.9.2), and the pinned CI
+        client (0.8.0) neither validates nor runs it: a default-on emission
+        would break every committed request shape. Phase B of issue #358 (batch
+        re-run + committed envelope) flips the row's grading provenance once
+        such a release exists.
+    """
+    dut_path: Path = DESIGN_NETLIST
+    export_envelope_dir: Path | None = None
+    runner_version_check: str = "warn"
+    timeout_s: int = 1200
+    swing_slope_band: bool = False
 
 
-def spec_row_grading(reports: list[tuple[str, dict]], results: dict) -> dict:
+def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
+                     swing_slope_band: bool = False, supply_mode: str = DEFAULT_SUPPLY_MODE,
+                     supplies: Iterable[float] | None = None) -> dict:
     """Per-spec-row rollup of what the campaign's `klt sim` envelopes graded.
 
     Reads the envelopes' own `measurements[]` rollup (so it reports what klt
@@ -779,7 +809,19 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict) -> dict:
     is wrong. Agreement is asserted RELATIVELY (KLT_VS_PYTHON_REL_TOL), because
     both paths consume the same 6-significant-figure `.meas` outputs and the
     slew cards divide a difference of two such times -- an absolute bound would
-    be reporting print precision, not disagreement."""
+    be reporting print precision, not disagreement.
+
+    The cross-check joins on the campaign's point identity. Paired mode (the
+    default) keys (corner, temperature): each corner has one VDD, and a report
+    unit may omit it. Cartesian mode keys (corner, temperature, supply) too --
+    the report unit's `supply_v.vdd` against the row's `vdd_v` -- because one
+    (corner, temperature) is then measured at several supplies and a
+    supply-blind join grades every supply's row against whichever unit came
+    last. The worst point is named with its voltage only when the supply axis
+    (`supplies`, the campaign's `matrix.supplies_v`) holds more than one, so
+    paired and single-supply records keep their `corner/tempC` label. Two values
+    for one checked measurement at one normalized point raise rather than be
+    resolved by report order (the `_corner_values` rule); a null card is no value."""
     rows: dict[str, dict] = {}
     for tag, report in reports:
         for m in report.get("measurements") or []:
@@ -808,19 +850,37 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict) -> dict:
     checks = [("phase_margin_deg", "ac", "phase_margin_deg"), ("pq_w", "ac", "pq_w"),
               ("sr_rise_v_per_us", "tran_sr", "sr_rise_v_per_us"),
               ("sr_fall_v_per_us", "tran_sr", "sr_fall_v_per_us")]
+    by_supply = supply_mode == "cartesian"
+    name_supply = by_supply and len(supply_values([], supply_mode, supplies)) > 1
     agree: list[dict] = []
     for meas_name, analysis, col in checks:
         by_point: dict[tuple, float] = {}
-        for _tag, report in reports:
-            for c in report.get("corners") or []:
+        for tag, report in reports:
+            for i, c in enumerate(report.get("corners") or [], 1):
                 for m in c.get("measurements") or []:
                     if m.get("name") == meas_name and m.get("value") is not None:
-                        by_point[(c["process"], float(c["temperature_c"]))] = float(m["value"])
+                        try:
+                            supply = c.get("supply_v")
+                            pk = _report_key(c["process"], c["temperature_c"],
+                                             None if supply is None else supply.get("vdd"), by_supply=by_supply)
+                        except (*IDENTITY_EXC, AttributeError) as exc:
+                            raise HarnessError(
+                                f"klt_vs_python[{meas_name}]: malformed report unit identity: {exc}") from exc
+                        if pk in by_point:
+                            # Two cards for this measurement at one operating point may
+                            # conflict; report order is no basis for picking one.
+                            raise HarnessError(
+                                f"klt_vs_python[{meas_name}]: duplicate value at normalized point {pk} ({tag} unit {i})")
+                        by_point[pk] = float(m["value"])
         if not by_point:
             continue
         worst, worst_at, n = 0.0, None, 0
         for r in results.get(analysis) or []:
-            v = by_point.get((r["corner"], float(r["temp_c"])))
+            try:
+                rk = _report_key(r["corner"], r["temp_c"], r["vdd_v"] if by_supply else None, by_supply=by_supply)
+            except IDENTITY_EXC as exc:
+                raise HarnessError(f"klt_vs_python[{meas_name}]: malformed {analysis} row identity: {exc}") from exc
+            v = by_point.get(rk)
             if v is None or r.get(col) is None:
                 continue
             n += 1
@@ -828,26 +888,31 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict) -> dict:
             d = abs(v - float(r[col])) / ref if ref else 0.0
             if d > worst:
                 worst, worst_at = d, f"{r['corner']}/{r['temp_c']:g}C"
+                if name_supply:
+                    voltage = f"{rk[2]:.{NDIGITS}f}".rstrip("0").rstrip(".")
+                    worst_at += f"/{voltage}V"
         agree.append({"measurement": meas_name, "python_column": f"{analysis}.{col}", "points": n,
                       "max_rel_delta": worst, "at": worst_at, "rel_tol": KLT_VS_PYTHON_REL_TOL,
-                      "agrees": worst <= KLT_VS_PYTHON_REL_TOL})
+                      # Zero matched points proves nothing: never "agrees".
+                      "agrees": n > 0 and worst <= KLT_VS_PYTHON_REL_TOL})
+    graded_rows, ungraded_rows = item5_row_partition(swing_slope_band or ("output_swing" in rows))
     return {"rows": rows, "klt_vs_python": agree,
             "klt_vs_python_agrees": all(c["agrees"] for c in agree) if agree else None,
-            "ungraded_rows": ITEM5_UNGRADED_ROWS,
-            "all_graded_rows_present": sorted(rows) == sorted(ITEM5_GRADED_ROWS)}
+            "ungraded_rows": ungraded_rows,
+            "all_graded_rows_present": sorted(rows) == sorted(graded_rows)}
 
 
-def write_klt_response(log_dir: Path, tag: str, report: dict) -> str:
+def write_klt_response(log_dir: Path, tag: str, report: dict, export_dir: Path | None = None) -> str:
     """Persist one `klt sim` response envelope; return its repo-relative path.
 
     Default (issue #240): into the git-ignored stage, from where artifact_store
     hands it to the fleet artifact store and git keeps only the manifest.
-    With --export-envelopes (issue #246): into that committed directory instead,
-    because the block manifest cites the envelope itself as item 5 evidence --
-    and never into both, so no committed byte is also a stored object (the rule
-    sim/lib/check_artifact_manifests.py enforces)."""
+    With `export_dir` (issue #246, --export-envelopes): into that committed
+    directory instead, because the block manifest cites the envelope itself as
+    item 5 evidence -- and never into both, so no committed byte is also a
+    stored object (the rule sim/lib/check_artifact_manifests.py enforces)."""
     text = json.dumps(report, indent=2) + "\n"
-    out_dir = EXPORT_ENVELOPE_DIR[0]
+    out_dir = export_dir
     if out_dir is None:
         (log_dir / f"klt-{tag}-response.json").write_text(text)
         return f"{STAGE_REL}/{log_dir.name}/klt-{tag}-response.json"
@@ -861,14 +926,6 @@ def write_klt_response(log_dir: Path, tag: str, report: dict) -> str:
 
 def klt_available() -> str | None:
     return shutil.which(KLT_CMD[0])
-
-
-def vdd_groups(corners: list[str]) -> dict[float, list[str]]:
-    """Corners grouped by their tied VDD (VDD_BY_CORNER)."""
-    groups: dict[float, list[str]] = {}
-    for c in corners:
-        groups.setdefault(VDD_BY_CORNER[c], []).append(c)
-    return dict(sorted(groups.items()))
 
 
 def vdd_pairing(corners: list[str], mode: str = DEFAULT_SUPPLY_MODE,
@@ -887,19 +944,23 @@ def vdd_pairing(corners: list[str], mode: str = DEFAULT_SUPPLY_MODE,
 def build_klt_request(analysis: str, cm_point: str | None, vdd_group: float | None, pdk: OpampPdk,
                       corners: list[str], temps: list[float], req_dir: Path, backend: str,
                       supply_mode: str = DEFAULT_SUPPLY_MODE,
-                      supplies: Iterable[float] | None = None) -> tuple[Path, str]:
+                      supplies: Iterable[float] | None = None, *,
+                      config: CampaignConfig = CampaignConfig(),
+                      step: dict | None = None) -> tuple[Path, str]:
     """Render the circuit body + write the `klt sim` request JSON into req_dir.
 
     cmrr: one request for the whole grid (VDD pairing via supply axis + exclude).
     icmr: one request per corner (`.meas ... at=VDD/2` needs a literal mid-supply,
-    and the 9-unit tt/sf/fs 1.8 V request stalled on the fleet; see ICMR_REQUEST_PER_CORNER).
+    and the 9-unit tt/sf/fs 1.8 V request stalled on the fleet; see run_klt_analyses).
+    tran_sr_icmr: one single-unit request; `step` is the point's plan from
+    select_icmr_step (the levels the request uses).
     """
     # klt stages a body's .include closure at submit time (sim_staging), resolving
     # a relative target against the request's directory. Copy the campaign's DUT
     # snapshot next to the body and include it by bare name, so the saved
     # request/body replay against the snapshot sitting beside them.
     req_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(ACTIVE_DUT[0], req_dir / dut_identity.SNAPSHOT_NAME)
+    shutil.copyfile(config.dut_path, req_dir / dut_identity.SNAPSHOT_NAME)
     body_subs = {
         "OPAMP_NETLIST": dut_identity.SNAPSHOT_NAME, "VDD_NOM": vdd_group or VDD_BY_CORNER["tt"],
         "IBIAS_A": IBIAS_A, "CL_F": CL_F,
@@ -937,11 +998,11 @@ def build_klt_request(analysis: str, cm_point: str | None, vdd_group: float | No
         tag = "tran-sr"
     elif analysis == "dc_swing":
         analysis_card = {"kind": "dc", "args": f"Vsw 0 {SWING_END:.8g} {1.0 / SWING_POINTS:.12g}"}
-        measurements = swing_measurements()
+        measurements = swing_measurements(config.swing_slope_band)
         vdds, exclude = vdd_pairing(corners, supply_mode, supplies)
         tag = "dc-swing"
     elif analysis == "tran_sr_icmr":
-        step = ICMR_SR_STEPS[(corners[0], float(temps[0]), round(vdd_group, 6))]
+        assert step is not None, "tran_sr_icmr needs the point's planned step (select_icmr_step)"
         if not step["usable"]:
             raise HarnessError(f"tran_sr_icmr[{corners[0]}/{temps[0]:g}C/{vdd_group:g}V]: no useful step ({step['reason']})")
         body_subs.update({"V_LOW": f"{step['v_low_v']:.6f}", "V_HIGH": f"{step['v_high_v']:.6f}", **SR_TIMING})
@@ -963,7 +1024,6 @@ def build_klt_request(analysis: str, cm_point: str | None, vdd_group: float | No
         vdds, exclude = vdd_pairing(corners, supply_mode, supplies)
         tag = f"cmrr-{cm_point}"
     body = render(body_template(analysis), body_subs)
-    req_dir.mkdir(parents=True, exist_ok=True)
     body_path = req_dir / f"{tag}-body.spice"
     body_path.write_text(body)
     request = {
@@ -975,7 +1035,7 @@ def build_klt_request(analysis: str, cm_point: str | None, vdd_group: float | No
         **({"exclude": exclude} if exclude else {}),
         "analysis": analysis_card,
         "measurements": measurements,
-        "options": {"timeout_s": KLT_TIMEOUT_S[0], "keep_artifacts": True,
+        "options": {"timeout_s": config.timeout_s, "keep_artifacts": True,
                     **({"waveforms": True} if analysis in ("dc_swing", "swing_fixcm", "tran_sr_icmr") else {})},
     }
     if backend == "batch":
@@ -994,7 +1054,7 @@ def build_klt_request(analysis: str, cm_point: str | None, vdd_group: float | No
         # a capacity/concurrency refusal. Waiting it out inside the submit is the
         # host-rule contract (2am#6872); CAPACITY_RETRIES below is the outer net
         # for a refusal that outlives this budget.
-        request["batch"] = {"runner_version_check": RUNNER_VERSION_CHECK[0],
+        request["batch"] = {"runner_version_check": config.runner_version_check,
                             "capacity_wait_s": BATCH_CAPACITY_WAIT_S}
     req_path = req_dir / f"{tag}-request.json"
     req_path.write_text(json.dumps(request, indent=2) + "\n")
@@ -1005,15 +1065,21 @@ def _corner_values(report: dict, by_supply: bool = False) -> dict[tuple, dict]:
     """Report units keyed (process, temperature) -- or, with by_supply,
     (process, temperature, vdd) so independent supplies cannot overwrite each other."""
     out = {}
-    for c in report.get("corners", []):
+    for i, c in enumerate(report.get("corners", []), 1):
+        try:
+            supply = c.get("supply_v")
+            vdd = None if supply is None else supply.get("vdd")
+            key = _report_key(c["process"], c["temperature_c"], vdd, by_supply=by_supply)
+        except (*IDENTITY_EXC, AttributeError) as exc:
+            raise HarnessError(f"malformed klt report unit {i} identity: {exc}") from exc
+        if key in out:
+            # Two units normalizing to one operating point may carry conflicting
+            # measurements; report order is no basis for picking one.
+            raise HarnessError(f"duplicate klt report unit {i} for normalized point {key}")
         vals = {m["name"]: m["value"] for m in c.get("measurements", [])}
-        key = (c["process"], float(c["temperature_c"]))
-        if by_supply:
-            v = (c.get("supply_v") or {}).get("vdd")
-            key += (None if v is None else round(float(v), 6),)
         out[key] = {
             "values": vals, "status": c.get("status"), "runtime_s": c.get("runtime_s"),
-            "diagnostics": c.get("diagnostics", []), "vdd": (c.get("supply_v") or {}).get("vdd"),
+            "diagnostics": c.get("diagnostics", []), "vdd": vdd,
             "artifacts": c.get("artifacts") or {},
         }
     return out
@@ -1084,7 +1150,8 @@ def _need(v: dict, label: str, names: Iterable[str], status) -> dict[str, float]
 
 def ac_row(corner: str, temp: float, info: dict, vdd: float | None = None,
            iq_info: dict | None = None) -> dict:
-    """AC row from a fleet response; same columns/definitions as run_ac. `info` is the
+    """AC row from a fleet response; same columns/definitions the local
+    `run_ac` executor had before issue #278 removed it. `info` is the
     `ac` request's unit, `iq_info` the companion `ac_iq` request's unit at the same point
     (a missing companion is a failure, not a zero)."""
     vdd = VDD_BY_CORNER[corner] if vdd is None else float(vdd)
@@ -1104,7 +1171,8 @@ def ac_row(corner: str, temp: float, info: dict, vdd: float | None = None,
 
 
 def tran_sr_row(corner: str, temp: float, info: dict, vdd: float | None = None) -> dict:
-    """Slew row from a fleet response; same columns/definitions as run_tran_sr
+    """Slew row from a fleet response; same columns/definitions the local
+    `run_tran_sr` executor had before issue #278 removed it
     (SR = 0.6 * span / 20-80 % transit time)."""
     vdd = VDD_BY_CORNER[corner] if vdd is None else float(vdd)
     label = f"tran_sr[{corner}/{temp:g}C]"
@@ -1121,29 +1189,11 @@ def tran_sr_row(corner: str, temp: float, info: dict, vdd: float | None = None) 
     }
 
 
-def load_sweep(info: dict, label: str) -> tuple[list[float], list[float]]:
-    """(v(inp), v(out)) columns of a unit's waveform artifact. A missing or
-    malformed artifact raises HarnessError (never an empty-sweep success)."""
-    wf = (info.get("artifacts") or {}).get("waveform")
-    if not wf or not Path(wf).is_file():
-        raise HarnessError(f"{label}: missing waveform artifact ({wf!r})")
-    try:
-        doc = json.loads(Path(wf).read_text())
-        names = [str(v["name"]).lower() for v in doc["variables"]]
-        i_in, i_out = names.index("v(inp)"), names.index("v(out)")
-        vin = [float(pt[i_in]) for pt in doc["points"]]
-        vout = [float(pt[i_out]) for pt in doc["points"]]
-    except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
-        raise HarnessError(f"{label}: unreadable waveform artifact {wf}: {exc}") from exc
-    if len(vin) < SWING_POINTS // 2 or not all(math.isfinite(x) for x in vin + vout):
-        raise HarnessError(f"{label}: incomplete sweep ({len(vin)} of ~{SWING_POINTS + 1} points)")
-    return vin, vout
-
-
 def dc_swing_row(corner: str, temp: float, info: dict, vdd: float | None = None) -> dict:
     vdd = VDD_BY_CORNER[corner] if vdd is None else float(vdd)
     label = f"dc_swing[{corner}/{temp:g}C]"
-    vin, vout = load_sweep(info, label)
+    wave = load_wave(info, label, ("v(inp)", "v(out)"))
+    vin, vout = wave["v(inp)"], wave["v(out)"]
     if abs(max(vin) - vdd) > 1e-3 * vdd:  # the sweep must really cover 0..VDD of this corner
         raise HarnessError(f"{label}: sweep ends at {max(vin):g} V, expected {vdd:g} V")
     row = swing_row(corner, temp, vdd, vin, vout)
@@ -1161,17 +1211,18 @@ def klt_fieldnames_cmrr() -> list[str]:
 REPO_REL_RECORDS = "sim/opamp-characterization/records"
 
 
-def _supply_key(v) -> float | None:
-    return None if v in (None, "") else round(float(v), 6)
-
-
 def _num(v) -> float | None:
     return None if v in (None, "") else float(v)
 
 
 def _ref_key(r: dict) -> tuple:
-    """Join key of an AC reference point: process, temperature, supply."""
-    return (r["corner"], float(r["temp_c"]), _supply_key(r.get("vdd_v")))
+    """Join key of an AC reference point: process, temperature, supply.
+
+    sim/lib/point_identity.py owns the normalisation; the supply stays None for
+    legacy AC rows that pre-date per-corner supplies (it joins the key only when
+    the row carries one)."""
+    v = r.get("vdd_v")
+    return (norm_corner(r["corner"]), norm_num(r["temp_c"]), None if v in (None, "") else norm_num(v))
 
 
 def _unavailable_reference(reasons: list[str], skipped: list[dict] | None = None) -> dict:
@@ -1328,186 +1379,26 @@ def crosscheck(reference: dict, cmrr_mid_rows: list[dict], icmr_rows: list[dict]
 # --------------------------------------------------------------------------
 # tran_step (issue #86): closed-loop small-step overshoot / 1% settling bench,
 # an independent time-domain cross-check of the AC bench's phase margin. A klt
-# analysis like icmr/cmrr (one request for the whole grid, batch fleet); the
-# deck only reports raw levels / band crossings and `step_metrics` below turns
-# them into overshoot and settling time, failing (never zeroing) any run that
-# did not produce a well-formed, settled response.
+# analysis like icmr/cmrr (one request for the whole grid, batch fleet).
+#
+# The bench's constants, `.meas` cards and reduction -- `step_metrics`,
+# `analyze_waveform`, `pm_to_overshoot_pct`, `pm_overshoot_summary`, the row
+# fold `tran_step_row` and the `STEP_*` values the request renders -- live in
+# _pvt_tran_step.py and are re-exported at the top of this file. What stays
+# here is its one runner-side join: the table that sets each step row against
+# the AC phase margin of the same (process, temperature, supply) reference
+# point, keyed by this file's `_ref_key`.
 # --------------------------------------------------------------------------
-
-STEP_HALF_V = 0.020  # input steps VDD/2 -/+ 20 mV (40 mV total: linear regime, no slewing)
-STEP_V = 2 * STEP_HALF_V
-STEP_BAND_FRAC = 0.01  # settling band: +-1 % of the step
-STEP_TOL_V = STEP_BAND_FRAC * STEP_V
-STEP_T_DELAY_S = 200e-9
-STEP_T_EDGE_S = 1e-9
-STEP_T_STOP_S = 4e-6  # observation window end; a response not inside the band by here is non-settling
-STEP_T_PRE_S = 190e-9  # pre-edge sample time for v_init / v_ofs
-STEP_PM_TOL_PP = 5.0  # AC-PM-implied vs measured overshoot: agreement tolerance, percentage points
-STEP_EDGE_MID_S = STEP_T_DELAY_S + 0.5 * STEP_T_EDGE_S  # settling time is counted from the edge midpoint
-
-
-def tran_step_measurements() -> list[dict]:
-    t0, t1 = f"{STEP_T_DELAY_S:g}", f"{STEP_T_STOP_S:g}"
-    return [
-        {"name": "v_init", "unit": "V", "spice": f".meas tran v_init find v(out) at={STEP_T_PRE_S:g}"},
-        {"name": "v_ofs", "unit": "V", "spice": f".meas tran v_ofs find v(ofs) at={STEP_T_PRE_S:g}"},
-        {"name": "v_final", "unit": "V", "spice": f".meas tran v_final find v(out) at={t1}"},
-        {"name": "v_peak", "unit": "V", "spice": f".meas tran v_peak max v(out) from={t0} to={t1}"},
-        {"name": "t_lo_cross", "unit": "s", "spice": ".meas tran t_lo_cross when v(out)=v(lo) cross=last"},
-        {"name": "t_hi_cross", "unit": "s", "spice": ".meas tran t_hi_cross when v(out)=v(hi) cross=last"},
-    ]
-
-
-def step_metrics(values: dict, vdd: float, label: str = "tran_step") -> dict:
-    """Overshoot (% of the settled step) and 1 % settling time from the raw
-    deck quantities. Raises HarnessError -- a FAILED measurement, never a
-    zero -- when a quantity is missing/non-finite, the step did not happen, the
-    output is not inside the +-1 % band at the end of the window, or the
-    crossings are inconsistent. `t_hi_cross` is legitimately absent when the
-    response never exceeds the upper band edge (checked against v_peak)."""
-    def num(k, required=True):
-        x = values.get(k)
-        if x is None:
-            if required:
-                raise HarnessError(f"{label}: missing measurement '{k}'")
-            return None
-        if not math.isfinite(x):
-            raise HarnessError(f"{label}: non-finite measurement '{k}'")
-        return float(x)
-
-    v_init, v_ofs, v_final, v_peak = (num(k) for k in ("v_init", "v_ofs", "v_final", "v_peak"))
-    center = 0.5 * vdd + STEP_HALF_V + v_ofs  # same centre the deck's band uses
-    eps = 1e-9
-    if abs((v_final - v_init) - STEP_V) > 0.5 * STEP_V:
-        raise HarnessError(f"{label}: step not seen at the output (v_init={v_init:.5g}, v_final={v_final:.5g})")
-    if abs(v_final - center) > STEP_TOL_V + eps:
-        raise HarnessError(f"{label}: non-settling -- v_final {v_final:.6g} is outside the +-{STEP_BAND_FRAC:.0%} "
-                           f"band around {center:.6g} at t={STEP_T_STOP_S:g}s")
-    t_lo, t_hi = num("t_lo_cross"), num("t_hi_cross", required=False)
-    if t_hi is None and v_peak > center + STEP_TOL_V + eps:
-        raise HarnessError(f"{label}: inconsistent -- v_peak above the upper band edge but no upper crossing")
-    t_end = max(t_lo, t_hi if t_hi is not None else t_lo)
-    if t_end <= STEP_EDGE_MID_S:
-        raise HarnessError(f"{label}: inconsistent -- band crossing at {t_end:g}s precedes the step edge")
-    if t_end >= STEP_T_STOP_S:
-        raise HarnessError(f"{label}: non-settling -- last band crossing {t_end:g}s is at the window end")
-    return {
-        "overshoot_pct": max(0.0, (v_peak - v_final) / (v_final - v_init) * 100.0),
-        "settle_1pct_s": t_end - STEP_EDGE_MID_S,
-        "v_ofs_v": v_ofs, "v_final_v": v_final,
-    }
-
-
-def analyze_waveform(t: list[float], v: list[float], vdd: float, label: str = "tran_step") -> dict:
-    """Reference implementation of the deck's .meas cards on a sampled v(out)
-    waveform (monotonic time axis): derives the same raw quantities and hands
-    them to `step_metrics`. Used by the simulator-free test; also handy for
-    checking a rawfile dumped from a single-corner debug run."""
-    def at(x):
-        for i in range(1, len(t)):
-            if t[i] >= x:
-                return v[i - 1] + (v[i] - v[i - 1]) * (x - t[i - 1]) / (t[i] - t[i - 1])
-        return v[-1]
-
-    def last_cross(level):
-        for i in range(len(t) - 1, 0, -1):
-            a, b = v[i - 1] - level, v[i] - level
-            if a * b <= 0.0 and a != b:
-                return t[i - 1] + (t[i] - t[i - 1]) * (0.0 - a) / (b - a)
-        return None
-
-    v_init = at(STEP_T_PRE_S)
-    v_ofs = v_init - (0.5 * vdd - STEP_HALF_V)
-    center = 0.5 * vdd + STEP_HALF_V + v_ofs
-    raw = {
-        "v_init": v_init, "v_ofs": v_ofs, "v_final": at(STEP_T_STOP_S),
-        "v_peak": max(x for tt, x in zip(t, v) if STEP_T_DELAY_S <= tt <= STEP_T_STOP_S),
-        "t_lo_cross": last_cross(center - STEP_TOL_V), "t_hi_cross": last_cross(center + STEP_TOL_V),
-    }
-    return step_metrics(raw, vdd, label)
-
-
-def pm_to_overshoot_pct(pm_deg: float) -> float:
-    """Step overshoot (%) of the unity-feedback standard second-order loop
-    L(s) = wn^2 / (s (s + 2 zeta wn)) whose phase margin is `pm_deg` (the
-    textbook PM -> zeta -> overshoot chain). PM >= 76.3 deg means zeta >= 1:
-    no overshoot. An approximation: a real op-amp has a third pole/RHP zero."""
-    def pm_of(z):
-        return math.degrees(math.atan(2 * z / math.sqrt(math.sqrt(1 + 4 * z ** 4) - 2 * z ** 2)))
-    if pm_deg <= 0:
-        raise ValueError("phase margin must be positive")
-    lo, hi = 1e-6, 1.0
-    if pm_deg >= pm_of(hi):
-        return 0.0
-    for _ in range(80):
-        mid = 0.5 * (lo + hi)
-        lo, hi = (mid, hi) if pm_of(mid) < pm_deg else (lo, mid)
-    z = 0.5 * (lo + hi)
-    return 100.0 * math.exp(-math.pi * z / math.sqrt(1 - z * z))
-
-
-def tran_step_row(corner: str, temp: float, info: dict, vdd: float | None = None) -> dict:
-    vdd = VDD_BY_CORNER[corner] if vdd is None else float(vdd)
-    m = step_metrics(info["values"], vdd, f"tran_step[{corner}/{temp:g}C]")
-    return {"corner": corner, "temp_c": temp, "vdd_v": vdd, "step_v": STEP_V,
-            "overshoot_pct": m["overshoot_pct"], "settle_1pct_ns": m["settle_1pct_s"] * 1e9,
-            "v_ofs_uv": m["v_ofs_v"] * 1e6, "elapsed_s": round(info["runtime_s"] or 0.0, 2)}
 
 
 def pm_overshoot_table(ac_rows: list[dict], step_rows: list[dict], tol_pp: float = STEP_PM_TOL_PP) -> list[dict]:
-    """AC phase margin vs measured step overshoot, one row per step point.
-    Report only: `agrees` is None when there is no AC reference at the point,
-    else whether |measured - AC-PM-implied| <= tol_pp. Nothing here edits or
-    gates a spec target."""
-    def key(r):  # supply joins the key only when the rows carry it (cartesian campaigns)
-        v = r.get("vdd_v")
-        return (r["corner"], float(r["temp_c"]), None if v in (None, "") else round(float(v), 6))
-
-    ac: dict[tuple, float] = {}
-    dup: set[tuple] = set()
-    for r in ac_rows:
-        k = key(r)
-        if k in ac:
-            dup.add(k)
-        ac[k] = float(r["phase_margin_deg"])
-    out = []
-    for r in step_rows:
-        k, pm, ref_status = key(r), None, "matched"
-        if k in dup:
-            ref_status = "duplicate_reference"
-        elif k in ac:
-            pm = ac[k]
-        elif k[2] is None:  # step row carries no supply: only an unambiguous corner/temp reference qualifies
-            same = [kk for kk in ac if kk[:2] == k[:2]]
-            if len(same) == 1 and same[0] not in dup:
-                pm = ac[same[0]]
-            else:
-                ref_status = "ambiguous_supply" if same else "missing_reference"
-        else:
-            ref_status = "missing_reference"
-        row = {"corner": r["corner"], "temp_c": float(r["temp_c"]), "ac_pm_deg": pm,
-               "expected_overshoot_pct": None, "measured_overshoot_pct": float(r["overshoot_pct"]),
-               "delta_pp": None, "agrees": None, "settle_1pct_ns": float(r["settle_1pct_ns"]),
-               "reference_status": ref_status}
-        if key(r)[2] is not None:
-            row["vdd_v"] = key(r)[2]
-        if pm is not None:
-            row["expected_overshoot_pct"] = pm_to_overshoot_pct(pm)
-            row["delta_pp"] = row["measured_overshoot_pct"] - row["expected_overshoot_pct"]
-            row["agrees"] = abs(row["delta_pp"]) <= tol_pp
-        out.append(row)
-    return out
-
-
-def pm_overshoot_summary(table: list[dict], tol_pp: float = STEP_PM_TOL_PP) -> dict:
-    cmp_rows = [r for r in table if r["agrees"] is not None]
-    return {"tolerance_pp": tol_pp, "points": len(table), "points_with_ac_reference": len(cmp_rows),
-            "points_without_ac_reference": [
-                f"{r['corner']}/{r['temp_c']:g}C" + (f"/{r['vdd_v']:g}V" if "vdd_v" in r else "")
-                + f" ({r.get('reference_status', 'missing_reference')})" for r in table if r["agrees"] is None],
-            "points_disagreeing": [f"{r['corner']}/{r['temp_c']:g}C" + (f"/{r['vdd_v']:g}V" if "vdd_v" in r else "")
-                                for r in cmp_rows if not r["agrees"]],
-            "max_abs_delta_pp": max((abs(r["delta_pp"]) for r in cmp_rows), default=None)}
+    """AC phase margin vs measured step overshoot, one row per step point (the
+    diagnostic's table: _pvt_tran_step.pm_overshoot_table; report only, nothing
+    here edits or gates a spec target). The AC-reference join key is the
+    runner's `_ref_key`, so step rows join the same normalised (process,
+    temperature, optional supply) identity as `index_reference` and
+    `crosscheck`."""
+    return _pm_overshoot_table(ac_rows, step_rows, tol_pp, ref_key=_ref_key)
 
 
 # --------------------------------------------------------------------------
@@ -1515,46 +1406,20 @@ def pm_overshoot_summary(table: list[dict], tol_pp: float = STEP_PM_TOL_PP) -> d
 # Opt-in klt analysis (like icmr/cmrr/tran_step). The body
 # ../testbench/opamp_swing_fixcm.spice.tmpl holds the input common mode at
 # FIXCM_VCM_FRAC*VDD and servos the output across 0..VDD; the sweep comes back
-# as the klt waveform artifact and `fixcm_extract` applies the rules below.
-# It answers one question the unity-buffer dc_swing bench cannot: is that
+# as the klt waveform artifact and `fixcm_extract` applies the rules. It
+# answers one question the unity-buffer dc_swing bench cannot: is that
 # bench's edge set by the output stage, or by the input common mode moving
 # with the output? `swing_fixcm_comparison` puts the two (and icmr) side by
 # side. dc_swing itself, its rule and its CSV are unchanged.
+#
+# The rules -- the `FIXCM_*` constants, `fixcm_extract`, the headroom-proxy and
+# attribution helpers, `fixcm_body_subs`, `swing_fixcm_comparison` -- live in
+# _pvt_swing_fixcm.py and are re-exported at the top of this file. What stays
+# here reads waveform artifacts or records this runner's own bench values: the
+# waveform loader (shared by dc_swing, swing_fixcm and tran_sr_icmr, so ONE live
+# SWING_POINTS governs both the requested sweep and the loader's minimum point
+# count), the two row folds below, and the settings record.
 # --------------------------------------------------------------------------
-
-FIXCM_VCM_FRAC = 0.5  # Vcm = VDD/2: inside the 40 dB ICMR at all 15 points (record 20261009-103006-566b9a5)
-FIXCM_G = 100.0  # servo node e = G * vid (resolves uV-scale vid above ngspice's default vntol, DR-006)
-FIXCM_KS = 1.0  # servo: vid = KS * (v(set) - v(out)) before the clamp
-FIXCM_VID_CLAMP_V = 0.25  # smooth tanh clamp of the servo's vid (input pair fully steered beyond it)
-FIXCM_VID_VALID_V = 0.05  # point validity: |vid| <= this keeps the input pair in its small-signal regime
-FIXCM_CM_TOL_V = 1e-6  # unit validity: |(v(inp)+v(inn))/2 - Vcm| at every point
-FIXCM_VID_CONSISTENCY_V = 1e-9  # v(inp)-v(inn) must equal v(e)/G (the body is what the extractor assumes)
-# Local open-loop gain floors. 12.04 dB = A of 4: a follower's slope A/(1+A) is
-# then 0.8, the dc_swing rule's threshold, so it is the PRIMARY (buffer-
-# equivalent) floor; 40 dB and 60 dB (the ratified gain target, not edited)
-# form the sensitivity band.
-FIXCM_GAIN_FLOORS_DB = {"12db": 20.0 * math.log10(4.0), "40db": 40.0, "60db": 60.0}
-FIXCM_PRIMARY = "12db"
-# Attribution tolerance: buffer and fixed-CM edges within this are "the same
-# edge". 4 sweep steps of VDD/360 at 1.8 V (the dc_swing fleet-vs-local lower
-# edge moved by up to 3 steps, README "Baseline fleet record").
-FIXCM_ATTRIB_TOL_V = 0.02
-FIXCM_REQUIRED = ("v(sw)", "v(out)", "v(e)", "v(inp)", "v(inn)", "v(vdd)")
-# Headroom proxies (saved node voltages / source currents; NOT device
-# operating-point parameters -- klt 0.5.0 on the fleet takes .meas cards only).
-FIXCM_PROXY_NODES = ("v(xdut.d1)", "v(xdut.d2)", "v(xdut.tail)", "i(vdd)")
-assert FIXCM_VID_VALID_V < 0.5 * FIXCM_VID_CLAMP_V  # a valid point is never a clamped one
-
-
-def fixcm_body_subs() -> dict:
-    return {"VCM_FRAC": f"{FIXCM_VCM_FRAC:g}", "G": f"{FIXCM_G:g}", "KS": f"{FIXCM_KS:g}",
-            "EMAX": f"{FIXCM_G * FIXCM_VID_CLAMP_V:g}", "VID_CLAMP": f"{FIXCM_VID_CLAMP_V:g}"}
-
-
-def swing_fixcm_measurements() -> list[dict]:
-    """Sanity `.meas` cards only; the sweep itself is the waveform artifact."""
-    return [{"name": "vout_mid_v", "unit": "V", "spice": ".meas dc vout_mid_v find v(out) at=0.5"},
-            {"name": "vcm_v", "unit": "V", "spice": ".meas dc vcm_v find v(cm) at=0.5"}]
 
 
 def load_wave(info: dict, label: str, required: Iterable[str], optional: Iterable[str] = ()) -> dict[str, list[float]]:
@@ -1587,134 +1452,12 @@ def load_wave(info: dict, label: str, required: Iterable[str], optional: Iterabl
     return out
 
 
-def _interp(xs: list[float], i: int, j: int, t: float) -> float:
-    return xs[i] + t * (xs[j] - xs[i])
-
-
-def fixcm_proxy_columns(vdd: float, wave: dict[str, list[float]]) -> dict[str, list[float] | None]:
-    """Headroom PROXIES from saved node voltages / the supply current (None when
-    the DUT has no such node, e.g. a --netlist candidate with other names):
-    m6_vsg = VDD - v(d2) (output PMOS gate drive), m2_vds = v(d2) - v(tail)
-    (input-pair headroom on the d2 side), tail = v(tail) (tail-source VDS),
-    m3_vsg = VDD - v(d1) (mirror diode, tracks the tail current), iq = -i(vdd)."""
-    d1, d2, tail, ivdd = (wave.get(k) for k in FIXCM_PROXY_NODES)
-    return {
-        "m6_vsg": None if d2 is None else [vdd - v for v in d2],
-        "m2_vds": None if d2 is None or tail is None else [a - b for a, b in zip(d2, tail)],
-        "tail": tail,
-        "m3_vsg": None if d1 is None else [vdd - v for v in d1],
-        "iq": None if ivdd is None else [-v for v in ivdd],
-    }
-
-
-def fixcm_extract(vdd: float, wave: dict[str, list[float]], label: str = "swing_fixcm") -> dict:
-    """Edges, required vid, local gain and headroom proxies of one fixed-CM sweep.
-
-    Rules (README "Fixed-input-common-mode swing diagnostic"):
-    - unit validity: supply equals `vdd`, the set-point sweep covers 0..VDD
-      monotonically, the input common mode is within FIXCM_CM_TOL_V of
-      FIXCM_VCM_FRAC*VDD at every point, and v(inp)-v(inn) == v(e)/G;
-    - local gain A_i = d out / d vid (central difference; one-sided at the ends);
-    - a point is VALID when |vid| <= FIXCM_VID_VALID_V and out and vid both
-      increase across it (A_i > 0, finite);
-    - from the point whose v(out) is nearest VDD/2 (must be valid with A >=
-      the primary floor -- else the operating interval is invalid), walk
-      outward over valid points with A >= floor; the edge is interpolated in
-      dB between the last passing and the first failing point (stop
-      "gain_floor"), or is the last swept point (stop "sweep_end": the gain
-      held to the end of the sweep);
-    - a primary edge whose walk stops at an INVALID point fails the unit.
-    Raises HarnessError for every failure; never returns a guessed edge."""
-    n = len(wave["v(out)"])
-    if n < 5:
-        raise HarnessError(f"{label}: too few sweep points ({n})")
-    sw, out, e = wave["v(sw)"], wave["v(out)"], wave["v(e)"]
-    if any(abs(v - vdd) > 1e-6 * max(1.0, vdd) for v in wave["v(vdd)"]):
-        raise HarnessError(f"{label}: waveform supply is not {vdd:g} V")
-    if any(b <= a for a, b in zip(sw, sw[1:])) or sw[0] > 1e-9 or sw[-1] < 1.0 - 1e-6:
-        raise HarnessError(f"{label}: set-point sweep does not cover 0..VDD monotonically")
-    vcm = FIXCM_VCM_FRAC * vdd
-    cm_err = max(abs(0.5 * (p + q) - vcm) for p, q in zip(wave["v(inp)"], wave["v(inn)"]))
-    if cm_err > FIXCM_CM_TOL_V:
-        raise HarnessError(f"{label}: input common mode not held (max error {cm_err:.3g} V)")
-    vid = [x / FIXCM_G for x in e]
-    mism = max(abs((p - q) - v) for p, q, v in zip(wave["v(inp)"], wave["v(inn)"], vid))
-    if mism > FIXCM_VID_CONSISTENCY_V:
-        raise HarnessError(f"{label}: v(inp)-v(inn) differs from v(e)/G by {mism:.3g} V")
-
-    gain, valid, why = [], [], []
-    for i in range(n):
-        a, b = max(i - 1, 0), min(i + 1, n - 1)
-        d_out, d_vid = out[b] - out[a], vid[b] - vid[a]
-        g = d_out / d_vid if d_vid > 0 else float("nan")
-        gain.append(g)
-        if not (d_out > 0 and d_vid > 0 and math.isfinite(g)):
-            valid.append(False)
-            why.append("non-monotonic")
-        elif abs(vid[i]) > FIXCM_VID_VALID_V:
-            valid.append(False)
-            why.append(f"|vid| {abs(vid[i]):.3g} V > {FIXCM_VID_VALID_V:g} V")
-        else:
-            valid.append(True)
-            why.append("")
-    gdb = [20.0 * math.log10(g) if valid[i] else float("nan") for i, g in enumerate(gain)]
-    m = min(range(n), key=lambda i: abs(out[i] - 0.5 * vdd))
-    floor_p = FIXCM_GAIN_FLOORS_DB[FIXCM_PRIMARY]
-    if not valid[m] or gdb[m] < floor_p:
-        raise HarnessError(f"{label}: invalid operating interval -- mid-supply point (v(out)={out[m]:.4g} V) "
-                           + (f"is invalid ({why[m]})" if not valid[m] else
-                              f"has gain {gdb[m]:.1f} dB < {floor_p:.2f} dB"))
-
-    def walk(floor: float, step: int):
-        """(edge_v, stop, (i_pass, i_fail, t)) walking from m in direction step."""
-        i = m
-        while True:
-            j = i + step
-            if j < 0 or j >= n:
-                return out[i], "sweep_end", (i, i, 0.0)
-            if not valid[j]:
-                return out[i], "invalid", (i, j, 0.0)
-            if gdb[j] < floor:
-                t = (gdb[i] - floor) / (gdb[i] - gdb[j])
-                return _interp(out, i, j, t), "gain_floor", (i, j, t)
-            i = j
-
-    row: dict = {"vcm_v": vcm, "gain_mid_db": gdb[m], "vid_mid_v": vid[m]}
-    for label_f, floor in FIXCM_GAIN_FLOORS_DB.items():
-        sfx = "" if label_f == FIXCM_PRIMARY else f"_{label_f}"
-        if gdb[m] < floor:  # mid gain below this (secondary) floor: no interval exists
-            row[f"out_low_v{sfx}"] = row[f"out_high_v{sfx}"] = row[f"out_width_v{sfx}"] = float("nan")
-            continue
-        lo, lo_stop, lo_at = walk(floor, -1)
-        hi, hi_stop, hi_at = walk(floor, +1)
-        if label_f == FIXCM_PRIMARY:
-            for side, stop, at in (("low", lo_stop, lo_at), ("high", hi_stop, hi_at)):
-                if stop == "invalid":
-                    raise HarnessError(f"{label}: {side} edge not measurable -- the walk reached an invalid point "
-                                       f"at v(out)={out[at[1]]:.4g} V ({why[at[1]]}) with gain still >= "
-                                       f"{floor:.2f} dB")
-            row["low_stop"], row["high_stop"] = lo_stop, hi_stop
-            row["vid_low_v"] = _interp(vid, *lo_at)
-            row["vid_high_v"] = _interp(vid, *hi_at)
-            for name, col in fixcm_proxy_columns(vdd, wave).items():
-                unit = "a" if name == "iq" else "v"
-                for where, at in (("mid", (m, m, 0.0)), ("low", lo_at), ("high", hi_at)):
-                    row[f"{name}_{where}_{unit}"] = _interp(col, *at) if col is not None else float("nan")
-        row[f"out_low_v{sfx}"], row[f"out_high_v{sfx}"] = lo, hi
-        row[f"out_width_v{sfx}"] = hi - lo
-    row["n_points"] = n
-    row["n_invalid_points"] = valid.count(False)
-    return row
-
-
 def fixcm_settings() -> dict:
-    """Every constant the fixed-CM diagnostic's result depends on (recorded)."""
-    return {"vcm_frac_of_vdd": FIXCM_VCM_FRAC, "servo_scale_g": FIXCM_G, "servo_gain_ks": FIXCM_KS,
-            "vid_clamp_v": FIXCM_VID_CLAMP_V, "vid_valid_v": FIXCM_VID_VALID_V, "cm_tol_v": FIXCM_CM_TOL_V,
-            "gain_floors_db": FIXCM_GAIN_FLOORS_DB, "primary_floor": FIXCM_PRIMARY,
-            "attribution_tol_v": FIXCM_ATTRIB_TOL_V,
-            "sweep": f"Vsw 0 {SWING_END:.8g} {1.0 / SWING_POINTS:.12g} (v(set) = VDD*v(sw))",
-            "load": {"cl_f": CL_F, "dc_load": "none (Cload only)"}, "solver_settings": SOLVER_SETTINGS}
+    """Every constant the fixed-CM diagnostic's result depends on (recorded):
+    the diagnostic's own (_pvt_swing_fixcm) plus this runner's live sweep grid,
+    load and solver values."""
+    return _fixcm_settings(swing_points=SWING_POINTS, swing_end=SWING_END, cl_f=CL_F,
+                           solver_settings=SOLVER_SETTINGS)
 
 
 def swing_fixcm_row(corner: str, temp: float, info: dict, vdd: float | None = None) -> dict:
@@ -1728,10 +1471,10 @@ def swing_fixcm_row(corner: str, temp: float, info: dict, vdd: float | None = No
 
 
 # Unity-buffer (dc_swing) headroom proxies at that bench's own edges, read from
-# the same waveform artifact the unchanged swing_row() rule ran on. Filled by
-# run_klt_analyses for same-campaign dc_swing units; feeds the comparison only
+# the same waveform artifact the unchanged swing_row() rule ran on. Collected by
+# run_klt_analyses for same-campaign dc_swing units (its `buffer_headroom`
+# return value, keyed by point_key); feeds the comparison only
 # (the dc_swing CSV is unchanged).
-BUFFER_HEADROOM: dict[tuple, dict] = {}
 
 
 def buffer_edge_headroom(info: dict, row: dict, label: str = "dc_swing") -> dict:
@@ -1751,81 +1494,6 @@ def buffer_edge_headroom(info: dict, row: dict, label: str = "dc_swing") -> dict
     return out
 
 
-def _attribute(side: str, buffer_edge: float, fixcm_edge: float, tol: float) -> str:
-    """Rule: a buffer edge INSIDE the fixed-CM (output-stage) range by more than
-    `tol` cannot be an output-stage limit -> "input_cm" (the follower's moving
-    input common mode binds first); within `tol` -> "output_stage"; a fixed-CM
-    edge inside the buffer edge is contradictory -> "inconsistent"."""
-    inside = (buffer_edge - fixcm_edge) if side == "low" else (fixcm_edge - buffer_edge)
-    if inside > tol:
-        return "input_cm"
-    if inside >= -tol:
-        return "output_stage"
-    return "inconsistent"
-
-
-def swing_fixcm_comparison(fixcm_rows: list[dict], swing_rows: list[dict] | None, icmr_rows: list[dict] | None,
-                           buffer_headroom: dict | None = None, tol: float = FIXCM_ATTRIB_TOL_V) -> dict:
-    """Per-point comparison of the fixed-CM diagnostic with the unchanged
-    unity-buffer metric and the ICMR (40 dB) window at matching (process,
-    temperature, supply). Report only: no spec target or dc_swing figure is
-    edited or re-graded. A point lacking a buffer row is not attributed; a
-    point whose fixed Vcm is outside its ICMR window (or has no ICMR row) is
-    attributed with `vcm_inside_icmr` False/None and `conclusive` False."""
-    def key(r):
-        return (r["corner"], float(r["temp_c"]), round(float(r["vdd_v"]), 6))
-
-    sw = {key(r): r for r in swing_rows or []}
-    ic = {key(r): r for r in icmr_rows or []}
-    bh = buffer_headroom or {}
-    table, unmatched = [], []
-    for f in fixcm_rows:
-        k = key(f)
-        b = sw.get(k)
-        name = f"{k[0]}/{k[1]:g}C/{k[2]:g}V"
-        if b is None:
-            unmatched.append(f"{name}: no unity-buffer (dc_swing) row in this campaign")
-            continue
-        i = ic.get(k)
-        vcm = float(f["vcm_v"])
-        inside = None if i is None else float(i["icmr_low_v"]) <= vcm <= float(i["icmr_high_v"])
-        row = {"corner": k[0], "temp_c": k[1], "vdd_v": k[2], "vcm_v": vcm, "vcm_inside_icmr": inside,
-               "icmr_low_v": None if i is None else float(i["icmr_low_v"]),
-               "icmr_high_v": None if i is None else float(i["icmr_high_v"]),
-               "buffer_vpp_v": float(b["vpp_v"]),
-               "fixcm_vpp_v": float(f["out_width_v"])}
-        for side, bcol, fcol in (("low", "vout_min_v", "out_low_v"), ("high", "vout_max_v", "out_high_v")):
-            be, fe = float(b[bcol]), float(f[fcol])
-            att = _attribute(side, be, fe, tol)
-            outside = None if i is None else (be < float(i["icmr_low_v"]) if side == "low"
-                                              else be > float(i["icmr_high_v"]))
-            row[side] = {
-                "buffer_edge_v": be, "fixcm_edge_v": fe, "fixcm_stop": f.get(f"{side}_stop"),
-                "attribution": att,
-                "buffer_edge_cm_outside_icmr": outside,
-                "conclusive": bool(inside) and att != "inconsistent",
-                "fixcm_headroom": {"vid_v": f.get(f"vid_{side}_v"),
-                                   "m6_vsg_v": f.get(f"m6_vsg_{side}_v"), "m6_vsg_mid_v": f.get("m6_vsg_mid_v"),
-                                   "m2_vds_v": f.get(f"m2_vds_{side}_v"), "tail_v": f.get(f"tail_{side}_v"),
-                                   "iq_a": f.get(f"iq_{side}_a"), "iq_mid_a": f.get("iq_mid_a")},
-                "buffer_headroom": (bh.get(k) or {}).get(side),
-            }
-        table.append(row)
-    counts: dict[str, int] = {}
-    for r in table:
-        for side in ("low", "high"):
-            c = r[side]["attribution"] + ("" if r[side]["conclusive"] else " (inconclusive)")
-            counts[f"{side}: {c}"] = counts.get(f"{side}: {c}", 0) + 1
-    return {"rule": {"primary_floor": FIXCM_PRIMARY, "primary_floor_db": FIXCM_GAIN_FLOORS_DB[FIXCM_PRIMARY],
-                     "tolerance_v": tol,
-                     "input_cm": "buffer edge inside the fixed-CM edge by > tolerance",
-                     "output_stage": "edges agree within tolerance",
-                     "inconsistent": "fixed-CM edge inside the buffer edge by > tolerance",
-                     "conclusive": "fixed Vcm inside the same point's 40 dB ICMR window and not inconsistent"},
-            "points": len(table), "unmatched": unmatched, "summary": counts,
-            "icmr_available": bool(icmr_rows), "table": table}
-
-
 # --------------------------------------------------------------------------
 # ICMR-aware unity-buffer slew diagnostic (issue #185). Opt-in klt analysis
 # `tran_sr_icmr`; the standard `tran_sr` stimulus, definition and CSV are
@@ -1835,242 +1503,41 @@ def swing_fixcm_comparison(fixcm_rows: list[dict], swing_rows: list[dict] | None
 # validity rules (`icmr_sr_extract`) so a missing crossing, an unsettled
 # response or a linear (non-slewing) step can never become a slew claim.
 # README "ICMR-aware slew diagnostic" documents the rules.
+#
+# The rules -- the `ICMR_SR_*` constants, `select_icmr_step`, `icmr_sr_edge`,
+# `icmr_sr_extract` and the row/verdict/summary helpers -- live in
+# _pvt_tran_sr_icmr.py and are re-exported at the top of this file. What stays
+# here is the runner side: the wrappers that hand the sibling this runner's
+# standard `tran_sr` stimulus fractions and solver settings, the row fold that
+# loads the waveform, the ICMR-coverage check, and the submission
+# (`run_tran_sr_icmr`, alongside every other `klt sim` submit).
 # --------------------------------------------------------------------------
-
-ICMR_SR_GUARD_V = 0.05  # guard band kept between the step and each measured ICMR edge
-ICMR_SR_MIN_SPAN_V = 0.20  # smaller steps are not "large-signal" (20-80 % segment would be < 0.12 V)
-ICMR_SR_T_DELAY_S, ICMR_SR_T_EDGE_S, ICMR_SR_T_PW_S, ICMR_SR_T_STOP_S = 200e-9, 1e-9, 1e-6, 2.2e-6  # = SR_TIMING / SR_TRAN_ARGS
-ICMR_SR_CL_F, ICMR_SR_IBIAS_A = 2e-12, 5e-6  # numeric twins of CL_F / IBIAS_A
-ICMR_SR_END_MARGIN_S = 10e-9  # the rise region ends this long before the falling edge starts
-ICMR_SR_REACH_TOL = 0.10  # settled output change must equal the commanded step within this fraction
-ICMR_SR_SETTLE_TOL = 0.01  # output moves < 1 % of the step over the last 10 % of the observation region
-ICMR_SR_RATE_WINDOW_S = 6e-9  # finite-difference window of dv/dt
-ICMR_SR_PLATEAU_FRAC = 0.9  # a sample is "at the slew rate" when |dv/dt| >= this fraction of the peak
-ICMR_SR_SLEW_MIN_FRAC = 0.40  # >= this fraction of the 20-80 % transit at the plateau rate: slew_limited
-ICMR_SR_LINEAR_MAX_FRAC = 0.15  # < this fraction: linear settling (a single pole gives ~0.08); between: inconclusive
-ICMR_SR_TAIL_VDS_LOSS_V = 0.10  # proxy: tail-source VDS below this = tail current at risk
-ICMR_SR_PAIR_VDS_LOSS_V = 0.10  # proxy: input-pair VDS below this = pair leaving saturation
-ICMR_SR_GAIN_RATIO = 1.10  # ICMR-step fall SR >= this x the standard fall SR (same point): input range contributes
-ICMR_SR_SAME_BAND = 0.90  # ratio in [this, GAIN_RATIO): no input-range effect; below: inconclusive
-ICMR_SR_REQUIRED = ("time", "v(out)", "v(inp)", "i(vdd)")
-ICMR_SR_PROXY_NODES = ("v(xdut.d1)", "v(xdut.d2)", "v(xdut.tail)")
-ICMR_SR_STEPS: dict[tuple, dict] = {}  # (corner, temp, rounded vdd) -> select_icmr_step() result, set by main
-ICMR_SR_CLASSES = ("slew_limited", "linear", "inconclusive", "invalid")
 
 
 def select_icmr_step(vdd: float, icmr_low: float, icmr_high: float, guard: float = ICMR_SR_GUARD_V,
                      min_span: float = ICMR_SR_MIN_SPAN_V) -> dict:
     """Step levels inside one point's measured ICMR window: the standard stimulus
-    (SR_FRAC_LOW..SR_FRAC_HIGH x VDD) intersected with [icmr_low + guard,
-    icmr_high - guard]. `usable` is False -- with a reason, never a clamped
-    guess -- when the window is missing/inverted or the intersection is narrower
-    than `min_span`. `same_as_standard` marks a window that already contains the
-    standard stimulus (the diagnostic then repeats the standard step)."""
-    std_lo, std_hi = SR_FRAC_LOW * vdd, SR_FRAC_HIGH * vdd
-    out = {"std_low_v": std_lo, "std_high_v": std_hi, "icmr_low_v": icmr_low, "icmr_high_v": icmr_high,
-           "guard_v": guard, "usable": False, "reason": "", "v_low_v": float("nan"), "v_high_v": float("nan"),
-           "same_as_standard": False}
-    if not all(math.isfinite(x) for x in (vdd, icmr_low, icmr_high)) or icmr_high <= icmr_low:
-        out["reason"] = "ICMR window missing or empty"
-        return out
-    out["std_below_icmr_v"] = max(0.0, icmr_low - std_lo)
-    out["std_above_icmr_v"] = max(0.0, std_hi - icmr_high)
-    out["std_inside_icmr"] = out["std_below_icmr_v"] == 0.0 and out["std_above_icmr_v"] == 0.0
-    lo, hi = max(std_lo, icmr_low + guard), min(std_hi, icmr_high - guard)
-    if hi - lo < min_span:
-        out["reason"] = (f"no useful large-signal step: usable window {max(hi - lo, 0.0):.3f} V "
-                         f"< {min_span:g} V after the {guard:g} V guard bands")
-        return out
-    out.update({"usable": True, "v_low_v": lo, "v_high_v": hi,
-                "same_as_standard": abs(lo - std_lo) < 1e-12 and abs(hi - std_hi) < 1e-12})
-    return out
+    (this runner's SR_FRAC_LOW..SR_FRAC_HIGH x VDD) intersected with
+    [icmr_low + guard, icmr_high - guard] (the diagnostic's rule:
+    _pvt_tran_sr_icmr.select_icmr_step)."""
+    return _select_icmr_step(vdd, icmr_low, icmr_high, guard, min_span,
+                             std_fracs=(SR_FRAC_LOW, SR_FRAC_HIGH))
 
 
-def _at(t: list[float], v: list[float], x: float) -> float:
-    if x <= t[0]:
-        return v[0]
-    for i in range(1, len(t)):
-        if t[i] >= x:
-            return v[i - 1] + (v[i] - v[i - 1]) * (x - t[i - 1]) / (t[i] - t[i - 1]) if t[i] > t[i - 1] else v[i]
-    return v[-1]
-
-
-def _first_cross(t: list[float], v: list[float], level: float, t0: float, t1: float, rising: bool) -> float | None:
-    """First interpolated crossing of `level` in [t0, t1], in the stated direction."""
-    for i in range(1, len(t)):
-        if t[i] < t0 or t[i - 1] > t1:
-            continue
-        a, b = v[i - 1] - level, v[i] - level
-        if (a < 0.0 <= b) if rising else (a > 0.0 >= b):
-            return t[i - 1] + (t[i] - t[i - 1]) * (0.0 - a) / (b - a)
-    return None
-
-
-def _empty_edge(cls: str, reason: str) -> dict:
-    nan = float("nan")
-    return {"class": cls, "reason": reason, "sr_avg": nan, "sr_peak": nan, "sr_claim": nan, "plateau_frac": nan,
-            "t2080_s": nan, "v_start": nan, "v_end": nan, "i_load_peak_a": nan, "tail_min_v": nan,
-            "pair_vds_min_v": nan, "m3_vsg_peak_v": nan, "i_supply_excess_peak_a": nan,
-            "i_supply_excess_pre_a": nan, "input_headroom_loss": ""}
-
-
-def icmr_sr_edge(wave: dict[str, list[float]], v_from: float, v_to: float, t0: float, t1: float,
-                 vdd: float) -> dict:
-    """Validity rules and metrics of ONE edge of the ICMR-aware step (observation
-    region [t0, t1]; the input commanded v_from -> v_to). Never raises for a
-    response problem: it returns class "invalid" with the reason and no slew
-    numbers. Order: step reached -> settled -> both crossings -> segment shape."""
-    t, v = wave["time"], wave["v(out)"]
-    if len(t) < 10 or any(b < a for a, b in zip(t, t[1:])):
-        return _empty_edge("invalid", "time axis too short or non-monotonic")
-    if t[0] > t0 or t[-1] < t1 - 1e-12:
-        return _empty_edge("invalid", "waveform does not cover the observation region")
-    rising = v_to > v_from
-    v_start, v_end = _at(t, v, t0), _at(t, v, t1)
-    d_cmd, d_out = v_to - v_from, v_end - v_start
-    if not all(math.isfinite(x) for x in (v_start, v_end)):
-        return _empty_edge("invalid", "non-finite output")
-    if abs(d_out - d_cmd) > ICMR_SR_REACH_TOL * abs(d_cmd):
-        e = _empty_edge("invalid", f"step not reached (output moved {d_out:.4g} V of {d_cmd:.4g} V commanded)")
-        e.update(v_start=v_start, v_end=v_end)
-        return e
-    drift = _at(t, v, t1) - _at(t, v, t1 - 0.1 * (t1 - t0))
-    if abs(drift) > ICMR_SR_SETTLE_TOL * abs(d_out):
-        e = _empty_edge("invalid", f"unsettled (still moving {drift:.3g} V over the last 10 % of the region)")
-        e.update(v_start=v_start, v_end=v_end)
-        return e
-    v20, v80 = v_start + 0.2 * d_out, v_start + 0.8 * d_out
-    t20 = _first_cross(t, v, v20, t0, t1, rising)
-    t80 = _first_cross(t, v, v80, t0, t1, rising)
-    if t20 is None or t80 is None:
-        e = _empty_edge("invalid", "missing 20 % / 80 % crossing")
-        e.update(v_start=v_start, v_end=v_end)
-        return e
-    if t80 <= t20:
-        e = _empty_edge("invalid", "inconsistent crossings (80 % level not after 20 % level)")
-        e.update(v_start=v_start, v_end=v_end)
-        return e
-    # dv/dt on a uniform grid across the 20-80 % transit (central difference over the rate window)
-    n, h = 200, 0.5 * ICMR_SR_RATE_WINDOW_S
-    ts = [t20 + (t80 - t20) * (k + 0.5) / n for k in range(n)]
-    sign = 1.0 if rising else -1.0
-    rate = [sign * (_at(t, v, x + h) - _at(t, v, x - h)) / (2 * h) for x in ts]
-    peak = max(rate)
-    plateau = sum(1 for r in rate if r >= ICMR_SR_PLATEAU_FRAC * peak) / n if peak > 0 else 0.0
-    cls = ("slew_limited" if plateau >= ICMR_SR_SLEW_MIN_FRAC else
-           "linear" if plateau < ICMR_SR_LINEAR_MAX_FRAC else "inconclusive")
-    sr_avg = 0.6 * abs(d_out) / (t80 - t20)
-    k_peak = rate.index(peak)
-    t_peak = ts[k_peak]
-    out = _empty_edge(cls, "" if cls == "slew_limited" else
-                      "linear settling (no sustained slew-limited segment)" if cls == "linear" else
-                      "inconclusive (plateau fraction between the linear and slew-limited bounds)")
-    out.update(sr_avg=sr_avg, sr_peak=peak, sr_claim=sr_avg if cls == "slew_limited" else float("nan"),
-               plateau_frac=plateau, t2080_s=t80 - t20, v_start=v_start, v_end=v_end,
-               i_load_peak_a=ICMR_SR_CL_F * peak)
-    ivdd = wave["i(vdd)"]
-    out["i_supply_excess_peak_a"] = -_at(t, ivdd, t_peak) - ICMR_SR_IBIAS_A
-    out["i_supply_excess_pre_a"] = -_at(t, ivdd, t0) - ICMR_SR_IBIAS_A
-    d1, d2, tail = (wave.get(k) for k in ICMR_SR_PROXY_NODES)
-    if tail is not None:
-        idx = [i for i, x in enumerate(t) if t20 <= x <= t80] or [min(range(len(t)), key=lambda i: abs(t[i] - t_peak))]
-        out["tail_min_v"] = min(tail[i] for i in idx)
-        if d1 is not None and d2 is not None:
-            out["pair_vds_min_v"] = min(min(d1[i], d2[i]) - tail[i] for i in idx)
-            out["m3_vsg_peak_v"] = vdd - _at(t, d1, t_peak)
-        loss = out["tail_min_v"] < ICMR_SR_TAIL_VDS_LOSS_V or (
-            math.isfinite(out["pair_vds_min_v"]) and out["pair_vds_min_v"] < ICMR_SR_PAIR_VDS_LOSS_V)
-        out["input_headroom_loss"] = int(loss)
-    return out
-
-
-def icmr_sr_verdict(step: dict, fall_class: str, fall_claim: float, std_fall: float | None) -> str:
-    """Attribution of the falling-edge result at one point. Only a slew_limited
-    ICMR-step fall can support a claim; a smaller amplitude alone never does."""
-    if not step["usable"]:
-        return "no_useful_step"
-    if step.get("std_inside_icmr"):
-        return "standard_inside_icmr"
-    if fall_class != "slew_limited" or not math.isfinite(fall_claim):
-        return "inconclusive"
-    if std_fall is None or not math.isfinite(std_fall) or std_fall <= 0:
-        return "no_standard_reference"
-    ratio = fall_claim / std_fall
-    if ratio >= ICMR_SR_GAIN_RATIO:
-        return "input_range_contributes"
-    return "no_input_range_effect" if ratio >= ICMR_SR_SAME_BAND else "inconclusive"
-
-
-def icmr_sr_extract(vdd: float, step: dict, wave: dict[str, list[float]], std_fall: float | None = None,
-                    std_rise: float | None = None) -> dict:
-    """Both edges + verdict of one point from its waveform (pure; no simulator)."""
-    lo, hi = step["v_low_v"], step["v_high_v"]
-    t_r0 = ICMR_SR_T_DELAY_S
-    t_f0 = ICMR_SR_T_DELAY_S + ICMR_SR_T_EDGE_S + ICMR_SR_T_PW_S
-    rise = icmr_sr_edge(wave, lo, hi, t_r0, t_f0 - ICMR_SR_END_MARGIN_S, vdd)
-    fall = icmr_sr_edge(wave, hi, lo, t_f0 + ICMR_SR_T_EDGE_S, ICMR_SR_T_STOP_S, vdd)
-    return icmr_sr_row_fields(vdd, step, rise, fall, std_rise, std_fall)
-
-
-def _us(x: float) -> float:
-    return x / 1e6
-
-
-def icmr_sr_row_fields(vdd: float, step: dict, rise: dict, fall: dict, std_rise: float | None,
-                       std_fall: float | None) -> dict:
-    nan = float("nan")
-    row = {
-        "icmr_low_v": step["icmr_low_v"], "icmr_high_v": step["icmr_high_v"], "guard_v": step["guard_v"],
-        "std_low_v": step["std_low_v"], "std_high_v": step["std_high_v"],
-        "std_below_icmr_v": step.get("std_below_icmr_v", nan), "std_above_icmr_v": step.get("std_above_icmr_v", nan),
-        "step_low_v": step["v_low_v"], "step_high_v": step["v_high_v"],
-        "step_usable": int(step["usable"]), "same_as_standard": int(step["same_as_standard"]),
-        "std_sr_rise_v_per_us": nan if std_rise is None else std_rise,
-        "std_sr_fall_v_per_us": nan if std_fall is None else std_fall,
-    }
-    for name, e in (("rise", rise), ("fall", fall)):
-        row.update({
-            f"{name}_class": e["class"], f"{name}_reason": e["reason"],
-            f"{name}_sr_avg_v_per_us": _us(e["sr_avg"]), f"{name}_sr_peak_v_per_us": _us(e["sr_peak"]),
-            f"{name}_sr_claim_v_per_us": _us(e["sr_claim"]), f"{name}_plateau_frac": e["plateau_frac"],
-            f"{name}_t2080_ns": e["t2080_s"] * 1e9, f"{name}_v_start_v": e["v_start"], f"{name}_v_end_v": e["v_end"],
-            f"{name}_i_load_peak_ua": e["i_load_peak_a"] * 1e6,
-            f"{name}_i_supply_excess_peak_ua": e["i_supply_excess_peak_a"] * 1e6,
-            f"{name}_i_supply_excess_pre_ua": e["i_supply_excess_pre_a"] * 1e6,
-            f"{name}_tail_min_v": e["tail_min_v"], f"{name}_pair_vds_min_v": e["pair_vds_min_v"],
-            f"{name}_m3_vsg_peak_v": e["m3_vsg_peak_v"], f"{name}_input_headroom_loss": e["input_headroom_loss"],
-        })
-    ratio = row["fall_sr_claim_v_per_us"] / std_fall if std_fall and math.isfinite(row["fall_sr_claim_v_per_us"]) else nan
-    row["fall_sr_ratio_to_std"] = ratio
-    row["verdict"] = icmr_sr_verdict(step, fall["class"], row["fall_sr_claim_v_per_us"], std_fall)
-    return row
-
-
-def icmr_sr_unusable_row(vdd: float, step: dict, std_rise: float | None, std_fall: float | None) -> dict:
-    """Row of a point whose ICMR window admits no useful step (nothing simulated)."""
-    e = _empty_edge("invalid", step["reason"])
-    return icmr_sr_row_fields(vdd, step, e, dict(e), std_rise, std_fall)
+def plan_icmr_steps(icmr_rows: list[dict]) -> dict[tuple, dict]:
+    """Index steps by point identity and retain the campaign temperature for simulation."""
+    return _plan_icmr_steps(icmr_rows, std_fracs=(SR_FRAC_LOW, SR_FRAC_HIGH))
 
 
 def tran_sr_icmr_settings() -> dict:
-    return {"guard_v": ICMR_SR_GUARD_V, "min_span_v": ICMR_SR_MIN_SPAN_V,
-            "stimulus": "standard 0.3..0.7*VDD intersected with [ICMR_low+guard, ICMR_high-guard] of the same point",
-            "end_margin_s": ICMR_SR_END_MARGIN_S, "timing": {"delay_s": ICMR_SR_T_DELAY_S, "edge_s": ICMR_SR_T_EDGE_S, "pw_s": ICMR_SR_T_PW_S,
-                       "stop_s": ICMR_SR_T_STOP_S}, "reach_tol": ICMR_SR_REACH_TOL,
-            "settle_tol": ICMR_SR_SETTLE_TOL, "rate_window_s": ICMR_SR_RATE_WINDOW_S,
-            "plateau_frac_of_peak": ICMR_SR_PLATEAU_FRAC, "slew_limited_min_fraction": ICMR_SR_SLEW_MIN_FRAC,
-            "linear_max_fraction": ICMR_SR_LINEAR_MAX_FRAC, "tail_vds_loss_v": ICMR_SR_TAIL_VDS_LOSS_V,
-            "pair_vds_loss_v": ICMR_SR_PAIR_VDS_LOSS_V, "gain_ratio": ICMR_SR_GAIN_RATIO,
-            "same_band_ratio": ICMR_SR_SAME_BAND, "solver_settings": SOLVER_SETTINGS}
+    """The diagnostic's recorded settings, with this runner's live solver settings."""
+    return _tran_sr_icmr_settings(solver_settings=SOLVER_SETTINGS)
 
 
-def tran_sr_icmr_row(corner: str, temp: float, info: dict, vdd: float,
+def tran_sr_icmr_row(corner: str, temp: float, info: dict, vdd: float, step: dict,
                      std_rise: float | None = None, std_fall: float | None = None) -> dict:
-    """Row from a fleet unit; the step comes from ICMR_SR_STEPS (the levels the request used)."""
+    """Row from a fleet unit; `step` is the plan the request used (its levels)."""
     label = f"tran_sr_icmr[{corner}/{temp:g}C/{vdd:g}V]"
-    step = ICMR_SR_STEPS.get((corner, float(temp), round(vdd, 6)))
-    if step is None:
-        raise HarnessError(f"{label}: no step plan for this point")
     wave = load_wave(info, label, ICMR_SR_REQUIRED, ICMR_SR_PROXY_NODES)
     row = {"corner": corner, "temp_c": temp, "vdd_v": vdd}
     row.update(icmr_sr_extract(vdd, step, wave, std_fall, std_rise))
@@ -2078,69 +1545,89 @@ def tran_sr_icmr_row(corner: str, temp: float, info: dict, vdd: float,
     return row
 
 
-def plan_icmr_steps(icmr_rows: list[dict]) -> dict[tuple, dict]:
-    """select_icmr_step for every icmr row of the campaign, keyed (corner, temp, vdd)."""
-    return {(r["corner"], float(r["temp_c"]), round(float(r["vdd_v"]), 6)):
-            select_icmr_step(float(r["vdd_v"]), float(r["icmr_low_v"]), float(r["icmr_high_v"]))
-            for r in icmr_rows}
+def _icmr_rows_for_slew(rows, expected, errors):
+    """Check ICMR coverage and pass rows with usable identities to the step planner."""
+    present = set()
+    valid = []
+    for i, row in enumerate(rows, 1):
+        try:
+            key = point_key(row)
+        except IDENTITY_EXC as exc:
+            errors.append(f"tran_sr_icmr: malformed icmr row {i}: {exc}")
+            continue
+        present.add(key)
+        valid.append(dict(row, corner=key[0]))
+    missing = [f"{c}/{t:g}C/{v:g}V" for c, t, v in expected
+               if _report_key(c, t, v, by_supply=True) not in present]
+    if missing:
+        errors.append(f"tran_sr_icmr: no icmr row (failed or absent) for {', '.join(missing)} -- skipped")
+    return valid
 
 
-def tran_sr_icmr_summary(rows: list[dict]) -> dict:
-    counts: dict[str, int] = {}
-    for r in rows:
-        counts[r["verdict"]] = counts.get(r["verdict"], 0) + 1
-    return {"points": len(rows), "verdict_counts": counts,
-            "fall_class_counts": {c: sum(1 for r in rows if r["fall_class"] == c) for c in ICMR_SR_CLASSES},
-            "note": "diagnostic metric only; no target closure or topology adoption is implied"}
+def _timed_klt_submit(req_path: Path, tag: str, log_dir: Path,
+                      backend: str) -> tuple[dict | None, float, HarnessError | None]:
+    """One `klt sim` submit, timed, with the fleet capacity retry -- shared by
+    run_klt_analyses and run_tran_sr_icmr. The fleet is shared and capped
+    (BATCH_MAX_CONCURRENT_INSTANCES): a submit refused for capacity is retried
+    after a wait (still the fleet, never a local fallback); any other failure is
+    reported at once. Every wait is announced on stderr -- tag, retry count,
+    wait duration -- so a delayed request is diagnosable from stderr alone.
+    Returns (report, wall_seconds, exc); exc is None exactly when the fleet
+    accepted the request."""
+    print(f"klt sim {tag} ({backend}) ...", file=sys.stderr)
+    t0 = time.monotonic()
+    exc = None
+    for attempt in range(CAPACITY_RETRIES + 1):
+        try:
+            return run_klt_sim(req_path, log_dir / f"klt-{tag}", backend), time.monotonic() - t0, None
+        except HarnessError as e:
+            exc = e
+            if "BATCH_MAX_CONCURRENT_INSTANCES" not in str(e) or attempt == CAPACITY_RETRIES:
+                break
+            print(f"klt sim {tag}: fleet at capacity, retry {attempt + 1}/{CAPACITY_RETRIES} in {CAPACITY_WAIT_S}s",
+                  file=sys.stderr)
+            time.sleep(CAPACITY_WAIT_S)
+    return None, time.monotonic() - t0, exc
 
 
-def run_tran_sr_icmr(pdk, corners, temps, backend, req_dir, log_dir, snapshot_run_dir, results, errors, klt_jobs,
-                     supply_mode, supplies, icmr_rows, std_rows) -> None:
+def run_tran_sr_icmr(pdk, corners, backend, req_dir, log_dir, snapshot_run_dir, results, errors, klt_jobs,
+                     klt_reports, supply_mode, supplies, icmr_rows, std_rows,
+                     config: CampaignConfig = CampaignConfig()) -> None:
     """Second phase (needs the campaign's icmr rows): one single-unit `klt sim`
     request per usable point; unusable points become explicit no_useful_step
     rows. Batch failures are reported, never retried locally."""
-    ICMR_SR_STEPS.clear()
-    ICMR_SR_STEPS.update(plan_icmr_steps(icmr_rows))
-    std = {(r["corner"], float(r["temp_c"]), round(float(r["vdd_v"]), 6)): r for r in std_rows or []}
+    steps = plan_icmr_steps(icmr_rows)
+    std = {point_key(r): r for r in std_rows or []}
     out = results["tran_sr_icmr"]
     todo = []
-    for (corner, temp, vdd), step in ICMR_SR_STEPS.items():
-        s = std.get((corner, temp, vdd))
+    for key, step in steps.items():
+        corner, _, vdd = key
+        temp = step["temp_c"]
+        s = std.get(key)
         sr, sf = (None, None) if s is None else (float(s["sr_rise_v_per_us"]), float(s["sr_fall_v_per_us"]))
         if step["usable"]:
-            todo.append((corner, temp, vdd, sr, sf))
+            todo.append((corner, temp, vdd, step, sr, sf))
         else:
             out.append({"corner": corner, "temp_c": temp, "vdd_v": vdd,
-                        **icmr_sr_unusable_row(vdd, step, sr, sf), "elapsed_s": 0.0})
+                        **icmr_sr_unusable_row(step, sr, sf), "elapsed_s": 0.0})
     def submit(item):
-        corner, temp, vdd = item[:3]
+        corner, temp, vdd, step = item[:4]
         req_path, tag = build_klt_request("tran_sr_icmr", None, vdd, pdk, [corner], [temp], req_dir, backend,
-                                          supply_mode, supplies)
+                                          supply_mode, supplies, config=config, step=step)
         shutil.copy(req_path, snapshot_run_dir / req_path.name)
         shutil.copy(req_path.with_name(f"{tag}-body.spice"), snapshot_run_dir / f"{tag}-body.spice")
-        print(f"klt sim {tag} ({backend}) ...", file=sys.stderr)
-        t0 = time.monotonic()
-        exc = None
-        for attempt in range(CAPACITY_RETRIES + 1):
-            try:
-                return tag, req_path, run_klt_sim(req_path, log_dir / f"klt-{tag}", backend), time.monotonic() - t0, None
-            except HarnessError as e:
-                exc = e
-                if "BATCH_MAX_CONCURRENT_INSTANCES" not in str(e) or attempt == CAPACITY_RETRIES:
-                    break
-                time.sleep(CAPACITY_WAIT_S)
-        return tag, req_path, None, time.monotonic() - t0, exc
+        report, wall, exc = _timed_klt_submit(req_path, tag, log_dir, backend)
+        return tag, req_path, report, wall, exc
 
     with ThreadPoolExecutor(max_workers=max(1, min(len(todo), KLT_MAX_PARALLEL_SUBMITS))) as pool:
         outcomes = list(pool.map(submit, todo))
-    for (corner, temp, vdd, sr, sf), (tag, req_path, report, wall, exc) in zip(todo, outcomes):
+    for (corner, temp, vdd, step, sr, sf), (tag, req_path, report, wall, exc) in zip(todo, outcomes):
         label = f"{tag}"
         if exc is not None:
             errors.append(f"{label}: {exc}")
             print(f"{label}: FAIL {exc}", file=sys.stderr)
             continue
-        response_rel = write_klt_response(log_dir, tag, report)
-        KLT_REPORTS.append((tag, report))
+        response_rel = write_klt_response(log_dir, tag, report, config.export_envelope_dir)
         env = report.get("environment", {})
         klt_jobs.append({
             "tag": tag, "backend": backend, "status": report.get("status"),
@@ -2155,8 +1642,10 @@ def run_tran_sr_icmr(pdk, corners, temps, backend, req_dir, log_dir, snapshot_ru
         if backend == "batch" and not env.get("remote"):
             errors.append(f"{label}: batch response carries no environment.remote provenance -- refusing")
             continue
-        info = _corner_values(report, by_supply=True).get((corner, float(temp), round(vdd, 6)))
         try:
+            by_point = _corner_values(report, by_supply=True)
+            klt_reports.append((tag, report))
+            info = by_point.get(_report_key(corner, temp, vdd, by_supply=True))
             if info is None:
                 raise HarnessError("not in the klt response")
             bad = [d for d in info["diagnostics"] if d.get("severity") == "error"]
@@ -2164,7 +1653,7 @@ def run_tran_sr_icmr(pdk, corners, temps, backend, req_dir, log_dir, snapshot_ru
                 raise HarnessError("; ".join(f"{d.get('code')}: {d.get('message')}"[:160] for d in bad[:2]))
             if info.get("status") not in ("pass", "fail"):
                 raise HarnessError(f"unit status {info.get('status')!r} (timeout / error / incomplete)")
-            out.append(tran_sr_icmr_row(corner, temp, info, vdd, sr, sf))
+            out.append(tran_sr_icmr_row(corner, temp, info, vdd, step, sr, sf))
         except HarnessError as exc:
             errors.append(f"{label}: {exc}")
             print(f"{label:<28} FAIL {exc}", file=sys.stderr)
@@ -2172,7 +1661,6 @@ def run_tran_sr_icmr(pdk, corners, temps, backend, req_dir, log_dir, snapshot_ru
     out.sort(key=lambda r: (order[r["corner"]], r["temp_c"], r["vdd_v"]))
 
 
-ANALYSES = {"ac": run_ac, "tran_sr": run_tran_sr, "dc_swing": run_dc_swing}
 FIELDNAMES = {
     "ac": ["corner", "temp_c", "vdd_v", "vcm_v", "iq_a", "pq_w", "gain_dc_db",
            "gbw_hz", "phase_at_gbw_deg", "phase_margin_deg", "elapsed_s"],
@@ -2208,21 +1696,26 @@ FIELDNAMES = {
 
 
 def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_dir, snapshot_run_dir,
-                     results, errors, klt_jobs, supply_mode: str = DEFAULT_SUPPLY_MODE,
-                     supplies: Iterable[float] | None = None) -> None:
+                     results, errors, klt_jobs, klt_reports, supply_mode: str = DEFAULT_SUPPLY_MODE,
+                     supplies: Iterable[float] | None = None,
+                     config: CampaignConfig = CampaignConfig()) -> dict[tuple, dict]:
     """Submit one `klt sim` request per (analysis[, CM point]) and fold the
     responses into `results`/`errors`. A failed submit is reported as errors;
-    there is deliberately NO fallback to a local ngspice loop."""
-    BUFFER_HEADROOM.clear()
+    there is deliberately NO fallback to a local ngspice loop. Returns this
+    campaign's buffer_headroom (see buffer_edge_headroom)."""
+    buffer_headroom: dict[tuple, dict] = {}
     plan = []
     for a in klt_analyses:
         if a == "icmr":
+            # One icmr request per corner (3 units each: the temperatures), not per VDD group.
+            # Observed on the fleet (ngspice-46): the 9-unit tt/sf/fs 1.8 V group request had 7 of
+            # 9 units sit in gmin/source stepping until the per-corner timeout (twice, with
+            # different sets of units each time), while the 3-unit 1.62 V / 1.98 V group
+            # requests and a 1-unit tt/27 C request of the same deck converged in 40-150 s.
             if supply_mode == "cartesian":
                 plan.extend(("icmr", None, v, [c]) for c in corners for v in supply_values(corners, supply_mode, supplies))
-            elif ICMR_REQUEST_PER_CORNER:
-                plan.extend(("icmr", None, VDD_BY_CORNER[c], [c]) for c in corners)
             else:
-                plan.extend(("icmr", None, vdd, cs) for vdd, cs in vdd_groups(corners).items())
+                plan.extend(("icmr", None, VDD_BY_CORNER[c], [c]) for c in corners)
         elif a == "ac":
             plan.extend([("ac_iq", None, None, corners), ("ac", None, None, corners)])  # companion first
         elif a == "tran_sr_icmr":
@@ -2237,30 +1730,14 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
     prepared = []
     for analysis, cm_point, vdd_group, group_corners in plan:
         req_path, tag = build_klt_request(analysis, cm_point, vdd_group, pdk, group_corners, temps, req_dir, backend,
-                                           supply_mode, supplies)
+                                           supply_mode, supplies, config=config)
         shutil.copy(req_path, snapshot_run_dir / req_path.name)
         shutil.copy(req_path.with_name(f"{tag}-body.spice"), snapshot_run_dir / f"{tag}-body.spice")
         prepared.append((analysis, cm_point, group_corners, req_path, tag, vdd_group))
 
     def submit(item):
         _analysis, _cm, _gc, req_path, tag, _vg = item
-        print(f"klt sim {tag} ({backend}) ...", file=sys.stderr)
-        t0 = time.monotonic()
-        # The fleet is shared and capped (BATCH_MAX_CONCURRENT_INSTANCES): a
-        # submit refused for capacity is retried after a wait (still the fleet,
-        # never a local fallback); any other failure is reported at once.
-        exc = None
-        for attempt in range(CAPACITY_RETRIES + 1):
-            try:
-                return run_klt_sim(req_path, log_dir / f"klt-{tag}", backend), time.monotonic() - t0, None
-            except HarnessError as e:
-                exc = e
-                if "BATCH_MAX_CONCURRENT_INSTANCES" not in str(e) or attempt == CAPACITY_RETRIES:
-                    break
-                print(f"klt sim {tag}: fleet at capacity, retry {attempt + 1}/{CAPACITY_RETRIES} in {CAPACITY_WAIT_S}s",
-                      file=sys.stderr)
-                time.sleep(CAPACITY_WAIT_S)
-        return None, time.monotonic() - t0, exc
+        return _timed_klt_submit(req_path, tag, log_dir, backend)
 
     with ThreadPoolExecutor(max_workers=max(1, min(len(prepared), KLT_MAX_PARALLEL_SUBMITS))) as pool:
         outcomes = list(pool.map(submit, prepared))
@@ -2271,8 +1748,7 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
             errors.append(f"{tag}: {exc}")
             print(f"{tag}: FAIL {exc}", file=sys.stderr)
             continue
-        response_rel = write_klt_response(log_dir, tag, report)
-        KLT_REPORTS.append((tag, report))
+        response_rel = write_klt_response(log_dir, tag, report, config.export_envelope_dir)
         env = report.get("environment", {})
         klt_jobs.append({
             "tag": tag, "backend": backend, "status": report.get("status"),
@@ -2292,53 +1768,57 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
             errors.append(f"{tag}: batch response carries no environment.remote provenance -- refusing")
             continue
         cart = supply_mode == "cartesian"
-        by_point = _corner_values(report, by_supply=cart)
+        try:
+            by_point = _corner_values(report, by_supply=cart)
+        except HarnessError as exc:
+            errors.append(f"{tag}: {exc}")
+            continue
+        klt_reports.append((tag, report))
         group_vdds = ([vdd_group] if vdd_group is not None else supply_values(corners, supply_mode, supplies))
         for corner, temp, vdd in ((c, t, v) for c in group_corners for t in temps
                                   for v in (group_vdds if cart else [VDD_BY_CORNER[c]])):
-            if True:
-                label = f"{tag}-{corner}-{temp:g}C" + (f"-{vdd:g}V" if cart else "")
-                info = by_point.get((corner, float(temp), round(vdd, 6)) if cart else (corner, float(temp)))
-                if info is None:
-                    errors.append(f"{label}: not in the klt response")
+            label = f"{tag}-{corner}-{temp:g}C" + (f"-{vdd:g}V" if cart else "")
+            info = by_point.get(_report_key(corner, temp, vdd, by_supply=cart))
+            if info is None:
+                errors.append(f"{label}: not in the klt response")
+                continue
+            bad = [d for d in info["diagnostics"] if d.get("severity") == "error"]
+            try:
+                if bad:
+                    head = "; ".join(f"{d.get('code')}: {d.get('message')}"[:160] for d in bad[:2])
+                    raise HarnessError(f"{head} (+{len(bad) - 2} more)" if len(bad) > 2 else head)
+                if info.get("status") not in ("pass", "fail"):
+                    raise HarnessError(f"unit status {info.get('status')!r} (timeout / error / incomplete)")
+                if analysis == "tran_step":
+                    row = tran_step_row(corner, temp, info, vdd)
+                elif analysis == "ac_iq":
+                    iq_units[(corner, float(temp), round(vdd, 6))] = info  # joined into the ac row below
                     continue
-                bad = [d for d in info["diagnostics"] if d.get("severity") == "error"]
-                try:
-                    if bad:
-                        head = "; ".join(f"{d.get('code')}: {d.get('message')}"[:160] for d in bad[:2])
-                        raise HarnessError(f"{head} (+{len(bad) - 2} more)" if len(bad) > 2 else head)
-                    if info.get("status") not in ("pass", "fail"):
-                        raise HarnessError(f"unit status {info.get('status')!r} (timeout / error / incomplete)")
-                    if analysis == "tran_step":
-                        row = tran_step_row(corner, temp, info, vdd)
-                    elif analysis == "ac_iq":
-                        iq_units[(corner, float(temp), round(vdd, 6))] = info  # joined into the ac row below
-                        continue
-                    elif analysis == "ac":
-                        row = ac_row(corner, temp, info, vdd, iq_units.get((corner, float(temp), round(vdd, 6))))
-                    elif analysis in FLEET_ANALYSES:
-                        row = {"tran_sr": tran_sr_row, "dc_swing": dc_swing_row}[analysis](corner, temp, info, vdd)
-                        if analysis == "dc_swing":
-                            try:  # comparison-only proxies; never fails or alters the dc_swing row
-                                BUFFER_HEADROOM[(corner, float(temp), round(vdd, 6))] = buffer_edge_headroom(
-                                    info, row, label)
-                            except HarnessError as exc:
-                                print(f"{label}: buffer headroom proxies unavailable: {exc}", file=sys.stderr)
-                    elif analysis == "swing_fixcm":
-                        row = swing_fixcm_row(corner, temp, info, vdd)
-                    elif analysis == "icmr":
-                        row = icmr_row(corner, temp, info, vdd)
-                    else:
-                        row = cmrr_row(corner, temp, info, cm_point, vdd)
-                except HarnessError as exc:
-                    errors.append(f"{label}: {exc}")
-                    print(f"{label:<28} FAIL {exc}", file=sys.stderr)
-                    continue
-                results[analysis].append(row)
+                elif analysis == "ac":
+                    row = ac_row(corner, temp, info, vdd, iq_units.get((corner, float(temp), round(vdd, 6))))
+                elif analysis in FLEET_ANALYSES:
+                    row = {"tran_sr": tran_sr_row, "dc_swing": dc_swing_row}[analysis](corner, temp, info, vdd)
+                    if analysis == "dc_swing" and "swing_fixcm" in klt_analyses:
+                        try:  # comparison-only proxies; never fails or alters the dc_swing row
+                            buffer_headroom[point_key(row)] = buffer_edge_headroom(info, row, label)
+                        except HarnessError as exc:
+                            print(f"{label}: buffer headroom proxies unavailable: {exc}", file=sys.stderr)
+                elif analysis == "swing_fixcm":
+                    row = swing_fixcm_row(corner, temp, info, vdd)
+                elif analysis == "icmr":
+                    row = icmr_row(corner, temp, info, vdd)
+                else:
+                    row = cmrr_row(corner, temp, info, cm_point, vdd)
+            except HarnessError as exc:
+                errors.append(f"{label}: {exc}")
+                print(f"{label:<28} FAIL {exc}", file=sys.stderr)
+                continue
+            results[analysis].append(row)
 
     order = {c: i for i, c in enumerate(corners)}
     for a in klt_analyses:
         results[a].sort(key=lambda r: (r.get("cm_point", ""), order[r["corner"]], r["temp_c"], r["vdd_v"]))
+    return buffer_headroom
 
 
 def resolve_backend(cli_value: str | None) -> str:
@@ -2359,18 +1839,17 @@ def parse_args(argv):
     p.add_argument("--temps", default=",".join(str(t) for t in DEFAULT_TEMPS_C))
     p.add_argument("--analyses", default=",".join(DEFAULT_ANALYSES))
     p.add_argument("--backend", default=None,
-                   help="effective `klt sim` backend, resolved as --backend > nonempty $KLT_SIM_BACKEND > "
-                        "batch; on batch at most ONE local ngspice unit (local analyses x supply points) "
-                        "is allowed -- a larger local grid refuses with a pointer at "
-                        "'--fleet --backend batch'; select local to run a local grid on purpose (issue #163)")
+                   help="effective `klt sim` backend for every analysis, resolved as --backend > nonempty "
+                        "$KLT_SIM_BACKEND > batch (issue #163's resolution order); `batch` submits the "
+                        "requests to the shared Spot fleet, `local` runs them on this host via `klt sim`")
     p.add_argument("--batch-runner-check", choices=("warn", "enforce"), default="warn",
                    help="klt batch.runner_version_check (default: warn -- the fleet image's klt is older than "
                         "any client that can submit to it; the skew is recorded in the record's klt_jobs)")
     p.add_argument("--klt-cmd", default=None,
-                   help="klt invocation for icmr/cmrr (default: $KLT_CMD or `klt`); pin the fleet's version "
+                   help="klt invocation (default: $KLT_CMD or `klt`); pin the fleet's version "
                         "with e.g. 'uvx --from klayout-tools==0.5.0 klt'")
     p.add_argument("--timeout-s", type=int, default=1200,
-                   help="per-corner ngspice timeout (s) written into the icmr/cmrr klt requests (default 1200; "
+                   help="per-corner ngspice timeout (s) written into the klt requests (default 1200; "
                         "healthy points finish in 30-160 s, so a short value makes a stalled point fail fast)")
     p.add_argument("--supply-mode", choices=SUPPLY_MODES, default=DEFAULT_SUPPLY_MODE,
                    help="paired (default): one VDD per process (VDD_BY_CORNER); cartesian: every process x "
@@ -2378,10 +1857,9 @@ def parse_args(argv):
     p.add_argument("--supplies", default=",".join(f"{v:g}" for v in CARTESIAN_SUPPLIES_V),
                    help="supply voltages for --supply-mode cartesian (default: 1.62,1.8,1.98; subsets allowed)")
     p.add_argument("--fleet", action="store_true",
-                   help="run ac,tran_sr,dc_swing as `klt sim` requests on --backend (default batch) instead of "
-                        "local ngspice subprocesses; with the batch backend NO local simulator is ever invoked "
-                        "(issue #77). Default off; without it a batch-backend run may execute at most one local "
-                        "unit -- larger local grids need --backend local (issue #163)")
+                   help="deprecated no-op: every analysis already runs as a `klt sim` request on --backend "
+                        "by default (issue #278 removed the local ngspice executor); accepted so saved "
+                        "invocations and callers (pex_measure.py, stage1.sh) keep working")
     p.add_argument("--netlist", default=None,
                    help="DUT netlist to characterize (default: design/netlist/opamp_core.spice). A flat netlist "
                         "with ports vdd vss inn inp out ibias; snapshotted into the record, the canonical design "
@@ -2391,7 +1869,12 @@ def parse_args(argv):
                         "instead of into the git-ignored stage, for a campaign whose envelopes are "
                         "cited as T1 item 5 evidence in manifests/sky130-opamp.json (issue #246). "
                         "An exported envelope is never also handed to the artifact store")
-    p.add_argument("--keep-work", action="store_true")
+    p.add_argument("--swing-slope-band", action="store_true",
+                   help="dc_swing only (issue #358): additionally emit the contiguous-run swing "
+                        "reduction as native measurements[].slope_band entries (low/high/difference) "
+                        "graded against the ratified output_swing row. Needs klt >= the first release "
+                        "carrying klayout-tools#5518 (after v0.9.2); default off so the pinned CI "
+                        "client (0.8.0) sees an unchanged request. swing_row()'s CSV is unchanged")
     args = p.parse_args(argv)
     args.backend = resolve_backend(args.backend)
     return args
@@ -2399,12 +1882,13 @@ def parse_args(argv):
 
 def main(argv=None) -> int:
     args = parse_args(argv if argv is not None else sys.argv[1:])
-    RUNNER_VERSION_CHECK[0] = args.batch_runner_check
-    LOCAL_SIM_FORBIDDEN[0] = bool(args.fleet and args.backend == "batch")
-    KLT_TIMEOUT_S[0] = args.timeout_s
-    EXPORT_ENVELOPE_DIR[0] = (REPO_ROOT / args.export_envelopes).resolve() if args.export_envelopes else None
-    if EXPORT_ENVELOPE_DIR[0] is not None and not EXPORT_ENVELOPE_DIR[0].is_relative_to(REPO_ROOT):
+    export_dir = (REPO_ROOT / args.export_envelopes).resolve() if args.export_envelopes else None
+    if export_dir is not None and not export_dir.is_relative_to(REPO_ROOT):
         raise HarnessError(f"--export-envelopes must stay inside the checkout: {args.export_envelopes}")
+    config = CampaignConfig(dut_path=Path(args.netlist).resolve() if args.netlist else DESIGN_NETLIST,
+                            export_envelope_dir=export_dir,
+                            runner_version_check=args.batch_runner_check, timeout_s=args.timeout_s,
+                            swing_slope_band=args.swing_slope_band)
     if args.klt_cmd:
         KLT_CMD[:] = shlex.split(args.klt_cmd)
 
@@ -2422,39 +1906,24 @@ def main(argv=None) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     for a in analyses:
-        if a not in ANALYSES and a not in KLT_ANALYSES:
-            print(f"ERROR: unknown analysis '{a}' (choices: {sorted([*ANALYSES, *KLT_ANALYSES])})", file=sys.stderr)
+        if a not in FLEET_ANALYSES and a not in KLT_ANALYSES:
+            print(f"ERROR: unknown analysis '{a}' (choices: {sorted([*FLEET_ANALYSES, *KLT_ANALYSES])})", file=sys.stderr)
             return 1
     if "tran_sr_icmr" in analyses and "icmr" not in analyses:
         print("ERROR: tran_sr_icmr needs the same campaign's icmr rows (add icmr to --analyses; issue #185)",
               file=sys.stderr)
         return 1
-    # --fleet routes the three formerly-local analyses through `klt sim` (issue #77)
-    klt_analyses = [a for a in analyses if a in KLT_ANALYSES or (args.fleet and a in ANALYSES)]
-    ngspice_analyses = [a for a in analyses if a in ANALYSES and a not in klt_analyses]
-    # Issue #163: with the effective backend `batch`, refuse a multi-unit local
-    # ngspice grid up front -- before any tool/PDK check, klt probe, DUT capture,
-    # record allocation or klt submission, so nothing is partially launched. One
-    # local unit stays allowed as a debug probe; an explicit `local` backend (CLI
-    # or $KLT_SIM_BACKEND) keeps direct local execution of any grid. The count is
-    # the local loop's own workload: local analyses (repeats included) crossed
-    # with the supply planner's points; klt-only and --fleet selections count 0.
-    local_units = len(expected) * len(ngspice_analyses)
-    if args.backend == "batch" and local_units > 1:
-        print(
-            f"ERROR: backend '{args.backend}' would execute {local_units} local ngspice unit(s) "
-            f"({len(ngspice_analyses)} local analysis(es) x {len(expected)} supply point(s)) -- "
-            "a multi-unit local grid is refused on the batch backend. Use "
-            "'--fleet --backend batch' to send these analyses as klt requests, or "
-            "'--backend local' to run the grid locally on purpose (issue #163).",
-            file=sys.stderr,
-        )
-        return 1
-    if klt_analyses and not klt_available():
-        print("ERROR: klt not found on PATH (needed for the klt analyses and --fleet; see --check-env)", file=sys.stderr)
+    # Every analysis is a `klt sim` request now (issue #278 removed the local
+    # ngspice executor); --fleet is an accepted no-op for saved invocations.
+    # Deduplicate while keeping order: repeated names would submit one request
+    # twice over the same grid.
+    klt_analyses = list(dict.fromkeys(analyses))
+    if not klt_available():
+        print("ERROR: klt not found on PATH (required: every analysis runs as a `klt sim` request; see --check-env)",
+              file=sys.stderr)
         return 1
 
-    dut_src = Path(args.netlist).resolve() if args.netlist else DESIGN_NETLIST
+    dut_src = config.dut_path
     if not dut_src.is_file():
         print(f"ERROR: missing netlist under test: {dut_src}", file=sys.stderr)
         return 1
@@ -2467,11 +1936,6 @@ def main(argv=None) -> int:
             f"but the resulting record will not be directly comparable to prior ones.",
             file=sys.stderr,
         )
-
-    ngspice = shutil.which("ngspice")
-    if ngspice_analyses and not ngspice:
-        print("ERROR: ngspice not found on PATH", file=sys.stderr)
-        return 1
 
     model_files = load_json(GMID_MODEL_FILES)
     for corner in corners:
@@ -2493,11 +1957,11 @@ def main(argv=None) -> int:
     log_dir = artifact_store.stage_dir(ARTIFACT_BENCH, record_id)
     snapshot_run_dir = SNAPSHOT_DIR / record_id
     make_new_dir(snapshot_run_dir)
-    # Capture the DUT bytes ONCE, before any analysis is scheduled; every local
-    # and klt analysis below uses this copy, so editing the working tree
+    # Capture the DUT bytes ONCE, before any analysis is scheduled; every klt
+    # request below uses this copy, so editing the working tree
     # mid-campaign cannot change later points (issue #104).
     dut_meta = dut_identity.capture_dut(dut_src, snapshot_run_dir, REPO_ROOT)
-    ACTIVE_DUT[0] = REPO_ROOT / dut_meta["snapshot_path"]
+    config = replace(config, dut_path=REPO_ROOT / dut_meta["snapshot_path"])
     print(f"DUT snapshot: {dut_meta['snapshot_path']} ({dut_meta['sha256']})", file=sys.stderr)
 
     results: dict[str, list[dict]] = {a: [] for a in analyses}
@@ -2505,36 +1969,9 @@ def main(argv=None) -> int:
     n_runs = 0
     t_start = time.monotonic()
 
-    def do_matrix(workdir: Path):
-        nonlocal n_runs
-        for analysis in ngspice_analyses:
-            fn = ANALYSES[analysis]
-            for corner, temp, vdd in expected:
-                if True:
-                    tag = point_tag(analysis, corner, temp, vdd, supply_mode)
-                    log_path = log_dir / f"{tag}.log"
-                    try:
-                        row, deck = fn(pdk, ngspice, corner, temp, workdir, log_path, vdd=vdd)
-                        # replayable from the repo root: point the saved include at the snapshot
-                        (snapshot_run_dir / f"{tag}.spice").write_text(
-                            deck.replace(str(ACTIVE_DUT[0]), dut_meta["snapshot_path"]))
-                        results[analysis].append(row)
-                        n_runs += 1
-                        print(f"[{n_runs:>3}] {tag:<24} OK   {row.get('elapsed_s', 0):.1f}s", file=sys.stderr)
-                    except HarnessError as exc:
-                        n_runs += 1
-                        errors.append(f"{tag}: {exc}")
-                        print(f"[{n_runs:>3}] {tag:<24} FAIL {exc}", file=sys.stderr)
-
-    if args.keep_work:
-        workdir = Path(tempfile.mkdtemp(prefix="opamp-pvt-"))
-        print(f"--keep-work: scratch decks/outputs preserved at {workdir}", file=sys.stderr)
-        do_matrix(workdir)
-    else:
-        with tempfile.TemporaryDirectory(prefix="opamp-pvt-") as tmp:
-            do_matrix(Path(tmp))
-
     klt_jobs: list[dict] = []
+    klt_reports: list[tuple[str, dict]] = []
+    buffer_headroom: dict[tuple, dict] = {}
     klt_crosscheck = None
     pm_crosscheck = None
     fixcm_comparison = None
@@ -2542,26 +1979,23 @@ def main(argv=None) -> int:
     if klt_analyses:
         n_klt_errors0 = len(errors)
         with tempfile.TemporaryDirectory(prefix="opamp-klt-") as req_tmp:
-            run_klt_analyses(
+            buffer_headroom = run_klt_analyses(
                 klt_analyses, pdk, corners, temps, args.backend, Path(req_tmp),
-                log_dir, snapshot_run_dir, results, errors, klt_jobs, supply_mode, supplies,
+                log_dir, snapshot_run_dir, results, errors, klt_jobs, klt_reports, supply_mode, supplies,
+                config=config,
             )
         if "tran_sr_icmr" in klt_analyses:
-            missing = [f"{c}/{t:g}C/{v:g}V" for c, t, v in expected
-                       if not any(r["corner"] == c and r["temp_c"] == t and abs(r["vdd_v"] - v) < 1e-6
-                                  for r in results["icmr"])]
-            if missing:
-                errors.append(f"tran_sr_icmr: no icmr row (failed or absent) for {', '.join(missing)} -- skipped")
+            icmr_rows = _icmr_rows_for_slew(results["icmr"], expected, errors)
             with tempfile.TemporaryDirectory(prefix="opamp-klt-sr-") as req_tmp:
-                run_tran_sr_icmr(pdk, corners, temps, args.backend, Path(req_tmp), log_dir, snapshot_run_dir,
-                                 results, errors, klt_jobs, supply_mode, supplies, results["icmr"],
-                                 results.get("tran_sr"))
+                run_tran_sr_icmr(pdk, corners, args.backend, Path(req_tmp), log_dir, snapshot_run_dir,
+                                 results, errors, klt_jobs, klt_reports, supply_mode, supplies, icmr_rows,
+                                 results.get("tran_sr"), config=config)
             sr_icmr_summary = tran_sr_icmr_summary(results["tran_sr_icmr"])
             if "tran_sr" not in analyses:
                 sr_icmr_summary["unavailable_reasons"] = [
                     "tran_sr not run in this campaign (add it to --analyses): no same-DUT standard reference"]
             print(f"tran_sr_icmr: {json.dumps(sr_icmr_summary)}", file=sys.stderr)
-        # attempted units, like the ngspice loop above (failed units count; they are in `errors`)
+        # attempted units (failed units count; they are in `errors`)
         n_runs += sum(len(expected) * (len(CMRR_CM_POINTS) if a == "cmrr" else 1) for a in klt_analyses)
         ac_ref = choose_ac_reference(record_id, dut_meta, results.get("ac"))
         if "tran_step" in klt_analyses and results["tran_step"]:
@@ -2578,7 +2012,7 @@ def main(argv=None) -> int:
         if "swing_fixcm" in klt_analyses:
             # Same-campaign evidence only: same DUT snapshot, same fleet, same grid (issue #181).
             fixcm_comparison = swing_fixcm_comparison(results["swing_fixcm"], results.get("dc_swing"),
-                                                      results.get("icmr"), BUFFER_HEADROOM)
+                                                      results.get("icmr"), buffer_headroom)
             if "dc_swing" not in results:
                 fixcm_comparison["unavailable_reasons"] = [
                     "dc_swing not run in this campaign (add it to --analyses: the unity-buffer reference must "
@@ -2635,7 +2069,7 @@ def main(argv=None) -> int:
             "expected_tuples": [{"corner": c, "temp_c": t, "vdd_v": v} for c, t, v in expected],
             "n_expected_tuples_per_analysis": len(expected),
             "n_runs": n_runs, "n_failed": len(errors),
-            "execution": {"klt_analyses": klt_analyses, "local_ngspice_analyses": ngspice_analyses,
+            "execution": {"klt_analyses": klt_analyses, "local_ngspice_analyses": [],
                           "fleet_flag": bool(args.fleet), "backend": args.backend if klt_analyses else None,
                           "solver_settings": SOLVER_SETTINGS},
             **({"klt_backend": args.backend, "icmr_cmrr_floors_db": ICMR_CMRR_FLOORS_DB, "icmr_dv_v": ICMR_DV_V,
@@ -2654,15 +2088,17 @@ def main(argv=None) -> int:
             "rc_corner": pdk.own_pin["rc_corner"]["choice"],
         },
         "tools": {
-            # not probed when every analysis ran through klt: a fleet campaign must not
-            # invoke any local simulator, not even for a version string
-            "ngspice": first_line(["ngspice", "-v"]) if ngspice_analyses else "not invoked (klt/fleet execution)",
+            # no simulator is invoked on this host, not even for a version
+            # string: every analysis ran as a `klt sim` request
+            "ngspice": "not invoked (klt/fleet execution)",
             "python": platform.python_version(),
             "platform": f"{platform.system()} {platform.release()} {platform.machine()}",
             **({"klt": klt_version(), "klt_cmd": " ".join(KLT_CMD)} if klt_analyses else {}),
         },
         **({"klt_jobs": klt_jobs, "klt_crosscheck": klt_crosscheck} if klt_analyses else {}),
-        **({"spec_row_grading": spec_row_grading(KLT_REPORTS, results)} if KLT_REPORTS else {}),
+        **({"spec_row_grading": spec_row_grading(klt_reports, results, swing_slope_band=config.swing_slope_band,
+                                                 supply_mode=supply_mode, supplies=supplies)}
+           if klt_reports else {}),
         **({"tran_step_pm_crosscheck": pm_crosscheck} if pm_crosscheck else {}),
         **({"swing_fixcm_comparison": fixcm_comparison} if fixcm_comparison is not None else {}),
         **({"tran_sr_icmr_summary": sr_icmr_summary} if sr_icmr_summary is not None else {}),
@@ -2681,7 +2117,7 @@ def main(argv=None) -> int:
     for p in written:
         print(f"  {p.relative_to(REPO_ROOT)}")
     print(f"  {json_path.relative_to(REPO_ROOT)}")
-    print(f"  {manifest_path.relative_to(REPO_ROOT)} (raw ngspice logs / klt responses and per-corner artifacts, stored)")
+    print(f"  {manifest_path.relative_to(REPO_ROOT)} (klt requests / responses and per-corner artifacts, stored)")
     print(f"  {snapshot_run_dir.relative_to(REPO_ROOT)}/ (rendered deck snapshots)")
 
     if errors:

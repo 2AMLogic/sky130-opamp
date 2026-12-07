@@ -244,3 +244,11 @@ row keeps its DR-002-based estimate (no ICM bench exists — the resize
 - **`Rz` as a triode device tracking `1/gm2`** — still on the table per
   DR-002's own open question; the over-nulled 2.50 kΩ value makes it less
   urgent but does not answer it.
+
+## Erratum 2026-12-04 — falling slew rate in decision (b)
+
+For the NMOS mirror group comparison in (b), falling slew rate improved at
+12 of the 15 grid points. It decreased at FF / 1.98 V at −40 °C, 27 °C and
+125 °C. The worst case improved from 1.73 to 11.03 V/µs at SS / −40 °C.
+See the [DR-002 baseline CSV](../../sim/opamp-characterization/records/20260916-032327-edc9f22-tran-sr.csv)
+and the [DR-007 resize CSV](../../sim/opamp-characterization/records/20261001-074923-c317ff9-tran-sr.csv).

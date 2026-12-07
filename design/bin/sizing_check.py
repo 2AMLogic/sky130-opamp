@@ -149,6 +149,7 @@ def cmd_validate():
           " sweep only; NOT consistency with the current design)")
     worst = {"vov_v": 0.0, "gm_gds": 0.0, "ft_hz": 0.0}
     compared = skipped = 0
+    unreproducible = []
     for s in csv.DictReader(open(SUMMARY)):
         if not s["vov_v"]:
             skipped += 1
@@ -156,16 +157,26 @@ def cmd_validate():
         got = interp_at_gmid(s["device"], s["corner"], float(s["length_um"]),
                              float(s["temp_c"]), float(s["gm_id_target_per_v"]))
         if got is None:
-            skipped += 1
+            unreproducible.append(s)
             continue
         compared += 1
         for k in worst:
             ref = float(s[k])
             worst[k] = max(worst[k], abs(got[k] - ref) / max(abs(ref), 1e-30))
     print(f"  rows reproduced from -full-sweep.csv : {compared}")
-    print(f"  rows skipped (target unreachable)    : {skipped}")
+    print(f"  rows skipped (blank reference row)   : {skipped}")
     for k, v in worst.items():
         print(f"  max relative deviation, {k:8s}     : {v:.3e}")
+    for s in unreproducible:
+        print(f"  UNREPRODUCIBLE populated row: device={s['device']}"
+              f" corner={s['corner']} length_um={s['length_um']}"
+              f" temp_c={s['temp_c']}"
+              f" gm_id_target_per_v={s['gm_id_target_per_v']}"
+              " -- no bracketing sweep points in -full-sweep.csv")
+    if unreproducible:
+        print(f"  => MISMATCH: {len(unreproducible)} populated row(s) not"
+              " reproducible from the sweep")
+        return 1
     ok = all(v == 0.0 for v in worst.values())
     print(f"  => {'EXACT match' if ok else 'MISMATCH'}")
     return 0 if ok else 1

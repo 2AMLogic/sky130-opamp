@@ -1,0 +1,321 @@
+{
+  "record_id": "20261204-092005-b60f35f7-1afd02",
+  "kind": "class-ab-design-probes",
+  "dut": {
+    "source_path": "sim/opamp-characterization/variants/class-ab/output-stage.spice",
+    "snapshot_path": "sim/opamp-characterization/netlist-snapshots/20261204-092005-b60f35f7-1afd02/opamp_core.spice",
+    "sha256": "sha256:9ec99c5c9e85b046df8c66a74997e7fa2c8b83adfa612f3645c8a4bb39d02fa5"
+  },
+  "git_commit": "b60f35f7e7b72a34580dd2aface56f7e8a135d21",
+  "open_pdks_commit": "c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+  "klt_version": "0.9.2.dev111+g978f7464fae1",
+  "solver_policy": "DR-006",
+  "scratch": "The host /tmp volume was full. libc tmpfile() used an anonymous file on the workspace volume.",
+  "probes": [
+    {
+      "request": "drive-tt-request.json",
+      "request_sha256": "sha256:d146cd9688d590794a5fd6a9247f45cd560153bea0b198c5d6f1108ce8d0daad",
+      "body_sha256": "sha256:63c40d90cae4a995e593fa703da970ed971b84d2562b43e3e8d2bde34396f98e",
+      "backend": "local",
+      "engine_version": "47",
+      "engine_sha256": "ac0358a190b4e7349223b0d49eb2e090a5a832275146ff7fa679e878e9ad39eb",
+      "models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+      "corner_id": "tt/1.800V/27C",
+      "process": "tt",
+      "temperature_c": 27,
+      "supply_v": {
+        "vdd": 1.8
+      },
+      "status": "fail",
+      "engine_exit_code": 0,
+      "diagnostics": [],
+      "measurements": [
+        {
+          "name": "t20_rise",
+          "value": 2.0907e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "t80_rise",
+          "value": 2.34992e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "t80_fall",
+          "value": 1.21188e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "t20_fall",
+          "value": 1.23935e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v20_level_v",
+          "value": 0.684,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v80_level_v",
+          "value": 1.116,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sr_rise_v_per_us",
+          "value": 16.6651,
+          "unit": "V/us",
+          "status": "fail",
+          "margin": -3.334900000000001
+        },
+        {
+          "name": "sr_fall_v_per_us",
+          "value": 15.7251,
+          "unit": "V/us",
+          "status": "fail",
+          "margin": -4.274900000000001
+        },
+        {
+          "name": "ng_rest",
+          "value": 0.627817,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "d2_rest",
+          "value": 0.806853,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sink_rest",
+          "value": 5.26405e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ng_fall",
+          "value": 0.651877,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "d2_fall",
+          "value": 0.843959,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sink_fall",
+          "value": 7.7794e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        }
+      ]
+    },
+    {
+      "request": "drive-ss-request.json",
+      "request_sha256": "sha256:a06c26bcd1fd1a933b6f1222c0cfa3970f610c21d456bf97647ca77d77945cef",
+      "body_sha256": "sha256:62f57a7bcb9d35bbe9e73779bea436131a92091f7e4f69d36e6139c06ced0b55",
+      "backend": "local",
+      "engine_version": "47",
+      "engine_sha256": "ac0358a190b4e7349223b0d49eb2e090a5a832275146ff7fa679e878e9ad39eb",
+      "models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+      "corner_id": "ss/1.620V/-40C",
+      "process": "ss",
+      "temperature_c": -40,
+      "supply_v": {
+        "vdd": 1.62
+      },
+      "status": "fail",
+      "engine_exit_code": 0,
+      "diagnostics": [],
+      "measurements": [
+        {
+          "name": "t20_rise",
+          "value": 2.09021e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "t80_rise",
+          "value": 2.32876e-07,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "t80_fall",
+          "value": 1.21101e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "t20_fall",
+          "value": 1.26531e-06,
+          "unit": "s",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v20_level_v",
+          "value": 0.6156,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "v80_level_v",
+          "value": 1.0044,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sr_rise_v_per_us",
+          "value": 16.2987,
+          "unit": "V/us",
+          "status": "fail",
+          "margin": -3.7013
+        },
+        {
+          "name": "sr_fall_v_per_us",
+          "value": 7.16047,
+          "unit": "V/us",
+          "status": "fail",
+          "margin": -12.83953
+        },
+        {
+          "name": "ng_rest",
+          "value": 0.690674,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "d2_rest",
+          "value": 0.459179,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sink_rest",
+          "value": 5.21224e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "ng_fall",
+          "value": 0.708819,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "d2_fall",
+          "value": 0.48807,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "sink_fall",
+          "value": 7.23962e-05,
+          "unit": "A",
+          "status": "pass",
+          "margin": null
+        }
+      ]
+    },
+    {
+      "request": "comp-tt-request.json",
+      "request_sha256": "sha256:02c03bcc030f30ac13c842e42c61aafb5707d6237850e3b91e5e3b717af6d5d4",
+      "body_sha256": "sha256:6fd9c6846571b515abb536a2461d2c55b810d2cabde2a1b3c95822bd5ef815dc",
+      "backend": "local",
+      "engine_version": "47",
+      "engine_sha256": "ac0358a190b4e7349223b0d49eb2e090a5a832275146ff7fa679e878e9ad39eb",
+      "models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+      "corner_id": "tt/1.800V/27C",
+      "process": "tt",
+      "temperature_c": 27,
+      "supply_v": {
+        "vdd": 1.8
+      },
+      "status": "pass",
+      "engine_exit_code": 0,
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "code": "nonconvergence",
+          "message": "Warning: Dynamic gmin stepping failed"
+        }
+      ],
+      "measurements": [
+        {
+          "name": "gain_dc_db",
+          "value": 65.8139,
+          "unit": "dB",
+          "status": "pass",
+          "margin": 5.813900000000004
+        },
+        {
+          "name": "gbw_hz",
+          "value": 22465800.0,
+          "unit": "Hz",
+          "status": "pass",
+          "margin": 6465800.0
+        },
+        {
+          "name": "phase_at_gbw_rad",
+          "value": -1.95202,
+          "unit": "rad",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "phase_margin_deg",
+          "value": 68.1577,
+          "unit": "deg",
+          "status": "pass",
+          "margin": 8.157700000000006
+        }
+      ]
+    }
+  ],
+  "batch_preflight": {
+    "backend": "batch",
+    "campaign": "candidate",
+    "analyses": [
+      "ac",
+      "tran_sr",
+      "dc_swing",
+      "icmr",
+      "tran_sr_icmr"
+    ],
+    "exit_code": 1,
+    "message": "artifact broker is unreachable",
+    "submitted_requests": 0,
+    "remaining": "Canonical matrix, original sink diagnostic and both mismatch populations were held at the predeclared infrastructure stop."
+  }
+}

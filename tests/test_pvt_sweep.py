@@ -1,13 +1,14 @@
 import csv
+import dataclasses
+import hashlib
 import json
 import math
-import re
 import tempfile
 import unittest
 from pathlib import Path
 
 import _paths
-from _paths import EXP, RECORDS, REPO, TESTBENCH
+from _paths import EXP, RECORDS, REPO
 import spice_harness as sh
 import dut_identity
 from unittest import mock
@@ -30,13 +31,6 @@ def fake_artifact_patches(root):
             mock.patch.object(artifact_store, "store", store)]
 
 pvt = _paths.load_module("pvt_sweep", EXP / "bin" / "pvt_sweep.py")
-
-TEMPLATES = {
-    "ac": "opamp_ac.spice.tmpl",
-    "tran_sr": "opamp_tran_sr.spice.tmpl",
-    "dc_swing": "opamp_dc_swing.spice.tmpl",
-}
-PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 
 def klt_backend_env(value):
@@ -73,39 +67,7 @@ class FakePdk:
         return [Path("/pdk/rc/base.spice"), Path("/pdk/rc/lin.spice")]
 
 
-def ac_subs(vdd=1.8):
-    s = pvt.common_subs(FakePdk(), "tt", 27.0, vdd)
-    s.update({"VCM": 0.5 * vdd, "RFB": "1e12", "CFB": "1", "FSTART": "1",
-              "FSTOP": "1g", "PTS_PER_DEC": "20"})
-    return s
-
-
-class ParseMeasTests(unittest.TestCase):
-    def test_parses_plain_and_trailer_lines(self):
-        out = pvt.parse_meas(
-            "gain_dc_db = 7.2e+01\n"
-            "sr_rise_s = 2.5e-08 targ= 1.1e-06 trig= 1.0e-06\n"
-            "noise: not a meas line\n"
-            "  iq_a=6.4e-05\n"
-        )
-        self.assertEqual(out["gain_dc_db"], 72.0)
-        self.assertEqual(out["sr_rise_s"], 2.5e-08)
-        self.assertEqual(out["iq_a"], 6.4e-05)
-        self.assertEqual(len(out), 3)
-
-    def test_ignores_non_numeric_values(self):
-        self.assertEqual(pvt.parse_meas("x = failed\ny = -.5\n"), {"y": -0.5})
-
-
-class CommonSubsTests(unittest.TestCase):
-    def test_pin_resolution_into_subs(self):
-        s = pvt.common_subs(FakePdk(), "ff", 125.0, 1.98)
-        self.assertEqual(s["CORNER_INCLUDE"], Path("/pdk/corners/ff.spice"))
-        self.assertEqual(s["RC_INCLUDE_BASE"], Path("/pdk/rc/base.spice"))
-        self.assertEqual(s["RC_INCLUDE_LIN"], Path("/pdk/rc/lin.spice"))
-        self.assertEqual((s["TEMP"], s["VDD"]), (125.0, 1.98))
-        self.assertEqual(s["OPAMP_NETLIST"], pvt.DESIGN_NETLIST)
-
+class OpampPdkTests(unittest.TestCase):
     def test_opamp_pdk_rc_includes_from_own_pin(self):
         own = json.loads((EXP / "pdk.json").read_text())
         pin = json.loads((pvt.GMID_PDK_PIN_FILE).read_text())
@@ -120,50 +82,11 @@ class CommonSubsTests(unittest.TestCase):
         self.assertAlmostEqual(pvt.VDD_BY_CORNER["ss"], 0.9 * 1.8)
 
 
-class TemplateTests(unittest.TestCase):
-    def test_ac_template_renders_with_runner_subs(self):
-        text = sh.render(TESTBENCH / TEMPLATES["ac"], ac_subs())
-        self.assertNotIn("{", text)
-        self.assertIn("/pdk/corners/tt.spice", text)
-
-    def test_every_template_placeholder_is_supplied_by_the_runner(self):
-        """Each analysis's runner-side keys must cover its template's placeholders.
-
-        Keys are taken from the runner source (the literal strings passed to
-        subs/common_subs), so a renamed placeholder in either place fails.
-        """
-        src = (EXP / "bin" / "pvt_sweep.py").read_text()
-        common = set(pvt.common_subs(FakePdk(), "tt", 27.0, 1.8))
-        for analysis, name in TEMPLATES.items():
-            fn_src = src.split(f"def run_{analysis}(", 1)[1].split("\ndef ", 1)[0]
-            supplied = common | set(re.findall(r'"([A-Z][A-Z0-9_]*)":', fn_src))
-            wanted = set(PLACEHOLDER.findall((TESTBENCH / name).read_text()))
-            self.assertTrue(wanted, name)
-            self.assertLessEqual(wanted, supplied,
-                                 f"{name}: unsupplied {sorted(wanted - supplied)}")
-
-    def test_missing_placeholder_fails_render(self):
-        subs = ac_subs()
-        del subs["CL_F"]
-        with self.assertRaises(sh.HarnessError) as cm:
-            sh.render(TESTBENCH / TEMPLATES["ac"], subs)
-        self.assertIn("CL_F", str(cm.exception))
-
-    def test_scratch_copy_with_broken_placeholder_fails(self):
-        """Deliberate break: a misspelled placeholder in a copy is caught."""
-        text = (TESTBENCH / TEMPLATES["ac"]).read_text().replace("{VCM}", "{VCMM}")
-        with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "broken.tmpl"
-            p.write_text(text)
-            with self.assertRaises(sh.HarnessError):
-                sh.render(p, ac_subs())
-
-
 class AggregationTests(unittest.TestCase):
     def test_analyses_and_fieldnames_agree(self):
-        self.assertEqual(set(pvt.ANALYSES) | set(pvt.KLT_ANALYSES), set(pvt.FIELDNAMES))
-        # the legacy ngspice-loop analyses are the default set; icmr/cmrr are opt-in
-        self.assertEqual(set(pvt.ANALYSES), set(pvt.DEFAULT_ANALYSES))
+        self.assertEqual(set(pvt.FLEET_ANALYSES) | set(pvt.KLT_ANALYSES), set(pvt.FIELDNAMES))
+        # the fleet analyses are the historical default set; the rest are opt-in
+        self.assertEqual(set(pvt.FLEET_ANALYSES), set(pvt.DEFAULT_ANALYSES))
         self.assertFalse(set(pvt.KLT_ANALYSES) & set(pvt.DEFAULT_ANALYSES))
 
     def test_csv_roundtrip_with_runner_fieldnames(self):
@@ -206,6 +129,16 @@ def pvt_records():
     return out
 
 
+def analysis_error(analysis, error):
+    """A unit label belongs to the longest matching bench tag."""
+    label, colon, _ = error.partition(":")
+    tag = label.replace("_", "-")
+    benches = (*pvt.FIELDNAMES, "ac_iq")  # ac-iq has its own errors but no CSV
+    matches = (a for a in benches if tag == a.replace("_", "-")
+               or tag.startswith(a.replace("_", "-") + "-"))
+    return bool(colon) and max(matches, key=len, default=None) == analysis
+
+
 class CommittedRecordShapeTests(unittest.TestCase):
     TOP = {"record_id", "timestamp", "git", "experiment", "matrix", "pdk",
            "tools", "links", "errors", "elapsed_s"}
@@ -215,6 +148,14 @@ class CommittedRecordShapeTests(unittest.TestCase):
 
     def test_at_least_one_pvt_record_is_committed(self):
         self.assertTrue(pvt_records())
+
+    def test_diagnostic_slew_error_cannot_explain_missing_standard_slew(self):
+        failure = "tran-sr-icmr-sf--40C-1.62V: no JSON report"
+        self.assertTrue(analysis_error("tran_sr_icmr", failure))
+        self.assertFalse(analysis_error("tran_sr", failure))
+        self.assertFalse(analysis_error("ac", "ac-iq: no JSON report"))
+        for label in ("tran_sr", "tran-sr", "tran-sr-sf--40C-1.62V"):
+            self.assertTrue(analysis_error("tran_sr", f"{label}: no JSON report"))
 
     def test_json_shape(self):
         for p, d in pvt_records():
@@ -244,8 +185,8 @@ class CommittedRecordShapeTests(unittest.TestCase):
             for analysis in m["analyses"]:
                 with self.subTest(record=p.name, analysis=analysis):
                     if f"{analysis}_csv" not in d["links"]:
-                        # whole bench refused by the fleet (#197 12f3e2): no rows, failure kept in errors
-                        self.assertTrue(any(e.startswith(f"{analysis}:") for e in d["errors"]), analysis)
+                        # whole bench refused by the fleet (#197 12f3e2): no rows, failure kept in errors.
+                        self.assertTrue(any(analysis_error(analysis, e) for e in d["errors"]), analysis)
                         continue
                     rel = d["links"][f"{analysis}_csv"]
                     path = REPO / rel
@@ -292,11 +233,11 @@ class FakeKltPdk(FakePdk):
     variant = "sky130A"
 
 
-def klt_request(analysis, cm_point=None, vdd=None, corners=None, temps=(27.0,)):
+def klt_request(analysis, cm_point=None, vdd=None, corners=None, temps=(27.0,), **kw):
     corners = corners or list(pvt.DEFAULT_CORNERS)
     with tempfile.TemporaryDirectory() as d:
         path, tag = pvt.build_klt_request(
-            analysis, cm_point, vdd, FakeKltPdk(), corners, list(temps), Path(d), "batch")
+            analysis, cm_point, vdd, FakeKltPdk(), corners, list(temps), Path(d), "batch", **kw)
         body = (Path(d) / f"{tag}-body.spice").read_text()
         return json.loads(path.read_text()), body, tag
 
@@ -319,12 +260,9 @@ class KltBenchTests(unittest.TestCase):
         for ex in req["exclude"]:
             keep.discard((ex["process"], ex["supply_v"]["vdd"]))
         self.assertEqual(keep, {(c, pvt.VDD_BY_CORNER[c]) for c in pvt.DEFAULT_CORNERS})
-        self.assertEqual(req["batch"]["runner_version_check"], pvt.RUNNER_VERSION_CHECK[0])
+        self.assertEqual(req["batch"]["runner_version_check"], "warn")  # the --batch-runner-check default
 
     def test_icmr_request_is_one_per_corner_with_literal_midpoint(self):
-        groups = pvt.vdd_groups(list(pvt.DEFAULT_CORNERS))
-        self.assertEqual(sorted(groups), [1.62, 1.8, 1.98])
-        self.assertEqual(sorted(groups[1.8]), ["fs", "sf", "tt"])
         req, _b, tag = klt_request("icmr", None, 1.62, ["ss"])
         self.assertEqual(tag, "icmr-ss")
         self.assertEqual(req["corners"]["process"], ["ss"])
@@ -362,6 +300,11 @@ class KltBenchTests(unittest.TestCase):
         # the two ratified quiescent-power figures ARE that current at their supplies
         self.assertAlmostEqual(pvt.SPEC_IQ_MAX_A * 1.98, 128.7e-6, places=9)
         self.assertAlmostEqual(pvt.SPEC_IQ_MAX_A * 1.80, 117.0e-6, places=9)
+        # output swing (issue #358): "~ 0.072 - 1.464 V (~ 1.39 Vpp)" -- the row's
+        # own numbers, graded as window containment plus the endpoints' difference
+        self.assertEqual(pvt.SPEC_SWING_LOW_MAX_V, 0.072)
+        self.assertEqual(pvt.SPEC_SWING_HIGH_MIN_V, 1.464)
+        self.assertAlmostEqual(pvt.SPEC_SWING_VPP_MIN_V, 1.464 - 0.072, places=12)
 
     def test_every_graded_row_is_tagged_exactly_once_per_request_set(self):
         tagged = {}
@@ -389,6 +332,169 @@ class KltBenchTests(unittest.TestCase):
         by = {m["name"]: m for m in pvt.icmr_measurements(1.8)}
         self.assertEqual(by["lo_40db"]["limits"], {"max": pvt.TARGET_ICMR_V[0]})
         self.assertEqual(by["hi_40db"]["limits"], {"min": pvt.TARGET_ICMR_V[1]})
+
+    # -- native slope_band swing emission (issue #358) -----------------------
+
+    def test_swing_slope_band_is_gated_off_by_default(self):
+        """The pinned CI client (klt 0.8.0) cannot run the slope_band form, so the
+        default dc_swing request must stay `.meas`-only (unchanged shape)."""
+        self.assertEqual([m["name"] for m in pvt.swing_measurements()], ["vout_mid_v"])
+        req, _body, _tag = klt_request("dc_swing")
+        self.assertTrue(all("slope_band" not in m for m in req["measurements"]))
+        self.assertTrue(all("spice" in m for m in req["measurements"]))
+
+    def test_swing_slope_band_emits_the_ratified_row_natively(self):
+        by = {m["name"]: m for m in pvt.swing_slope_band_measurements()}
+        self.assertEqual(sorted(by), ["swing_hi_v", "swing_lo_v", "swing_vpp_v"])
+        self.assertEqual(sorted(m["name"] for m in pvt.swing_measurements(swing_slope_band=True)),
+                         sorted(set(by) | {"vout_mid_v"}))
+        for name, m in by.items():
+            self.assertNotIn("spice", m, name)  # slope_band is an exclusive form
+            self.assertEqual(m["spec_row"], "output_swing", name)
+            self.assertIn("limits", m, name)  # a spec_row tag without limits covers nothing
+            sb = m["slope_band"]
+            self.assertEqual(sorted(sb), ["anchor", "max_slope", "min_slope", "report", "x", "y"], name)
+            self.assertEqual((sb["y"], sb["x"]), ("v(out)", "v(inp_mid)"), name)
+            # swing_row()'s own band constants: the native rule cannot drift
+            self.assertEqual((sb["min_slope"], sb["max_slope"]),
+                             (pvt.SWING_SLOPE_MIN, pvt.SWING_SLOPE_MAX), name)
+            # anchor at 0.0 on v(inp_mid) = v(inp) - 0.5*v(vdd) -> active VDD/2 at every corner
+            self.assertEqual(sb["anchor"], 0.0, name)
+        self.assertEqual(by["swing_lo_v"]["slope_band"]["report"], "y_lo")
+        self.assertEqual(by["swing_hi_v"]["slope_band"]["report"], "y_hi")
+        self.assertEqual(by["swing_vpp_v"]["slope_band"]["report"], "y_span")
+        # containment plus span, exactly as the ratified row states them
+        self.assertEqual(by["swing_lo_v"]["limits"], {"max": pvt.SPEC_SWING_LOW_MAX_V})
+        self.assertEqual(by["swing_hi_v"]["limits"], {"min": pvt.SPEC_SWING_HIGH_MIN_V})
+        self.assertEqual(by["swing_vpp_v"]["limits"], {"min": pvt.SPEC_SWING_VPP_MIN_V})
+        # full-grid and single-corner SS/FF requests all carry the shifted node and 0.0 anchor
+        for corners, exp_vdd in ((None, [1.62, 1.8, 1.98]), (["ss"], [1.62]), (["ff"], [1.98])):
+            req, body, _tag = klt_request("dc_swing", corners=corners,
+                                          config=pvt.CampaignConfig(swing_slope_band=True))
+            self.assertEqual(req["corners"]["supply_v"]["vdd"], exp_vdd)
+            self.assertIn("Bmid inp_mid 0 V = v(inp) - 0.5*v(vdd)", body)
+            names = [m["name"] for m in req["measurements"]]
+            self.assertEqual(names[0], "vout_mid_v")
+            self.assertEqual(sorted(names[1:]), ["swing_hi_v", "swing_lo_v", "swing_vpp_v"])
+            self.assertEqual(len(names), len(set(names)))
+            for m in req["measurements"][1:]:
+                self.assertEqual(m["slope_band"]["x"], "v(inp_mid)")
+                self.assertEqual(m["slope_band"]["anchor"], 0.0)
+
+    def test_swing_slope_band_mid_supply_shift_tracks_active_vdd(self):
+        """v(inp_mid) = v(inp) - 0.5*v(vdd) puts anchor=0.0 at each corner's own
+        VDD/2 with identical V/V slope and unchanged v(out) values. Covers the
+        off-nominal SS (1.62 V) and FF (1.98 V) cases where a fixed TT 0.9 V
+        anchor sits outside a narrow linear window centred on VDD/2."""
+        def central_slopes(xs, ys):
+            n = len(xs)
+            return ([(ys[1] - ys[0]) / (xs[1] - xs[0])]
+                    + [(ys[i + 1] - ys[i - 1]) / (xs[i + 1] - xs[i - 1]) for i in range(1, n - 1)]
+                    + [(ys[n - 1] - ys[n - 2]) / (xs[n - 1] - xs[n - 2])])
+
+        def run_span_at(xs, ys, anchor):
+            slopes = central_slopes(xs, ys)
+            idx = min(range(len(xs)), key=lambda i: abs(xs[i] - anchor))
+            if not (pvt.SWING_SLOPE_MIN <= slopes[idx] <= pvt.SWING_SLOPE_MAX):
+                return None
+            lo = hi = idx
+            while lo > 0 and pvt.SWING_SLOPE_MIN <= slopes[lo - 1] <= pvt.SWING_SLOPE_MAX:
+                lo -= 1
+            while hi < len(xs) - 1 and pvt.SWING_SLOPE_MIN <= slopes[hi + 1] <= pvt.SWING_SLOPE_MAX:
+                hi += 1
+            return ys[lo], ys[hi], ys[hi] - ys[lo]
+
+        # Judge counterexample (SS, 1.62 V -> VDD/2 = 0.81 V) and FF mirror (1.98 V -> VDD/2 = 0.99 V):
+        # linear window contains VDD/2, excludes TT's 0.9 V.
+        cases = [
+            ("ss", 1.62, 0.74, 0.87, 0.117),
+            ("ff", 1.98, 0.93, 1.06, 0.121),
+        ]
+        for corner, vdd, clip_lo, clip_hi, exp_span in cases:
+            vin = [vdd * k / pvt.SWING_POINTS for k in range(pvt.SWING_POINTS + 1)]
+            x_mid = [v - 0.5 * vdd for v in vin]
+            vout = [max(clip_lo, min(v, clip_hi)) for v in vin]
+            # Shifting x by a constant preserves central-difference slopes in V/V
+            for s_in, s_mid in zip(central_slopes(vin, vout), central_slopes(x_mid, vout)):
+                self.assertAlmostEqual(s_mid, s_in, places=10)
+            # Fixed TT 0.9 V anchor fails (out of band), while shifted x_mid @ 0.0 succeeds
+            self.assertIsNone(run_span_at(vin, vout, 0.5 * pvt.VDD_BY_CORNER["tt"]), corner)
+            got_mid = run_span_at(x_mid, vout, 0.0)
+            got_vdd2 = run_span_at(vin, vout, 0.5 * vdd)
+            self.assertIsNotNone(got_mid, corner)
+            self.assertEqual(got_mid, got_vdd2, corner)
+            self.assertAlmostEqual(got_mid[2], exp_span, delta=0.01, msg=corner)
+
+    def test_spec_row_grading_accounts_for_opt_in_output_swing_in_both_modes(self):
+        """spec_row_grading() keeps graded and ungraded rows disjoint and
+        evaluates all_graded_rows_present consistently in both default mode
+        (6 graded, 6 ungraded) and opt-in output_swing mode (7 graded, 5 ungraded)."""
+        g_off, u_off = pvt.item5_row_partition(False)
+        g_on, u_on = pvt.item5_row_partition(True)
+        self.assertEqual(set(g_off) & set(u_off), set())
+        self.assertEqual(set(g_on) & set(u_on), set())
+        self.assertEqual(len(g_off) + len(u_off), 12)
+        self.assertEqual(len(g_on) + len(u_on), 12)
+        self.assertIn("output_swing", u_off)
+        self.assertNotIn("output_swing", u_on)
+        self.assertIn("output_swing", g_on)
+
+        # Replay the committed campaign envelopes without and with an opt-in dc-swing report
+        env_dir = pvt.REPO_ROOT / "manifests" / "envelopes"
+        prefix = "20261113-150556-60489db-8101bf-"
+        committed = [
+            (p.name[len(prefix):-len(".klt.json")], json.loads(p.read_text()))
+            for p in sorted(env_dir.glob(f"{prefix}*.klt.json"))
+        ]
+        self.assertTrue(committed)
+
+        # Default mode: output_swing is ungraded, all 6 default graded rows present
+        default_out = pvt.spec_row_grading(committed, {})
+        self.assertNotIn("output_swing", default_out["rows"])
+        self.assertIn("output_swing", default_out["ungraded_rows"])
+        self.assertEqual(set(default_out["rows"]) & set(default_out["ungraded_rows"]), set())
+        self.assertTrue(default_out["all_graded_rows_present"])
+
+        # Simulated dc-swing report carrying the three emitted slope_band measurements
+        swing_meas = pvt.swing_slope_band_measurements()
+        sim_swing_report = {
+            "corner_count": 15,
+            "measurements": [
+                {**swing_meas[0], "status": "fail",
+                 "worst_case": {"corner_id": "fs/1.800V/-40C", "value": 0.2763, "margin": -0.2043}},
+                {**swing_meas[1], "status": "fail",
+                 "worst_case": {"corner_id": "ss/1.620V/-40C", "value": 1.2029, "margin": -0.2611}},
+                {**swing_meas[2], "status": "fail",
+                 "worst_case": {"corner_id": "ss/1.620V/-40C", "value": 0.9431, "margin": -0.4489}},
+            ],
+            "corners": [],
+        }
+        with_swing = [(t, r) for t, r in committed if t != "dc-swing"] + [("dc-swing", sim_swing_report)]
+
+        # Whether or not the caller opted in (offline replay passes no flag), output_swing must not
+        # appear in both rows and ungraded_rows, and all_graded_rows_present stays True.
+        for flag in (False, True):
+            opt_out = pvt.spec_row_grading(with_swing, {}, swing_slope_band=flag)
+            self.assertIn("output_swing", opt_out["rows"])
+            self.assertNotIn("output_swing", opt_out["ungraded_rows"])
+            self.assertEqual(set(opt_out["rows"]) & set(opt_out["ungraded_rows"]), set())
+            self.assertEqual(len(opt_out["rows"]) + len(opt_out["ungraded_rows"]), 12)
+            self.assertTrue(opt_out["all_graded_rows_present"])
+            self.assertEqual(opt_out["rows"]["output_swing"]["status"], "fail")
+            self.assertEqual(opt_out["rows"]["output_swing"]["binding"]["measurement"], "swing_vpp_v")
+
+        # Flag enabled, but dc-swing report did NOT grade output_swing -> missing expected row
+        missing_out = pvt.spec_row_grading(committed, {}, swing_slope_band=True)
+        self.assertNotIn("output_swing", missing_out["rows"])
+        self.assertNotIn("output_swing", missing_out["ungraded_rows"])
+        self.assertFalse(missing_out["all_graded_rows_present"])
+
+        # Partial campaign (dc-swing only): output_swing is not duplicated in ungraded_rows,
+        # and all_graded_rows_present is False because the other 6 rows are absent
+        partial_out = pvt.spec_row_grading([("dc-swing", sim_swing_report)], {})
+        self.assertIn("output_swing", partial_out["rows"])
+        self.assertNotIn("output_swing", partial_out["ungraded_rows"])
+        self.assertFalse(partial_out["all_graded_rows_present"])
 
     def test_slew_numerator_is_the_level_difference_not_a_vdd_literal(self):
         """0.6*span == v(l80) - v(l20) at EVERY supply, so one request spans the
@@ -625,6 +731,62 @@ class ReferenceBindingTests(unittest.TestCase):
         self.assertEqual(pvt.pm_overshoot_summary(dup)["points_without_ac_reference"], ["tt/27C/1.62V (duplicate_reference)"])
 
 
+class PointIdentityKeyTests(unittest.TestCase):
+    """Issue #369: every (corner, temp_c, vdd_v) join in this bench keys through
+    sim/lib/point_identity (via `_ref_key`/`point_key`), so a padded corner or a
+    7th-decimal supply joins its point, and a nonfinite field raises instead of
+    silently keying a point that never equals itself."""
+
+    def test_ref_key_normalises_and_keeps_legacy_optional_supply(self):
+        self.assertEqual(pvt._ref_key({"corner": " tt ", "temp_c": "27.0", "vdd_v": "1.8000001"}),
+                         ("tt", 27.0, 1.8))
+        self.assertEqual(pvt._ref_key({"corner": "ss", "temp_c": "-40", "vdd_v": ""}), ("ss", -40.0, None))
+        self.assertEqual(pvt._ref_key({"corner": "ss", "temp_c": "-40"}), ("ss", -40.0, None))
+
+    def test_ref_key_rejects_unusable_identity(self):
+        for bad in ({"corner": "  ", "temp_c": "27", "vdd_v": "1.8"},
+                    {"corner": "tt", "temp_c": "nan", "vdd_v": "1.8"},
+                    {"corner": "tt", "temp_c": "27", "vdd_v": "inf"}):
+            with self.subTest(bad=bad):
+                with self.assertRaises((KeyError, TypeError, ValueError)):
+                    pvt._ref_key(bad)
+
+    def test_pm_overshoot_table_joins_padded_corner_and_seventh_decimal_supply(self):
+        ac = [{"corner": " tt ", "temp_c": "27.0", "vdd_v": "1.8000001", "phase_margin_deg": "65"}]
+        step = [{"corner": "tt", "temp_c": 27.0, "vdd_v": 1.8, "overshoot_pct": pvt.pm_to_overshoot_pct(65.0),
+                 "settle_1pct_ns": 10.0}]
+        tab = pvt.pm_overshoot_table(ac, step)
+        self.assertEqual(tab[0]["reference_status"], "matched")
+        self.assertEqual(tab[0]["vdd_v"], 1.8)
+        self.assertTrue(tab[0]["agrees"])
+
+    def test_pm_overshoot_table_rejects_nonfinite_rows(self):
+        ac = [{"corner": "tt", "temp_c": "nan", "vdd_v": "1.8", "phase_margin_deg": "65"}]
+        step = [{"corner": "tt", "temp_c": "nan", "vdd_v": "1.8", "overshoot_pct": "5", "settle_1pct_ns": "10"}]
+        with self.assertRaises(ValueError):
+            pvt.pm_overshoot_table(ac, step)  # was: silent missing_reference (nan != nan)
+
+    def test_swing_fixcm_comparison_rejects_nonfinite_rows(self):
+        f = {"corner": "tt", "temp_c": "nan", "vdd_v": "1.8", "vcm_v": "0.9", "out_width_v": "1.0"}
+        sw = {"corner": "tt", "temp_c": "27", "vdd_v": "1.8", "vpp_v": "1.0"}
+        with self.assertRaises(ValueError):
+            pvt.swing_fixcm_comparison([f], [sw], [])  # was: unmatched diagnostic on a nan key
+
+    def test_plan_icmr_steps_rejects_nonfinite_rows(self):
+        rows = [{"corner": "tt", "temp_c": "nan", "vdd_v": "1.8", "icmr_low_v": "0.4", "icmr_high_v": "1.3"}]
+        with self.assertRaises(ValueError):
+            pvt.plan_icmr_steps(rows)  # was: silently keyed {("tt", nan, 1.8): ...}
+
+    def test_std_row_join_survives_the_key_owner(self):
+        """run_tran_sr_icmr's std-row index and the ICMR_SR_STEPS plan are keyed
+        by the same owner, so a padded/over-precise std row still joins."""
+        plan = pvt.plan_icmr_steps([{"corner": "tt", "temp_c": "27", "vdd_v": "1.8",
+                                     "icmr_low_v": "0.3", "icmr_high_v": "1.5"}])
+        std_row = {"corner": " tt ", "temp_c": "27.0000001", "vdd_v": "1.8000001",
+                   "sr_rise_v_per_us": "2.0", "sr_fall_v_per_us": "1.9"}
+        self.assertIn(pvt.point_key(std_row), plan)
+
+
 def synthetic_step(vdd=1.8, zeta=0.5, wn=2 * math.pi * 20e6, v_ofs=0.0, t_stop=pvt.STEP_T_STOP_S, dt=0.25e-9,
                    gain=1.0):
     """v(out) of a closed-loop second-order system for the +-20 mV step at
@@ -782,15 +944,6 @@ class CartesianSupplyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pvt.supply_values(self.CORNERS, "bogus")
 
-    def test_artifact_names_unique_per_point(self):
-        for mode, n in (("paired", 15), ("cartesian", 45)):
-            pts = pvt.supply_points(self.CORNERS, self.TEMPS, mode)
-            names = {pvt.point_tag("ac", c, t, v, mode) for c, t, v in pts}
-            self.assertEqual(len(names), n, mode)
-        self.assertEqual(pvt.point_tag("ac", "tt", 27.0, 1.8, "paired"), "ac-tt-27C")
-        self.assertNotEqual(pvt.point_tag("ac", "tt", 27.0, 1.62, "cartesian"),
-                            pvt.point_tag("ac", "tt", 27.0, 1.98, "cartesian"))
-
     def test_cartesian_request_has_all_supplies_and_no_exclusions(self):
         with tempfile.TemporaryDirectory() as d:
             path, tag = pvt.build_klt_request("cmrr", "mid", None, FakeKltPdk(), self.CORNERS, self.TEMPS,
@@ -799,6 +952,14 @@ class CartesianSupplyTests(unittest.TestCase):
         self.assertEqual(tag, "cmrr-mid")
         self.assertEqual(req["corners"]["supply_v"]["vdd"], [1.62, 1.8, 1.98])
         self.assertNotIn("exclude", req)
+
+    def test_supply_values_normalize_before_deduplication(self):
+        supplies = ["1.9800004", 1.62, 1.98]
+        self.assertEqual(pvt.supply_values(["tt"], "cartesian", supplies), [1.62, 1.98])
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "nonfinite"):
+                pvt.supply_values(["tt"], "cartesian", [bad])
+        self.assertEqual(pvt.supply_values(["tt"], "paired", supplies), [1.8])
 
     def test_cartesian_icmr_requests_are_per_process_and_supply(self):
         with tempfile.TemporaryDirectory() as d:
@@ -820,7 +981,37 @@ class CartesianSupplyTests(unittest.TestCase):
         got = pvt._corner_values(rep, by_supply=True)
         self.assertEqual(len(got), 3)
         self.assertEqual([got[("tt", 27.0, v)]["values"]["a"] for v in (1.62, 1.8, 1.98)], [1.62, 1.8, 1.98])
-        self.assertEqual(len(pvt._corner_values(rep)), 1)  # legacy keying would overwrite
+        with self.assertRaisesRegex(pvt.HarnessError, "duplicate klt report unit"):
+            pvt._corner_values(rep)  # supply-blind keying collides: rejected, never overwritten
+
+    def test_corner_values_reject_duplicate_normalized_points_in_both_orders(self):
+        def unit(corner, temp, status):
+            return {"process": corner, "temperature_c": temp, "supply_v": {"vdd": 1.8},
+                    "status": status, "measurements": []}
+        fail, ok = unit("tt", 27, "fail"), unit(" tt ", 27.0000004, "pass")  # same point at 6 decimals
+        for units in ([fail, ok], [ok, fail]):
+            for by_supply in (False, True):
+                with self.subTest(order=[u["status"] for u in units], by_supply=by_supply):
+                    with self.assertRaisesRegex(pvt.HarnessError, "duplicate klt report unit 2"):
+                        pvt._corner_values({"corners": units}, by_supply=by_supply)
+
+    def test_klt_vs_python_agreement_normalizes_keys_and_rejects_zero_matches(self):
+        def report(corner, temp):
+            return {"corner_count": 1, "measurements": [], "corners": [
+                {"process": corner, "temperature_c": temp, "measurements": [
+                    {"name": "sr_fall_v_per_us", "value": 11.0}]}]}
+        rows = {"tran_sr": [{"corner": "tt", "temp_c": 27.0, "sr_fall_v_per_us": 11.0}]}
+        # whitespace/precision drift in the report still matches the normalized row
+        drift = pvt.spec_row_grading([("t", report(" tt ", "27.0000004"))], rows)
+        chk = drift["klt_vs_python"][0]
+        self.assertEqual(chk["points"], 1)
+        self.assertTrue(chk["agrees"])
+        # a report whose points match no row proves nothing: must not agree
+        none = pvt.spec_row_grading([("t", report("ss", -40.0))], rows)
+        chk = none["klt_vs_python"][0]
+        self.assertEqual(chk["points"], 0)
+        self.assertFalse(chk["agrees"])
+        self.assertFalse(none["klt_vs_python_agrees"])
 
     def test_rows_use_actual_point_voltage(self):
         vals = {"gbw_hz": 1e7}
@@ -832,28 +1023,175 @@ class CartesianSupplyTests(unittest.TestCase):
         row = pvt.cmrr_row("tt", 27.0, {"values": vals, "status": "pass", "runtime_s": 1.0}, "mid")
         self.assertEqual(row["vdd_v"], 1.8)  # default still the paired voltage
 
-    def test_local_stimuli_use_point_voltage(self):
-        captured = []
+    def test_report_unit_keys_preserve_omitted_supply(self):
+        report = {"corners": [{"process": " tt ", "temperature_c": "27.0000004"}]}
+        self.assertEqual(list(pvt._corner_values(report)), [("tt", 27.0)])
+        self.assertEqual(list(pvt._corner_values(report, by_supply=True)), [("tt", 27.0, None)])
 
-        def fake_run(ngspice, deck_text, workdir, log_path, timeout_s=120):
-            captured.append(deck_text)
-            return "iq_a=1e-5\npq_w=1e-5\ngain_dc_db=60\ngbw_hz=1e6\nphase_at_gbw_rad=-2\n" \
-                   "sr_rise_s=1e-8\nsr_fall_s=1e-8\n", 0.1
+    # -- klt_vs_python join across supplies (issue #425) ------------------------
+    @staticmethod
+    def _unit(process, temp, vdd, **values):
+        unit = {"process": process, "temperature_c": temp, "status": "pass",
+                "measurements": [{"name": k, "value": v} for k, v in values.items()]}
+        if vdd is not None:
+            unit["supply_v"] = {"vdd": vdd}
+        return unit
 
-        real = pvt.run_ngspice
-        pvt.run_ngspice = fake_run
-        try:
-            with tempfile.TemporaryDirectory() as d:
-                row, deck = pvt.run_ac(FakePdk(), "ngspice", "ss", 27.0, Path(d), Path(d) / "l", vdd=1.98)
-                self.assertEqual((row["vdd_v"], row["vcm_v"]), (1.98, 0.99))
-                self.assertIn("1.98", deck)
-                row, _deck = pvt.run_tran_sr(FakePdk(), "ngspice", "ss", 27.0, Path(d), Path(d) / "l", vdd=1.98)
-                self.assertAlmostEqual(row["v_low_v"], 0.3 * 1.98)
-                self.assertAlmostEqual(row["v_high_v"], 0.7 * 1.98)
-                row, _deck = pvt.run_ac(FakePdk(), "ngspice", "ss", 27.0, Path(d), Path(d) / "l")
-                self.assertEqual(row["vdd_v"], 1.62)  # omitted -> paired mapping
-        finally:
-            pvt.run_ngspice = real
+    @staticmethod
+    def _envelope(tag, *units):
+        return (tag, {"status": "pass", "corner_count": len(units), "measurements": [], "corners": list(units)})
+
+    @staticmethod
+    def _slew_rows(python_by_vdd):
+        """Python tran_sr rows, vdd -> sr_fall_v_per_us, all at tt/27C."""
+        return {"tran_sr": [{"corner": "tt", "temp_c": 27.0, "vdd_v": v, "sr_fall_v_per_us": val}
+                            for v, val in python_by_vdd.items()]}
+
+    def _slew_check(self, klt_by_vdd, python_by_vdd, **grading):
+        """Grade one tran-sr envelope of sr_fall_v_per_us cards (vdd -> klt value, tt/27C)
+        against Python rows (vdd -> row value); returns the single check."""
+        report = self._envelope("tran-sr", *(self._unit("tt", 27.0, v, sr_fall_v_per_us=val)
+                                             for v, val in klt_by_vdd.items()))
+        [chk] = pvt.spec_row_grading([report], self._slew_rows(python_by_vdd), **grading)["klt_vs_python"]
+        return chk
+
+    CARTESIAN = {"supply_mode": "cartesian", "supplies": [1.62, 1.98]}
+
+    def test_klt_vs_python_cartesian_join_grades_each_supply_against_its_own_row(self):
+        """Issue #425: two supplies at one (corner, temp) whose cards match their rows exactly
+        used to report a 67 % delta -- the last tt/27C card overwrote the first and was
+        compared against every supply's row. Both orders must grade both points."""
+        match = {1.62: 10.0, 1.98: 30.0}
+        for klt in (match, dict(reversed(list(match.items())))):
+            with self.subTest(report_order=list(klt)):
+                chk = self._slew_check(klt, match, **self.CARTESIAN)
+                self.assertEqual((chk["points"], chk["max_rel_delta"], chk["at"]), (2, 0.0, None))
+                self.assertIs(chk["agrees"], True)
+        self.assertIs(pvt.spec_row_grading(
+            [self._envelope("tran-sr", *(self._unit("tt", 27.0, v, sr_fall_v_per_us=val) for v, val in match.items()))],
+            self._slew_rows(match), **self.CARTESIAN)["klt_vs_python_agrees"], True)
+        # one perturbed Python row: the discrepancy is 2/12 and names ITS supply
+        chk = self._slew_check(match, {1.62: 12.0, 1.98: 30.0}, **self.CARTESIAN)
+        self.assertEqual(chk["points"], 2)
+        self.assertAlmostEqual(chk["max_rel_delta"], 1 / 6)
+        self.assertEqual(chk["at"], "tt/27C/1.62V")
+        self.assertIs(chk["agrees"], False)
+        out = pvt.spec_row_grading(
+            [self._envelope("tran-sr", *(self._unit("tt", 27.0, v, sr_fall_v_per_us=val) for v, val in match.items()))],
+            self._slew_rows({1.62: 12.0, 1.98: 30.0}), **self.CARTESIAN)
+        self.assertIs(out["klt_vs_python_agrees"], False)
+
+    def test_klt_vs_python_cartesian_join_normalizes_supply_on_both_sides(self):
+        """Whitespace / 6-decimal drift in the report and the row key the same point;
+        a supply is never inferred (1.98 V card vs 1.62 V row is no match)."""
+        report = self._envelope("tran-sr", self._unit(" tt ", "27.0000004", 1.62000004, sr_fall_v_per_us=10.0),
+                                self._unit("tt", 27.0, "1.98", sr_fall_v_per_us=30.0))
+        results = self._slew_rows({1.62: 10.0, 1.98000049: 30.0})
+        results["tran_sr"][0].update(corner=" tt ", temp_c="27.0000001")
+        [chk] = pvt.spec_row_grading([report], results, **self.CARTESIAN)["klt_vs_python"]
+        self.assertEqual((chk["points"], chk["max_rel_delta"], chk["at"]), (2, 0.0, None))
+        self.assertIs(chk["agrees"], True)
+        # a report unit that omits its VDD (None sentinel) cannot match a concrete row supply
+        [chk] = pvt.spec_row_grading(
+            [self._envelope("tran-sr", self._unit("tt", 27.0, None, sr_fall_v_per_us=10.0))],
+            self._slew_rows({1.62: 10.0}), **self.CARTESIAN)["klt_vs_python"]
+        self.assertEqual((chk["points"], chk["max_rel_delta"], chk["at"]), (0, 0.0, None))
+        self.assertIs(chk["agrees"], False)
+
+    def test_klt_vs_python_rejects_two_values_at_one_normalized_point(self):
+        """Two cards for one checked measurement at one normalized point may conflict; report
+        order is no basis for picking one (the _corner_values rule), across envelopes too."""
+        a, b = (self._unit(" tt ", "27.0000004", 1.62000004, sr_fall_v_per_us=10.0),
+                self._unit("tt", 27.0, 1.62, sr_fall_v_per_us=12.0))
+        rows = self._slew_rows({1.62: 10.0})
+        for units in ((a, b), (b, a)):
+            for envelopes in ([self._envelope("tran-sr", *units)],
+                              [self._envelope("tran-sr", units[0]), self._envelope("tran-sr-2", units[1])]):
+                with self.subTest(order=[u["measurements"][0]["value"] for u in units], envelopes=len(envelopes)):
+                    with self.assertRaisesRegex(pvt.HarnessError,
+                                                r"klt_vs_python\[sr_fall_v_per_us\]: duplicate.*\('tt', 27\.0, 1\.62\)"):
+                        pvt.spec_row_grading(envelopes, rows, **self.CARTESIAN)
+        # supply-blind (paired) keying collides on the corner/temp alone
+        with self.assertRaisesRegex(pvt.HarnessError, r"duplicate.*\('tt', 27\.0\)"):
+            pvt.spec_row_grading([self._envelope("tran-sr", self._unit("tt", 27.0, 1.8, sr_fall_v_per_us=10.0),
+                                                  self._unit("tt", 27.0, 1.8, sr_fall_v_per_us=12.0))], rows)
+
+    def test_klt_vs_python_distinct_measurements_at_one_point_may_span_envelopes(self):
+        """phase_margin_deg (ac) and pq_w (ac-iq companion) sit at the same point in
+        different envelopes, and both slew cards share one unit: none of that is a duplicate."""
+        for grading in ({}, self.CARTESIAN):
+            with self.subTest(grading=grading):
+                out = pvt.spec_row_grading(
+                    [self._envelope("ac", self._unit("tt", 27.0, 1.62, phase_margin_deg=60.0)),
+                     self._envelope("ac-iq", self._unit("tt", 27.0, 1.62, pq_w=2e-4)),
+                     self._envelope("tran-sr", self._unit("tt", 27.0, 1.62, sr_rise_v_per_us=8.0, sr_fall_v_per_us=6.48))],
+                    {"ac": [{"corner": "tt", "temp_c": 27.0, "vdd_v": 1.62, "phase_margin_deg": 60.0, "pq_w": 2e-4}],
+                     "tran_sr": [{"corner": "tt", "temp_c": 27.0, "vdd_v": 1.62,
+                                  "sr_rise_v_per_us": 8.0, "sr_fall_v_per_us": 6.48}]}, **grading)
+                self.assertEqual({c["measurement"]: (c["points"], c["agrees"]) for c in out["klt_vs_python"]},
+                                 {"phase_margin_deg": (1, True), "pq_w": (1, True),
+                                  "sr_rise_v_per_us": (1, True), "sr_fall_v_per_us": (1, True)})
+                self.assertIs(out["klt_vs_python_agrees"], True)
+
+    def test_klt_vs_python_skips_null_cards_and_keeps_zero_match_disagreeing(self):
+        """A null card carries no value: it is skipped, is no duplicate of a real card at
+        the same point, and a check left with no match must not agree."""
+        chk = self._slew_check({1.62: None, 1.98: 30.0}, {1.62: 99.0, 1.98: 30.0}, **self.CARTESIAN)
+        self.assertEqual((chk["points"], chk["max_rel_delta"], chk["at"]), (1, 0.0, None))
+        self.assertIs(chk["agrees"], True)
+        report = self._envelope("tran-sr", self._unit("tt", 27.0, 1.62, sr_fall_v_per_us=None),
+                                self._unit("tt", 27.0, 1.62, sr_fall_v_per_us=10.0))
+        [chk] = pvt.spec_row_grading([report], self._slew_rows({1.62: 10.0}), **self.CARTESIAN)["klt_vs_python"]
+        self.assertEqual((chk["points"], chk["max_rel_delta"]), (1, 0.0))
+        # a Python column that is None is skipped the same way
+        chk = self._slew_check({1.62: 10.0, 1.98: 30.0}, {1.62: None, 1.98: 30.0}, **self.CARTESIAN)
+        self.assertEqual((chk["points"], chk["agrees"]), (1, True))
+        out = pvt.spec_row_grading(
+            [self._envelope("tran-sr", self._unit("tt", 27.0, 1.62, sr_fall_v_per_us=None))],
+            self._slew_rows({1.62: 10.0}), **self.CARTESIAN)
+        self.assertEqual(out["klt_vs_python"], [])
+        self.assertIsNone(out["klt_vs_python_agrees"])
+
+    def test_klt_vs_python_label_carries_the_supply_only_on_a_multi_supply_axis(self):
+        """Paired (one VDD per corner) and single-supply cartesian campaigns keep their
+        committed `corner/tempC` worst-point label; only a multi-supply axis needs the
+        voltage, with or without an explicit --supplies."""
+        cases = [({"supply_mode": "paired"}, "tt/27C"),
+                 ({"supply_mode": "paired", "supplies": [1.62, 1.8, 1.98]}, "tt/27C"),
+                 ({"supply_mode": "cartesian", "supplies": [1.8]}, "tt/27C"),
+                 ({"supply_mode": "cartesian", "supplies": [1.62, 1.98]}, "tt/27C/1.8V"),
+                 ({"supply_mode": "cartesian"}, "tt/27C/1.8V")]  # default axis 1.62/1.8/1.98
+        for grading, at in cases:
+            with self.subTest(grading=grading):
+                chk = self._slew_check({1.8: 10.0}, {1.8: 12.0}, **grading)
+                self.assertEqual((chk["points"], chk["at"]), (1, at))
+                self.assertAlmostEqual(chk["max_rel_delta"], 1 / 6)
+                self.assertIs(chk["agrees"], False)
+
+    def test_committed_paired_grading_block_replays_unchanged(self):
+        """The committed paired record's klt_vs_python block -- nonzero print-precision
+        deltas labelled `corner/tempC` -- is reproduced exactly by the supply-aware
+        grader, with its recorded supply mode and with the paired default."""
+        rec_id = "20261113-150556-60489db-8101bf"
+        rec = json.loads((RECORDS / f"{rec_id}.json").read_text())
+        self.assertEqual(rec["matrix"]["supply_mode"], "paired")
+        prefix = f"{rec_id}-"
+        reports = [(p.name[len(prefix):-len(".klt.json")], json.loads(p.read_text()))
+                   for p in sorted((REPO / "manifests" / "envelopes").glob(f"{prefix}*.klt.json"))]
+        self.assertEqual(len(reports), 9)
+        results = {}
+        for analysis in ("ac", "tran_sr"):
+            with (RECORDS / f"{rec_id}-{analysis.replace('_', '-')}.csv").open() as f:
+                results[analysis] = [{k: (v if k == "corner" or v == "" else float(v)) for k, v in r.items()}
+                                     for r in csv.DictReader(f)]
+        committed = rec["spec_row_grading"]
+        self.assertTrue(any(c["max_rel_delta"] for c in committed["klt_vs_python"]))  # labels are exercised
+        for grading in ({}, {"supply_mode": "paired", "supplies": rec["matrix"]["supplies_v"]}):
+            with self.subTest(grading=grading):
+                out = pvt.spec_row_grading(reports, results, **grading)
+                self.assertEqual(out["klt_vs_python"], committed["klt_vs_python"])
+                self.assertEqual(out["klt_vs_python_agrees"], committed["klt_vs_python_agrees"])
+        self.assertTrue(all(c["at"].count("/") == 1 for c in committed["klt_vs_python"]))
 
     def test_pm_overshoot_table_distinguishes_supplies(self):
         ac = [{"corner": "tt", "temp_c": "27", "vdd_v": v, "phase_margin_deg": pm}
@@ -896,7 +1234,7 @@ class CartesianSupplyTests(unittest.TestCase):
                 snap.mkdir()
                 logs.mkdir()
                 pvt.run_klt_analyses(["cmrr"], FakeKltPdk(), self.CORNERS, self.TEMPS, "batch",
-                                     Path(d) / "req", logs, snap, results, errors, jobs, mode, None)
+                                     Path(d) / "req", logs, snap, results, errors, jobs, [], mode, None)
         finally:
             pvt.run_klt_sim = real
         return results["cmrr"], errors
@@ -987,17 +1325,17 @@ class FleetAnalysisTests(unittest.TestCase):
             self.assertEqual(req["corners"]["supply_v"]["vdd"], [1.62, 1.8, 1.98])
 
     def test_selected_netlist_is_what_the_request_includes(self):
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as r:
             cand = Path(d) / "cand.spice"
             cand.write_text("* candidate\nM1 out inp vss vss sky130_fd_pr__nfet_01v8 w=1 l=1\n")
-            real = pvt.ACTIVE_DUT[0]
-            pvt.ACTIVE_DUT[0] = cand
-            try:
-                with tempfile.TemporaryDirectory() as r:
-                    pvt.build_klt_request("ac", None, None, FakeKltPdk(), ["tt"], [27.0], Path(r), "batch")
-                    self.assertEqual((Path(r) / pvt.dut_identity.SNAPSHOT_NAME).read_text(), cand.read_text())
-            finally:
-                pvt.ACTIVE_DUT[0] = real
+            pvt.build_klt_request("ac", None, None, FakeKltPdk(), ["tt"], [27.0], Path(r), "batch",
+                                  config=pvt.CampaignConfig(dut_path=cand))
+            self.assertEqual((Path(r) / pvt.dut_identity.SNAPSHOT_NAME).read_text(), cand.read_text())
+            # a default request stages the live design netlist, not the candidate above
+            with tempfile.TemporaryDirectory() as r2:
+                pvt.build_klt_request("ac", None, None, FakeKltPdk(), ["tt"], [27.0], Path(r2), "batch")
+                self.assertEqual((Path(r2) / pvt.dut_identity.SNAPSHOT_NAME).read_bytes(),
+                                 pvt.DESIGN_NETLIST.read_bytes())
 
     # -- row builders --------------------------------------------------------
     def test_ac_row_matches_local_definitions(self):
@@ -1072,11 +1410,17 @@ class FleetAnalysisTests(unittest.TestCase):
             trunc = self.write_waveform(Path(d) / "t.json", vin[:250], vout[:250])
             junk = Path(d) / "j.json"
             junk.write_text("{not json")
+            nan_vout = self.write_waveform(Path(d) / "nan.json", vin, vout[:100] + [float("nan")] + vout[101:])
+            no_vout = write_wave(Path(d) / "no_vout.json", {"v(sw)": [a / 1.8 for a in vin], "v(inp)": vin})
             wrong_supply = ok
             for label, wf in (("missing", str(Path(d) / "none.json")), ("none", None), ("short", short),
                               ("junk", str(junk))):
                 with self.subTest(label), self.assertRaises(sh.HarnessError):
                     pvt.dc_swing_row("tt", 27.0, {"artifacts": {"waveform": wf}, "status": "pass", "runtime_s": 1.0})
+            with self.assertRaisesRegex(sh.HarnessError, "non-finite waveform values"):
+                pvt.dc_swing_row("tt", 27.0, {"artifacts": {"waveform": nan_vout}, "status": "pass", "runtime_s": 1.0})
+            with self.assertRaisesRegex(sh.HarnessError, r"waveform lacks v\(out\)"):
+                pvt.dc_swing_row("tt", 27.0, {"artifacts": {"waveform": no_vout}, "status": "pass", "runtime_s": 1.0})
             with self.assertRaises(sh.HarnessError):  # sweep does not reach this corner's VDD
                 pvt.dc_swing_row("ff", 27.0, {"artifacts": {"waveform": trunc}, "status": "pass", "runtime_s": 1.0})
             with self.assertRaises(sh.HarnessError):  # 1.8 V sweep presented as the 1.98 V corner
@@ -1092,8 +1436,9 @@ class FleetAnalysisTests(unittest.TestCase):
             Path(out_dir).mkdir(parents=True, exist_ok=True)  # klt creates its outdir
             req = json.loads(Path(req_path).read_text())
             calls.append((req, bk))
-            kind = req["netlist"].split("-body")[0]  # ac / ac-iq / tran-sr / dc-swing
-            kind = {"ac": "ac", "ac-iq": "ac_iq", "tran-sr": "tran_sr", "dc-swing": "dc_swing"}[kind]
+            kind = req["netlist"].split("-body")[0]  # ac / ac-iq / tran-sr / dc-swing / icmr-<corner>[-<VDD>V]
+            kind = "icmr" if kind.startswith("icmr") else \
+                {"ac": "ac", "ac-iq": "ac_iq", "tran-sr": "tran_sr", "dc-swing": "dc_swing"}[kind]
             excl = {(e["process"], e["supply_v"]["vdd"]) for e in req.get("exclude", [])}
             units = []
             for c in req["corners"]["process"]:
@@ -1130,7 +1475,7 @@ class FleetAnalysisTests(unittest.TestCase):
         pvt.run_klt_sim = fake_klt
         try:
             pvt.run_klt_analyses(analyses, FakeKltPdk(), self.CORNERS, self.TEMPS, backend, d / "req", logs, snap,
-                                 results, errors, jobs, mode, None)
+                                 results, errors, jobs, [], mode, None)
         finally:
             pvt.run_klt_sim = real
         return results, errors, jobs, calls
@@ -1143,6 +1488,10 @@ class FleetAnalysisTests(unittest.TestCase):
             vals = {"i_vdd_a": -6e-5}
         elif kind == "tran_sr":
             vals = {"t20_rise": 1e-7, "t80_rise": 1.5e-7, "t80_fall": 5e-7, "t20_fall": 5.6e-7}
+        elif kind == "icmr":
+            vals = {"vid_mid_v": 1e-4, "vout_mid_v": 0.5 * vdd, "iq_mid_a": -6e-5, "k_mid": 1e-3}
+            for label in pvt.ICMR_CMRR_FLOORS_DB:
+                vals[f"lo_{label}"], vals[f"hi_{label}"] = 0.6, 1.3
         else:
             vals = {"vout_mid_v": 0.5 * vdd}
         return [{"name": k, "value": v} for k, v in vals.items()]
@@ -1157,11 +1506,13 @@ class FleetAnalysisTests(unittest.TestCase):
         return mock.patch.object(subprocess, "run", boom)
 
     def test_paired_campaign_accounts_for_all_45_units_without_local_sim(self):
-        with tempfile.TemporaryDirectory() as d, self._armed():
-            results, errors, jobs, calls = self._campaign(list(pvt.FLEET_ANALYSES), tmp=d)
+        with tempfile.TemporaryDirectory() as d, self._armed(), \
+                mock.patch.object(pvt, "buffer_edge_headroom") as headroom:
+            results, errors, jobs, calls = self._campaign(list(pvt.DEFAULT_ANALYSES), tmp=d)
         self.assertEqual(errors, [])
         self.assertEqual({a: len(r) for a, r in results.items()}, {a: 15 for a in pvt.FLEET_ANALYSES})
         self.assertEqual(sum(len(r) for r in results.values()), 45)
+        self.assertEqual(headroom.call_count, 0)
         self.assertEqual(len(calls), 4)  # ac-iq (Iq companion), ac, tran-sr, dc-swing
         self.assertTrue(all(bk == "batch" for _r, bk in calls))
         for a, rows in results.items():
@@ -1169,6 +1520,34 @@ class FleetAnalysisTests(unittest.TestCase):
                              set(pvt.supply_points(self.CORNERS, self.TEMPS)), a)
             self.assertTrue(all(set(r) == set(pvt.FIELDNAMES[a]) for r in rows))
         self.assertTrue(all(j["remote"]["job_id"] == "j" for j in jobs))  # remote provenance kept
+
+    def test_slew_report_lookup_uses_the_requested_point_identity(self):
+        self.CORNERS, self.TEMPS = ["tt"], [27.0000004]
+        for mode in ("paired", "cartesian"):
+            def mutate(kind, unit, mode=mode):
+                vdd = unit["supply_v"]["vdd"]
+                unit.update(process=" tt ", temperature_c="27.0000001", runtime_s=vdd)
+                if mode == "paired" or vdd == 1.98:
+                    del unit["supply_v"]
+                return unit
+
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as d:
+                results, errors, _, _ = self._campaign(["tran_sr"], mode, mutate, tmp=d)
+                expected = [1.8] if mode == "paired" else [1.62, 1.8]
+                self.assertEqual([(r["vdd_v"], r["elapsed_s"]) for r in results["tran_sr"]],
+                                 [(v, v) for v in expected])
+                self.assertEqual(errors, [] if mode == "paired" else
+                                 ["tran-sr-tt-27C-1.98V: not in the klt response"])
+
+    def test_malformed_report_identity_is_reported(self):
+        self.CORNERS, self.TEMPS = ["tt"], [27.0]
+        for fields, reason in (({"process": " "}, "empty corner"),
+                               ({"temperature_c": "inf"}, "nonfinite")):
+            with self.subTest(fields=fields), tempfile.TemporaryDirectory() as d:
+                results, errors, _, _ = self._campaign(
+                    ["tran_sr"], mutate=lambda kind, unit, fields=fields: dict(unit, **fields), tmp=d)
+                self.assertEqual(results["tran_sr"], [])
+                self.assertRegex(errors[0], f"malformed.*{reason}")
 
     def test_cartesian_result_keys_unique_for_several_supplies(self):
         with tempfile.TemporaryDirectory() as d, self._armed():
@@ -1182,6 +1561,29 @@ class FleetAnalysisTests(unittest.TestCase):
         # several supplies at the SAME process/temperature stay distinct rows
         tt27 = [r["vdd_v"] for r in results["tran_sr"] if (r["corner"], r["temp_c"]) == ("tt", 27.0)]
         self.assertEqual(sorted(tt27), [1.62, 1.8, 1.98])
+
+    def test_icmr_plan_is_one_process_per_request_in_both_supply_modes(self):
+        """The planner never groups a VDD's processes into one icmr request (the
+        fleet's 9-unit tt/sf/fs 1.8 V request stalled; see run_klt_analyses):
+        paired = one request per process at its tied VDD, cartesian = one per
+        (process, supply). A request built from a single corner (KltBenchTests)
+        cannot see a regression in this grouping."""
+        supplies = pvt.supply_values(self.CORNERS, "cartesian")
+        for mode, expected in (("paired", {(c, pvt.VDD_BY_CORNER[c]) for c in self.CORNERS}),
+                               ("cartesian", {(c, v) for c in self.CORNERS for v in supplies})):
+            with self.subTest(supply_mode=mode), tempfile.TemporaryDirectory() as d, self._armed():
+                results, errors, _jobs, calls = self._campaign(["icmr"], mode, tmp=d)
+            self.assertEqual(errors, [])
+            self.assertEqual(len(calls), len(expected))  # 5 paired / 15 cartesian requests
+            self.assertEqual({(c, v) for req, _bk in calls for c in req["corners"]["process"]
+                              for v in req["corners"]["supply_v"]["vdd"]}, expected)  # each pair once
+            for req, _bk in calls:
+                self.assertEqual(len(req["corners"]["process"]), 1)  # one process per request, never a VDD group
+                self.assertEqual(len(req["corners"]["supply_v"]["vdd"]), 1)
+                self.assertEqual(req["corners"]["temperature_c"], self.TEMPS)
+            self.assertEqual(len(results["icmr"]), len(expected) * len(self.TEMPS))  # 15 / 45 points
+            self.assertEqual({(r["corner"], r["temp_c"], r["vdd_v"]) for r in results["icmr"]},
+                             set(pvt.supply_points(self.CORNERS, self.TEMPS, mode)))
 
     def test_missing_metric_and_missing_unit_are_failures_not_zeros(self):
         def mutate(kind, u):
@@ -1236,6 +1638,9 @@ class FleetAnalysisTests(unittest.TestCase):
         self.assertTrue(all("no environment.remote" in e for e in errors))
 
     def test_capacity_refusal_is_retried_then_reported_never_run_locally(self):
+        import contextlib
+        import io
+
         attempts = []
 
         def refuse(req_path, out_dir, bk):
@@ -1250,21 +1655,49 @@ class FleetAnalysisTests(unittest.TestCase):
                 (dd / "snap").mkdir()
                 (dd / "logs").mkdir()
                 results, errors, jobs = {"ac": []}, [], []
-                pvt.run_klt_analyses(["ac"], FakeKltPdk(), self.CORNERS, self.TEMPS, "batch", dd / "req",
-                                     dd / "logs", dd / "snap", results, errors, jobs)
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    pvt.run_klt_analyses(["ac"], FakeKltPdk(), self.CORNERS, self.TEMPS, "batch", dd / "req",
+                                         dd / "logs", dd / "snap", results, errors, jobs, [])
         finally:
             pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = saved
         self.assertEqual(attempts, ["batch"] * 6)  # ac-iq and ac, 1 try + 2 retries each
         self.assertEqual(results["ac"], [])
         self.assertIn("BATCH_MAX_CONCURRENT_INSTANCES", errors[0])
+        # every wait is announced (issue #395): tag + retry count + duration, both requests
+        self.assertEqual(err.getvalue().count("fleet at capacity"), 4)
+        self.assertIn("ac-iq: fleet at capacity, retry 1/2 in 0s", err.getvalue())
+        self.assertIn("ac: fleet at capacity, retry 2/2 in 0s", err.getvalue())
 
-    def test_local_ngspice_is_forbidden_for_a_batch_fleet_campaign(self):
-        pvt.LOCAL_SIM_FORBIDDEN[0] = True
+    def test_unrelated_submit_error_surfaces_on_first_attempt(self):
+        import contextlib
+        import io
+
+        attempts = []
+
+        def fail(req_path, out_dir, bk):
+            attempts.append(bk)
+            raise sh.HarnessError("klt sim died for an unrelated reason")
+
+        saved = (pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S)
+        pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = fail, 2, 0
         try:
-            with self.assertRaises(sh.HarnessError):
-                pvt.run_ngspice("ngspice", "* deck", Path("/nonexistent"), Path("/nonexistent/log"))
+            with tempfile.TemporaryDirectory() as d, self._armed():
+                dd = Path(d)
+                (dd / "snap").mkdir()
+                (dd / "logs").mkdir()
+                results, errors, jobs = {"ac": []}, [], []
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    pvt.run_klt_analyses(["ac"], FakeKltPdk(), self.CORNERS, self.TEMPS, "batch", dd / "req",
+                                         dd / "logs", dd / "snap", results, errors, jobs, [])
         finally:
-            pvt.LOCAL_SIM_FORBIDDEN[0] = False
+            pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = saved
+        self.assertEqual(attempts, ["batch"] * 2)  # one attempt per request, no retries
+        self.assertEqual(results["ac"], [])
+        self.assertEqual(len(errors), 2)
+        self.assertTrue(all("unrelated reason" in e for e in errors))
+        self.assertNotIn("fleet at capacity", err.getvalue())
 
     def test_cli_fleet_and_netlist_flags(self):
         # issue #163: the default backend depends on $KLT_SIM_BACKEND -- pin it unset
@@ -1274,49 +1707,118 @@ class FleetAnalysisTests(unittest.TestCase):
             a = pvt.parse_args(["--fleet", "--netlist", "/x/cand.spice"])
             self.assertEqual((a.fleet, a.netlist), (True, "/x/cand.spice"))
 
-    def test_end_to_end_fleet_record_with_selected_netlist(self):
-        """main(): --fleet --netlist writes a 45-unit record, snapshots the INPUT netlist, leaves the
-        canonical design untouched and never starts a local simulator."""
-        import hashlib
-        from unittest import mock
-
-        canon = pvt.DESIGN_NETLIST
-        canon_hash = hashlib.sha256(canon.read_bytes()).hexdigest()
+    def _run_fleet_main(self, root, argv, run_klt):
+        from contextlib import ExitStack
 
         class Pdk:
             matches_pin, variant, root, installed_commit = True, "sky130A", Path("/pdk"), "abc"
             pin = {"open_pdks_commit": "abc"}
             own_pin = {"rc_corner": {"choice": "typical"}}
 
+        with ExitStack() as stack:
+            for patch in fake_artifact_patches(root):
+                stack.enter_context(patch)
+            stack.enter_context(self._armed())
+            stack.enter_context(mock.patch.multiple(
+                pvt, REPO_ROOT=root, RECORDS_DIR=root / "records", SNAPSHOT_DIR=root / "snaps",
+                resolve_pdk=Pdk, klt_available=lambda: "/bin/klt", klt_version=lambda: "klt-test",
+                git_sha=lambda _r: "abc1234", run_klt_sim=run_klt,
+            ))
+            return pvt.main(argv)
+
+    def test_each_campaign_grades_only_its_own_slew_measurement(self):
+        argv = ["--analyses", "tran_sr", "--corners", "tt", "--temps", "27", "--backend", "batch"]
+        with tempfile.TemporaryDirectory() as d:
+            fake_klt = self._fake_klt(d)
+            for status in ("fail", "pass"):
+                def graded_report(req_path, out_dir, backend, status=status):
+                    report = fake_klt(req_path, out_dir, backend)
+                    report["status"] = report["corners"][0]["status"] = status
+                    report["measurements"] = [
+                        {"name": "sr_rise_v_per_us", "spec_row": "slew_rate", "status": status},
+                    ]
+                    return report
+
+                with self.subTest(status=status):
+                    root = Path(d) / status
+                    self.assertEqual(self._run_fleet_main(root, argv, graded_report), 0)
+                    record = json.loads(next((root / "records").glob("*.json")).read_text())
+                    self.assertEqual(len(record["klt_jobs"]), 1)
+                    self.assertEqual(record["matrix"]["n_runs"], 1)
+                    row = record["spec_row_grading"]["rows"]["slew_rate"]
+                    self.assertEqual((row["graded_measurement_points"], row["status"]), (1, status))
+
+    @staticmethod
+    def _slew_card(vdd):
+        """The sr_fall_v_per_us card klt grades for the mocked tran-sr crossings: exactly
+        the value tran_sr_row() computes from them, so the two paths agree."""
+        vals = {m["name"]: m["value"] for m in FleetAnalysisTests._measurements("tran_sr", vdd)}
+        return pvt.tran_sr_row("tt", 27.0, {"values": vals, "status": "pass", "runtime_s": 1.5}, vdd)["sr_fall_v_per_us"]
+
+    def test_campaign_grading_joins_by_supply_and_names_the_worst_supply(self):
+        """Issue #425: main() hands spec_row_grading the campaign's supply mode and axis.
+        A multi-supply cartesian run grades each supply of one (corner, temp) against its
+        own row (the supply-blind join reported a 67 % delta on exact agreement) and names
+        a worst point with its voltage; one supply per corner keeps the `corner/tempC` label."""
+        def with_slew_card(scale_by_vdd):
+            def mutate(kind, unit):
+                vdd = unit["supply_v"]["vdd"]
+                unit["measurements"].append(
+                    {"name": "sr_fall_v_per_us", "value": self._slew_card(vdd) * scale_by_vdd.get(vdd, 1.0)})
+                return unit
+            return mutate
+
+        base = ["--analyses", "tran_sr", "--corners", "tt", "--temps", "27", "--backend", "batch"]
+        cases = [  # (argv tail, klt card scaled by vdd, expected (points, max_rel_delta, at))
+            (["--supply-mode", "cartesian", "--supplies", "1.62,1.98"], {}, (2, 0.0, None)),
+            (["--supply-mode", "cartesian", "--supplies", "1.98,1.62"], {}, (2, 0.0, None)),
+            (["--supply-mode", "cartesian", "--supplies", "1.62,1.98"], {1.62: 1.2}, (2, 1 / 6, "tt/27C/1.62V")),
+            (["--supply-mode", "cartesian", "--supplies", "1.62,1.98"], {1.98: 1.2}, (2, 1 / 6, "tt/27C/1.98V")),
+            (["--supply-mode", "cartesian", "--supplies", "1.800001,1.800002"], {1.800001: 1.2},
+             (2, 1 / 6, "tt/27C/1.800001V")),
+            (["--supply-mode", "cartesian", "--supplies", "1.800001,1.800002"], {1.800002: 1.2},
+             (2, 1 / 6, "tt/27C/1.800002V")),
+            (["--supply-mode", "cartesian", "--supplies", "1.8"], {1.8: 1.2}, (1, 1 / 6, "tt/27C")),
+            (["--supply-mode", "cartesian"], {1.62: 1.2}, (3, 1 / 6, "tt/27C/1.62V")),  # default axis 1.62/1.8/1.98
+            (["--supply-mode", "paired"], {1.8: 1.2}, (1, 1 / 6, "tt/27C")),
+        ]
+        for tail, scale, (points, delta, at) in cases:
+            with self.subTest(argv=tail, scale=scale), tempfile.TemporaryDirectory() as d:
+                root = Path(d) / "repo"
+                rc = self._run_fleet_main(root, base + tail, self._fake_klt(d, mutate=with_slew_card(scale)))
+                self.assertEqual(rc, 0)
+                rec = json.loads(next((root / "records").glob("*.json")).read_text())
+                self.assertEqual(rec["errors"], [])
+                [chk] = rec["spec_row_grading"]["klt_vs_python"]
+                self.assertEqual(chk["measurement"], "sr_fall_v_per_us")
+                self.assertEqual((chk["points"], chk["at"]), (points, at))
+                self.assertAlmostEqual(chk["max_rel_delta"], delta)
+                self.assertIs(chk["agrees"], delta == 0)
+                self.assertIs(rec["spec_row_grading"]["klt_vs_python_agrees"], delta == 0)
+
+    def test_end_to_end_fleet_record_with_selected_netlist(self):
+        """main(): the default invocation (--netlist, no --fleet) writes a 45-unit
+        record via klt sim, snapshots the INPUT netlist, leaves the canonical
+        design untouched and never starts a local simulator (issue #278)."""
+        import hashlib
+
+        canon = pvt.DESIGN_NETLIST
+        canon_hash = hashlib.sha256(canon.read_bytes()).hexdigest()
         with tempfile.TemporaryDirectory() as d:
             root = Path(d) / "repo"
             (root / "cand").mkdir(parents=True)
             cand = root / "cand" / "candidate.spice"
             cand.write_text("* candidate netlist, not the canonical design\n")
-            records, snaps = root / "records", root / "snaps"
-            patches = [
-                *fake_artifact_patches(root), mock.patch.object(pvt, "REPO_ROOT", root), mock.patch.object(pvt, "RECORDS_DIR", records),
-                mock.patch.object(pvt, "SNAPSHOT_DIR", snaps), mock.patch.object(pvt, "resolve_pdk", lambda: Pdk()),
-                mock.patch.object(pvt, "klt_available", lambda: "/bin/klt"),
-                mock.patch.object(pvt, "klt_version", lambda: "klt-test"), mock.patch.object(pvt, "git_sha", lambda _r: "abc1234"),
-                mock.patch.object(pvt, "run_klt_sim", self._fake_klt(Path(d))),
-                mock.patch.object(pvt, "first_line", lambda *_a, **_k: self.fail("ngspice version probed")),
-                mock.patch.object(pvt, "ACTIVE_DUT", [canon]),
-            ]
-            (Path(d) / "dummy").mkdir()
-            with self._armed():
-                for p in patches:
-                    p.start()
-                try:
-                    rc = pvt.main(["--fleet", "--netlist", str(cand), "--backend", "batch"])
-                finally:
-                    mock.patch.stopall()
-                    pvt.LOCAL_SIM_FORBIDDEN[0] = False
+            records = root / "records"
+            rc = self._run_fleet_main(root, ["--netlist", str(cand), "--backend", "batch"], self._fake_klt(d))
             self.assertEqual(rc, 0)
             rec = json.loads(next(records.glob("*.json")).read_text())
             self.assertEqual(rec["matrix"]["n_failed"], 0)
             self.assertEqual(rec["matrix"]["n_runs"], 45)
+            self.assertEqual(rec["matrix"]["execution"]["klt_analyses"], list(pvt.FLEET_ANALYSES))
             self.assertEqual(rec["matrix"]["execution"]["local_ngspice_analyses"], [])
+            self.assertIs(rec["matrix"]["execution"]["fleet_flag"], False)
+            self.assertEqual(rec["matrix"]["execution"]["backend"], "batch")
             self.assertEqual(rec["matrix"]["execution"]["solver_settings"]["policy"], "DR-006")
             self.assertEqual(rec["tools"]["ngspice"], "not invoked (klt/fleet execution)")
             self.assertEqual(rec["dut"]["sha256"], "sha256:" + hashlib.sha256(cand.read_bytes()).hexdigest())
@@ -1391,7 +1893,7 @@ class SwingFixcmTests(unittest.TestCase):
         self.assertEqual(req["analysis"], klt_request("dc_swing")[0]["analysis"])  # same 0..VDD grid as dc_swing
         self.assertTrue(req["options"]["waveforms"] and req["options"]["keep_artifacts"])
         self.assertEqual(req["backend"], "batch")
-        self.assertEqual(req["batch"]["runner_version_check"], pvt.RUNNER_VERSION_CHECK[0])
+        self.assertEqual(req["batch"]["runner_version_check"], "warn")  # the --batch-runner-check default
         self.assertTrue(all("spice" in m and "expr" not in m for m in req["measurements"]))  # klt 0.5.0 runner
         keep = {(c, v) for c in req["corners"]["process"] for v in req["corners"]["supply_v"]["vdd"]}
         for ex in req["exclude"]:
@@ -1629,7 +2131,7 @@ class SwingFixcmTests(unittest.TestCase):
         with mock.patch.object(pvt, "run_klt_sim", self._fake_klt(d, **kw)), \
                 FleetAnalysisTests._armed(self):
             pvt.run_klt_analyses(analyses, FakeKltPdk(), list(pvt.DEFAULT_CORNERS), [-40.0, 27.0, 125.0], "batch",
-                                 d / "req", d / "logs", d / "snap", results, errors, jobs)
+                                 d / "req", d / "logs", d / "snap", results, errors, jobs, [])
         return results, errors, jobs
 
     def test_campaign_rows_and_buffer_headroom_without_local_sim(self):
@@ -1641,6 +2143,14 @@ class SwingFixcmTests(unittest.TestCase):
         self.assertEqual(len(results["swing_fixcm"]), 15)
         self.assertTrue(all(set(r) == set(pvt.FIELDNAMES["swing_fixcm"]) for r in results["swing_fixcm"]))
         self.assertEqual([j["remote"]["job_id"] for j in jobs], ["j-swing-fixcm"])
+
+    def test_buffer_headroom_failure_preserves_dc_swing_rows(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(pvt, "SWING_POINTS", 60), \
+                mock.patch.object(pvt, "buffer_edge_headroom", side_effect=sh.HarnessError("unavailable")) as headroom:
+            results, errors, _jobs = self._campaign(d, ["dc_swing", "swing_fixcm"])
+        self.assertEqual(headroom.call_count, 15)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(results["dc_swing"]), 15)
 
     def test_campaign_failures_are_errors_and_no_remote_is_refused(self):
         from unittest import mock
@@ -1683,7 +2193,6 @@ class SwingFixcmTests(unittest.TestCase):
                 mock.patch.object(pvt, "klt_version", lambda: "klt-test"),
                 mock.patch.object(pvt, "git_sha", lambda _r: "abc1234"),
                 mock.patch.object(pvt, "run_klt_sim", self._fake_klt(Path(d))),
-                mock.patch.object(pvt, "ACTIVE_DUT", [pvt.DESIGN_NETLIST]),
                 mock.patch.object(pvt, "SWING_POINTS", 60),
             ]
             cand = root / "dut.spice"
@@ -1692,11 +2201,10 @@ class SwingFixcmTests(unittest.TestCase):
                 for p in patches:
                     p.start()
                 try:
-                    rc = pvt.main(["--fleet", "--backend", "batch", "--analyses", "dc_swing,swing_fixcm",
-                                   "--netlist", str(cand)])
+                    rc = pvt.main(["--backend", "batch", "--analyses", "dc_swing,swing_fixcm",
+                                   "--temps=-40,27.0000004,125", "--netlist", str(cand)])
                 finally:
                     mock.patch.stopall()
-                    pvt.LOCAL_SIM_FORBIDDEN[0] = False
             self.assertEqual(rc, 0)
             rec = json.loads(next(records.glob("*.json")).read_text())
             rows = list(csv.DictReader((records / Path(rec["links"]["swing_fixcm_csv"]).name).open()))
@@ -1710,7 +2218,11 @@ class SwingFixcmTests(unittest.TestCase):
         self.assertEqual((cmp_["points"], cmp_["unmatched"]), (15, []))
         # the mocked follower clips 0.25 V from each rail, the mocked output stage only 0.1 V from it
         self.assertEqual(cmp_["summary"], {"low: input_cm (inconclusive)": 15, "high: input_cm (inconclusive)": 15})
-        self.assertIsNotNone(cmp_["table"][0]["low"]["buffer_headroom"])
+        for point in cmp_["table"]:
+            for side in ("low", "high"):
+                edge = point[side]
+                self.assertEqual(edge["buffer_headroom"]["vout_v"], edge["buffer_edge_v"])
+            self.assertIn(point["temp_c"], rec["matrix"]["temps_c"])
 
 
 class EffectiveBackendTests(unittest.TestCase):
@@ -1734,213 +2246,6 @@ class EffectiveBackendTests(unittest.TestCase):
         self.assertEqual(self.backend(["--backend", "batch"], env="local"), "batch")
         self.assertEqual(self.backend(["--backend", "local"], env="batch"), "local")
 
-
-class BatchLocalGridRefusalTests(unittest.TestCase):
-    """Issue #163: on the effective batch backend, a request needing more than
-    one local ngspice execution unit (local analyses x supply points) exits
-    non-zero before any tool/PDK check, simulator/version probe, klt submission
-    or record/snapshot allocation. Every later stage is armed to fail the test."""
-
-    def refuse(self, argv, env=None):
-        import contextlib
-        import io
-        import subprocess as sp
-        from unittest import mock
-
-        def fail(stage):
-            def _fail(*a, **k):
-                raise AssertionError(f"{stage} reached despite the refusal")
-            return _fail
-
-        with tempfile.TemporaryDirectory() as d:
-            records, snaps = Path(d) / "records", Path(d) / "snaps"
-            records.mkdir()
-            snaps.mkdir()
-            err = io.StringIO()
-            with klt_backend_env(env), \
-                    mock.patch.object(sp, "run", fail("local subprocess")), \
-                    mock.patch.object(pvt, "resolve_pdk", fail("PDK resolution")), \
-                    mock.patch.object(pvt, "klt_available", fail("klt probe")), \
-                    mock.patch.object(pvt, "first_line", fail("tool version probe")), \
-                    mock.patch.object(pvt, "allocate_record_id", fail("record allocation")), \
-                    mock.patch.object(pvt, "run_klt_sim", fail("klt submission")), \
-                    mock.patch.object(pvt, "RECORDS_DIR", records), \
-                    mock.patch.object(pvt, "SNAPSHOT_DIR", snaps), \
-                    contextlib.redirect_stderr(err):
-                rc = pvt.main(list(argv))
-            self.assertEqual(list(records.iterdir()), [], "refusal wrote record files")
-            self.assertEqual(list(snaps.iterdir()), [], "refusal wrote snapshots")
-        self.assertNotEqual(rc, 0)
-        return err.getvalue()
-
-    def test_default_campaign_refuses_naming_45_units_and_the_fleet_escape(self):
-        err = self.refuse([])
-        self.assertIn("45 local ngspice unit", err)
-        self.assertIn("'--fleet --backend batch'", err)
-
-    def test_env_batch_refuses_identically(self):
-        err = self.refuse([], env="batch")
-        self.assertIn("45 local ngspice unit", err)
-
-    def test_cli_batch_beats_env_local(self):
-        err = self.refuse(["--backend", "batch"], env="local")
-        self.assertIn("'--fleet --backend batch'", err)
-
-    def test_two_local_analyses_at_one_supply_point_are_two_units(self):
-        err = self.refuse(["--corners", "tt", "--temps", "27", "--analyses", "ac,tran_sr"])
-        self.assertIn("2 local ngspice unit", err)
-        self.assertIn("2 local analysis(es) x 1 supply point", err)
-
-    def test_repeated_analysis_entries_are_not_deduplicated(self):
-        err = self.refuse(["--corners", "tt", "--temps", "27", "--analyses", "ac,ac"])
-        self.assertIn("2 local ngspice unit", err)
-
-    def test_two_cartesian_supplies_at_one_point_are_two_units(self):
-        err = self.refuse(["--corners", "tt", "--temps", "27", "--analyses", "ac",
-                           "--supply-mode", "cartesian", "--supplies", "1.62,1.98"])
-        self.assertIn("2 local ngspice unit", err)
-        self.assertIn("1 local analysis(es) x 2 supply point", err)
-
-    def test_unknown_analysis_still_reports_the_pre_guard_error(self):
-        err = self.refuse(["--corners", "tt", "--temps", "27", "--analyses", "ac,bogus"])
-        self.assertIn("unknown analysis 'bogus'", err)
-        self.assertNotIn("--fleet --backend batch", err)
-
-    def test_duplicate_supply_tuple_still_reports_the_pre_guard_error(self):
-        err = self.refuse(["--corners", "tt,tt", "--temps", "27", "--analyses", "ac"])
-        self.assertIn("duplicate (process, temperature, supply) tuple", err)
-        self.assertNotIn("--fleet --backend batch", err)
-
-
-class LocalExecutionAllowanceTests(unittest.TestCase):
-    """Issue #163: what the batch guard lets through -- exactly one local unit,
-    an explicit local backend of any grid size, an env-selected local backend,
-    mixed local+klt selections (remote work does not consume the local
-    allowance) and the zero-local-unit --fleet / klt-only paths -- with the
-    unchanged record schema, and no routing state leaking between main() calls."""
-
-    NGSPICE_OUT = ("iq_a=1e-5\npq_w=1e-5\ngain_dc_db=60\ngbw_hz=1e6\nphase_at_gbw_rad=-2\n"
-                   "sr_rise_s=1e-8\nsr_fall_s=1e-8\n")
-
-    class LocalPdk(FakePdk):
-        variant = "sky130A"
-        matches_pin, root, installed_commit = True, Path("/pdk"), "abc"
-        pin = {"open_pdks_commit": "abc"}
-        own_pin = {"rc_corner": {"choice": "typical"}}
-
-    def run_main(self, argv, env=None):
-        """main() to completion against mocked local/klt runners and temporary
-        record/snapshot dirs; returns (rc, record, local_decks, klt_campaigns)."""
-        import contextlib
-        import io
-        from unittest import mock
-
-        local_decks, klt_campaigns = [], []
-
-        def fake_ngspice(_ngspice, deck_text, _workdir, _log_path, timeout_s=120):
-            local_decks.append(deck_text)
-            return self.NGSPICE_OUT, 0.1
-
-        def fake_klt_campaign(analyses, pdk, corners, temps, backend, req_dir, log_dir,
-                              snapshot_run_dir, results, errors, klt_jobs,
-                              supply_mode=pvt.DEFAULT_SUPPLY_MODE, supplies=None):
-            klt_campaigns.append((list(analyses), backend))
-            klt_jobs.append({"remote": {"job_id": f"j-{len(klt_campaigns)}"}, "backend": backend})
-
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d) / "repo"
-            records, snaps = root / "records", root / "snaps"
-            records.mkdir(parents=True)
-            snaps.mkdir(parents=True)
-            out = io.StringIO()
-            patches = [
-                *fake_artifact_patches(root), mock.patch.object(pvt, "REPO_ROOT", root),
-                mock.patch.object(pvt, "RECORDS_DIR", records),
-                mock.patch.object(pvt, "SNAPSHOT_DIR", snaps),
-                mock.patch.object(pvt, "resolve_pdk", lambda: self.LocalPdk()),
-                mock.patch.object(pvt, "klt_available", lambda: "/bin/klt"),
-                mock.patch.object(pvt, "klt_version", lambda: "klt-test"),
-                mock.patch.object(pvt, "git_sha", lambda _r: "abc1234"),
-                mock.patch.object(pvt, "first_line", lambda *a, **k: "fake-ngspice v42"),
-                mock.patch.object(pvt.shutil, "which", lambda n: f"/bin/{n}"),
-                mock.patch.object(pvt, "run_ngspice", fake_ngspice),
-                mock.patch.object(pvt, "run_klt_analyses", fake_klt_campaign),
-                mock.patch.object(pvt, "ACTIVE_DUT", [pvt.DESIGN_NETLIST]),
-            ]
-            with klt_backend_env(env):
-                for p in patches:
-                    p.start()
-                try:
-                    with contextlib.redirect_stderr(out), contextlib.redirect_stdout(out):
-                        rc = pvt.main(list(argv))
-                finally:
-                    mock.patch.stopall()
-            recs = list(records.glob("*.json"))
-            rec = json.loads(recs[0].read_text()) if recs else None
-        return rc, rec, local_decks, klt_campaigns
-
-    def test_single_unit_probe_runs_locally_on_batch(self):
-        rc, rec, decks, klt = self.run_main(["--corners", "tt", "--temps", "27", "--analyses", "ac"])
-        self.assertEqual((rc, len(decks), klt), (0, 1, []))
-        self.assertEqual(rec["matrix"]["execution"]["local_ngspice_analyses"], ["ac"])
-        self.assertEqual(rec["matrix"]["n_runs"], 1)
-        self.assertIsNone(rec["matrix"]["execution"]["backend"])
-        self.assertEqual(rec["tools"]["ngspice"], "fake-ngspice v42")
-        self.assertIn("ac_csv", rec["links"])
-
-    def test_explicit_local_backend_runs_any_grid(self):
-        rc, rec, decks, klt = self.run_main(["--backend", "local", "--corners", "tt,ss",
-                                             "--temps", "27", "--analyses", "ac,tran_sr"])
-        self.assertEqual((rc, klt), (0, []))
-        self.assertEqual(len(decks), 4)  # 2 local analyses x 2 supply points
-        self.assertEqual(rec["matrix"]["execution"]["local_ngspice_analyses"], ["ac", "tran_sr"])
-
-    def test_env_selected_local_preserves_the_full_local_campaign(self):
-        rc, rec, decks, klt = self.run_main(["--analyses", "ac,tran_sr"], env="local")
-        self.assertEqual((rc, klt), (0, []))
-        self.assertEqual(len(decks), 30)  # 2 local analyses x 15 supply points, no refusal
-        self.assertEqual(rec["matrix"]["n_runs"], 30)
-        self.assertEqual(rec["matrix"]["execution"]["local_ngspice_analyses"], ["ac", "tran_sr"])
-
-    def test_mixed_selection_counts_only_the_local_portion(self):
-        rc, rec, decks, klt = self.run_main(["--corners", "tt", "--temps", "27",
-                                             "--analyses", "ac,icmr"])
-        self.assertEqual(rc, 0)
-        self.assertEqual(len(decks), 1)  # one local unit allowed on batch
-        self.assertEqual(klt, [(["icmr"], "batch")])  # remote work is not constrained
-        self.assertEqual(rec["matrix"]["execution"]["backend"], "batch")
-        self.assertEqual(rec["matrix"]["execution"]["local_ngspice_analyses"], ["ac"])
-        self.assertEqual([j["backend"] for j in rec["klt_jobs"]], ["batch"])
-
-    def test_klt_only_selection_is_never_rejected(self):
-        rc, rec, decks, klt = self.run_main(["--analyses", "icmr,cmrr,tran_step"])
-        self.assertEqual((rc, decks, rec["matrix"]["n_failed"]), (0, [], 0))
-        self.assertEqual(klt, [(["icmr", "cmrr", "tran_step"], "batch")])
-
-    def test_fleet_counts_zero_local_units(self):
-        rc, rec, decks, klt = self.run_main(["--fleet", "--backend", "batch"])
-        self.assertEqual((rc, decks), (0, []))
-        self.assertEqual(klt, [(["ac", "tran_sr", "dc_swing"], "batch")])
-        self.assertEqual(rec["matrix"]["execution"]["local_ngspice_analyses"], [])
-        self.assertEqual(rec["tools"]["ngspice"], "not invoked (klt/fleet execution)")
-
-    def test_consecutive_main_calls_leave_no_routing_state_stuck(self):
-        # fleet/batch sets LOCAL_SIM_FORBIDDEN for its own run; each later call
-        # must re-derive the flag and the backend from its own argv/environment.
-        self.addCleanup(pvt.LOCAL_SIM_FORBIDDEN.__setitem__, 0, False)
-        rc0, _r0, decks0, klt0 = self.run_main(["--fleet", "--backend", "batch",
-                                                "--corners", "tt", "--temps", "27"])
-        self.assertEqual((rc0, decks0), (0, []))
-        self.assertEqual(klt0, [(["ac", "tran_sr", "dc_swing"], "batch")])
-        self.assertTrue(pvt.LOCAL_SIM_FORBIDDEN[0])  # left set, as the fleet run does today
-        rc1, _r1, decks1, _k1 = self.run_main(["--corners", "tt", "--temps", "27", "--analyses", "ac"])
-        self.assertEqual((rc1, len(decks1)), (0, 1))  # one-unit probe not poisoned by the fleet call
-        self.assertFalse(pvt.LOCAL_SIM_FORBIDDEN[0])
-        rc2, _r2, decks2, _k2 = self.run_main(["--backend", "local", "--corners", "tt,ss",
-                                               "--temps", "27", "--analyses", "ac"])
-        self.assertEqual((rc2, len(decks2)), (0, 2))
-        pvt.LOCAL_SIM_FORBIDDEN[0] = False
-
     def test_check_env_reports_the_effective_backend_and_precedence(self):
         import contextlib
         import io
@@ -1959,6 +2264,260 @@ class LocalExecutionAllowanceTests(unittest.TestCase):
         self.assertIn("klt sim backend: local", text)
         self.assertIn("KLT_SIM_BACKEND='batch'", text)
         self.assertIn("--backend", text)
+
+    def test_check_env_fails_when_klt_is_missing(self):
+        import contextlib
+        import io
+        from unittest import mock
+
+        out = io.StringIO()
+        with mock.patch.object(pvt, "report_tool_status", lambda: 0), \
+                mock.patch.object(pvt, "report_pdk", lambda resolve, corners, label: (0, None)), \
+                mock.patch.object(pvt, "klt_available", lambda: None), \
+                contextlib.redirect_stdout(out):
+            rc = pvt.check_env()
+        self.assertNotEqual(rc, 0)  # klt is required for every analysis now (issue #278)
+        self.assertIn("klt     : MISSING", out.getvalue())
+
+
+class PreValidationTests(unittest.TestCase):
+    """Analysis-name and supply-tuple validation errors exit non-zero before
+    any tool/PDK check, klt probe, record/snapshot allocation or klt
+    submission. Every later stage is armed to fail the test."""
+
+    def refuse(self, argv, env=None):
+        import contextlib
+        import io
+        from unittest import mock
+
+        def fail(stage):
+            def _fail(*a, **k):
+                raise AssertionError(f"{stage} reached despite the refusal")
+            return _fail
+
+        with tempfile.TemporaryDirectory() as d:
+            records, snaps = Path(d) / "records", Path(d) / "snaps"
+            records.mkdir()
+            snaps.mkdir()
+            err = io.StringIO()
+            with klt_backend_env(env), \
+                    mock.patch.object(pvt, "resolve_pdk", fail("PDK resolution")), \
+                    mock.patch.object(pvt, "klt_available", fail("klt probe")), \
+                    mock.patch.object(pvt, "allocate_record_id", fail("record allocation")), \
+                    mock.patch.object(pvt, "run_klt_sim", fail("klt submission")), \
+                    mock.patch.object(pvt, "RECORDS_DIR", records), \
+                    mock.patch.object(pvt, "SNAPSHOT_DIR", snaps), \
+                    contextlib.redirect_stderr(err):
+                rc = pvt.main(list(argv))
+            self.assertEqual(list(records.iterdir()), [], "refusal wrote record files")
+            self.assertEqual(list(snaps.iterdir()), [], "refusal wrote snapshots")
+        self.assertNotEqual(rc, 0)
+        return err.getvalue()
+
+    def test_unknown_analysis_still_reports_the_pre_guard_error(self):
+        err = self.refuse(["--corners", "tt", "--temps", "27", "--analyses", "ac,bogus"])
+        self.assertIn("unknown analysis 'bogus'", err)
+
+    def test_duplicate_supply_tuple_still_reports_the_pre_guard_error(self):
+        err = self.refuse(["--corners", "tt,tt", "--temps", "27", "--analyses", "ac"])
+        self.assertIn("duplicate (process, temperature, supply) tuple", err)
+
+    def test_requested_temperatures_must_form_distinct_finite_keys(self):
+        for temps, message in (("27,27.0000004", "duplicate"), ("nan", "nonfinite")):
+            with self.subTest(temps=temps):
+                self.assertIn(message, self.refuse(["--corners", "tt", "--temps", temps]))
+
+
+class DefaultKltDispatchTests(unittest.TestCase):
+    """Issue #278: without --fleet, the default analyses dispatch ac,tran_sr,dc_swing
+    through `klt sim` on the resolved backend; --fleet stays accepted as a no-op."""
+
+    class Pdk(FakePdk):
+        variant = "sky130A"
+        matches_pin, root, installed_commit = True, Path("/pdk"), "abc"
+        pin = {"open_pdks_commit": "abc"}
+        own_pin = {"rc_corner": {"choice": "typical"}}
+
+    def run_main(self, argv, env=None, icmr_rows=(), *, root=None):
+        """main() to completion against a mocked klt campaign and temporary
+        record/snapshot dirs; returns (rc, record, klt_campaigns, configs, snapshot)."""
+        import contextlib
+        import io
+        from unittest import mock
+
+        klt_campaigns, configs = [], []
+
+        def fake_klt_campaign(analyses, pdk, corners, temps, backend, req_dir, log_dir,
+                              snapshot_run_dir, results, errors, klt_jobs, klt_reports,
+                              supply_mode=pvt.DEFAULT_SUPPLY_MODE, supplies=None, *, config):
+            klt_campaigns.append((list(analyses), backend))
+            configs.append(config)
+            klt_jobs.append({"remote": {"job_id": f"j-{len(klt_campaigns)}"}, "backend": backend})
+            if "icmr" in results:
+                results["icmr"].extend(icmr_rows)
+            return {}
+
+        with tempfile.TemporaryDirectory() as d:
+            if root is None:
+                root = Path(d) / "repo"
+            records, snaps = root / "records", root / "snaps"
+            records.mkdir(parents=True)
+            snaps.mkdir(parents=True)
+            out = io.StringIO()
+            patches = [
+                *fake_artifact_patches(root), mock.patch.object(pvt, "REPO_ROOT", root),
+                mock.patch.object(pvt, "RECORDS_DIR", records),
+                mock.patch.object(pvt, "SNAPSHOT_DIR", snaps),
+                mock.patch.object(pvt, "resolve_pdk", lambda: self.Pdk()),
+                mock.patch.object(pvt, "klt_available", lambda: "/bin/klt"),
+                mock.patch.object(pvt, "klt_version", lambda: "klt-test"),
+                mock.patch.object(pvt, "git_sha", lambda _r: "abc1234"),
+                mock.patch.object(pvt, "run_klt_analyses", fake_klt_campaign),
+            ]
+            with klt_backend_env(env):
+                for p in patches:
+                    p.start()
+                try:
+                    with contextlib.redirect_stderr(out), contextlib.redirect_stdout(out):
+                        rc = pvt.main(list(argv))
+                finally:
+                    mock.patch.stopall()
+            recs = list(records.glob("*.json"))
+            rec = json.loads(recs[0].read_text()) if recs else None
+            snapshot = root / rec["dut"]["snapshot_path"] if rec else None
+        return rc, rec, klt_campaigns, configs, snapshot
+
+    def test_icmr_presence_uses_normalized_keys_in_grid_order(self):
+        # Narrow ICMR windows exercise the second phase without a simulation.
+        point = {"corner": "tt", "temp_c": 27.0, "icmr_low_v": 0.89, "icmr_high_v": 0.90}
+        rows = [dict(point, temp_c=27.0000004, vdd_v=1.80000051), dict(point, corner=" tt ", vdd_v=1.98000049),
+                dict(point, temp_c=float("inf"), vdd_v=1.62)]
+        args = ["--analyses", "icmr,tran_sr_icmr", "--corners", "tt", "--temps", "27.0000004",
+                "--supply-mode", "cartesian", "--supplies", "1.80000049,1.98,1.62"]
+        rc, rec, *_ = self.run_main(args, icmr_rows=rows)
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(rec["errors"]), 2)
+        self.assertRegex(rec["errors"][0], "malformed icmr row 3.*nonfinite")
+        self.assertEqual(rec["errors"][1], "tran_sr_icmr: no icmr row (failed or absent) for "
+                         "tt/27C/1.62V, tt/27C/1.8V -- skipped")
+
+    def test_icmr_slew_report_lookup_normalizes_requested_temperature(self):
+        submitted = {}
+
+        def report(req_path, out_dir, backend):
+            corners = json.loads(req_path.read_text())["corners"]
+            [vdd] = corners["supply_v"]["vdd"]
+            submitted[vdd] = corners["temperature_c"]
+            wave = write_wave(out_dir.parent / f"wave-{vdd}.json", follower_wave(0.7, 1.2, vdd=vdd))
+            unit = {"process": " tt ", "temperature_c": 27.0, "status": "pass",
+                    "artifacts": {"waveform": wave}}
+            if vdd != 1.98:
+                unit["supply_v"] = {"vdd": vdd}
+            return {"corners": [unit]}
+
+        rows = [{"corner": "tt", "temp_c": 27.0000004, "vdd_v": v, "icmr_low_v": 0.6, "icmr_high_v": 1.4}
+                for v in (1.62, 1.8, 1.98)]
+        rows[0].update(icmr_low_v=0.89, icmr_high_v=0.90)  # unusable step still produces a CSV row
+        args = ["--analyses", "icmr,tran_sr_icmr", "--backend", "local", "--corners", "tt",
+                "--temps", "27.0000004", "--supply-mode", "cartesian"]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(pvt, "run_klt_sim", report):
+            root = Path(d)
+            rc, rec, *_ = self.run_main(args, icmr_rows=rows, root=root)
+            csv_path = root / "records" / Path(rec["links"]["tran_sr_icmr_csv"]).name
+            with csv_path.open(newline="") as f:
+                slew_rows = list(csv.DictReader(f))
+        self.assertEqual(rc, 1)
+        self.assertEqual(rec["tran_sr_icmr_summary"]["points"], 2)
+        self.assertEqual(rec["errors"], ["tran-sr-icmr-tt-27C-1.98V: not in the klt response"])
+        temps = rec["matrix"]["temps_c"]
+        self.assertEqual(temps, [27.0000004])
+        self.assertEqual(submitted, {1.8: temps, 1.98: temps})
+        self.assertEqual([(float(r["vdd_v"]), int(r["step_usable"]), float(r["temp_c"])) for r in slew_rows],
+                         [(1.62, 0, temps[0]), (1.8, 1, temps[0])])
+
+    def test_default_invocation_dispatches_fleet_analyses_via_klt(self):
+        rc, rec, klt, _c, _s = self.run_main([])
+        self.assertEqual(rc, 0)
+        self.assertEqual(klt, [(["ac", "tran_sr", "dc_swing"], "batch")])
+        self.assertEqual(rec["matrix"]["execution"]["klt_analyses"], ["ac", "tran_sr", "dc_swing"])
+        self.assertEqual(rec["matrix"]["execution"]["local_ngspice_analyses"], [])
+        self.assertIs(rec["matrix"]["execution"]["fleet_flag"], False)
+        self.assertEqual(rec["matrix"]["execution"]["backend"], "batch")
+        self.assertEqual(rec["tools"]["ngspice"], "not invoked (klt/fleet execution)")
+
+    def test_fleet_flag_is_an_accepted_no_op(self):
+        rc, rec, klt, _c, _s = self.run_main(["--fleet", "--backend", "batch"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(klt, [(["ac", "tran_sr", "dc_swing"], "batch")])
+        self.assertEqual(rec["matrix"]["execution"]["local_ngspice_analyses"], [])
+        self.assertIs(rec["matrix"]["execution"]["fleet_flag"], True)
+
+    def test_backend_local_routes_the_same_analyses_locally_via_klt(self):
+        rc, rec, klt, _c, _s = self.run_main(["--backend", "local", "--corners", "tt", "--temps", "27"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(klt, [(["ac", "tran_sr", "dc_swing"], "local")])
+        self.assertEqual(rec["matrix"]["execution"]["backend"], "local")
+
+    def test_missing_klt_fails_before_any_work(self):
+        import contextlib
+        import io
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as d:
+            records, snaps = Path(d) / "records", Path(d) / "snaps"
+            records.mkdir()
+            snaps.mkdir()
+            err = io.StringIO()
+            with mock.patch.object(pvt, "klt_available", lambda: None), \
+                    mock.patch.object(pvt, "RECORDS_DIR", records), \
+                    mock.patch.object(pvt, "SNAPSHOT_DIR", snaps), \
+                    contextlib.redirect_stderr(err):
+                rc = pvt.main([])
+            self.assertNotEqual(rc, 0)
+            self.assertIn("klt not found on PATH", err.getvalue())
+            self.assertEqual(list(records.iterdir()), [], "run wrote record files")
+            self.assertEqual(list(snaps.iterdir()), [], "run wrote snapshots")
+
+    def test_campaign_options_travel_in_one_frozen_config(self):
+        """Issue #428: main() hands the campaign its CLI options and the captured DUT
+        snapshot as one immutable config instead of writing them to module state."""
+        cand_bytes = b"* candidate netlist, not the canonical design\n"
+        with tempfile.TemporaryDirectory() as d:
+            cand = Path(d) / "cand.spice"
+            cand.write_bytes(cand_bytes)
+            rc, rec, _klt, configs, snapshot = self.run_main(
+                ["--netlist", str(cand), "--timeout-s", "42", "--batch-runner-check", "enforce",
+                 "--swing-slope-band"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(configs), 1)
+        cfg = configs[0]
+        self.assertIsInstance(cfg, pvt.CampaignConfig)
+        self.assertEqual(cfg.dut_path, snapshot)  # the snapshot, never the live --netlist file
+        self.assertEqual(snapshot.name, pvt.dut_identity.SNAPSHOT_NAME)
+        self.assertEqual(rec["dut"]["sha256"], "sha256:" + hashlib.sha256(cand_bytes).hexdigest())
+        self.assertEqual((cfg.timeout_s, cfg.runner_version_check, cfg.swing_slope_band, cfg.export_envelope_dir),
+                         (42, "enforce", True, None))
+        with self.assertRaises(dataclasses.FrozenInstanceError):
+            cfg.timeout_s = 1200
+
+    def test_refused_or_non_default_main_leaves_nothing_behind(self):
+        """The reproduced leak: a main() refused on --export-envelopes used to latch the
+        rejected path and its other options into module state, and a --swing-slope-band
+        campaign used to make every later dc_swing request carry slope_band entries."""
+        with self.assertRaises(sh.HarnessError):
+            pvt.main(["--timeout-s", "42", "--batch-runner-check", "enforce", "--swing-slope-band",
+                      "--export-envelopes", "/tmp/outside-repo"])
+        self.assertEqual(self.run_main(["--swing-slope-band"])[0], 0)
+        rc, _rec, _klt, configs, snapshot = self.run_main([])
+        self.assertEqual(rc, 0)
+        self.assertEqual(configs, [pvt.CampaignConfig(dut_path=snapshot)])
+        swing, _body, _tag = klt_request("dc_swing")
+        self.assertEqual([m["name"] for m in swing["measurements"]], ["vout_mid_v"])
+        self.assertEqual((swing["options"]["timeout_s"], swing["batch"]["runner_version_check"]), (1200, "warn"))
+        with tempfile.TemporaryDirectory() as d:
+            rel = pvt.write_klt_response(Path(d), "ac", {"status": "pass"})
+            self.assertEqual(rel, f"{pvt.STAGE_REL}/{Path(d).name}/klt-ac-response.json")
+            self.assertTrue((Path(d) / "klt-ac-response.json").is_file())
 
 
 def follower_wave(lo, hi, sr=15e6, k=1e8, vdd=1.8, t_stop=2.2e-6, dt=2e-9, offset=0.0, sr_fall=None,
@@ -2044,7 +2603,7 @@ class IcmrAwareSlewTests(unittest.TestCase):
                 self.assertFalse(s["usable"])
                 self.assertTrue(s["reason"])
                 self.assertTrue(math.isnan(s["v_low_v"]))
-        row = pvt.icmr_sr_unusable_row(1.8, pvt.select_icmr_step(1.8, 0.888, 1.024), 20.0, 11.0)
+        row = pvt.icmr_sr_unusable_row(pvt.select_icmr_step(1.8, 0.888, 1.024), 20.0, 11.0)
         self.assertEqual(row["verdict"], "no_useful_step")
         self.assertEqual(row["step_usable"], 0)
         self.assertTrue(math.isnan(row["fall_sr_claim_v_per_us"]))
@@ -2149,11 +2708,7 @@ class IcmrAwareSlewTests(unittest.TestCase):
     # -- wiring ---------------------------------------------------------------
     def test_request_is_single_unit_with_literal_levels_and_waveforms(self):
         s = self.step()
-        pvt.ICMR_SR_STEPS[("ss", -40.0, round(self.VDD, 6))] = s
-        try:
-            req, body, tag = klt_request("tran_sr_icmr", None, self.VDD, ["ss"], (-40.0,))
-        finally:
-            pvt.ICMR_SR_STEPS.clear()
+        req, body, tag = klt_request("tran_sr_icmr", None, self.VDD, ["ss"], (-40.0,), step=s)
         self.assertEqual(tag, "tran-sr-icmr-ss--40C-1.62V")
         self.assertEqual(req["corners"], {"process": ["ss"], "supply_v": {"vdd": [1.62]}, "temperature_c": [-40.0]})
         self.assertTrue(req["options"]["waveforms"])
@@ -2163,11 +2718,10 @@ class IcmrAwareSlewTests(unittest.TestCase):
         self.assertIn(f"pulse({s['v_low_v']:.6f} {s['v_high_v']:.6f} 200n 1n 1n 1u 2u)", live)
         self.assertEqual(pvt.body_template("tran_sr_icmr").name, "opamp_tran_sr_icmr.spice.tmpl")
         with self.assertRaises(sh.HarnessError):  # an unusable point never gets a request
-            pvt.ICMR_SR_STEPS[("ss", -40.0, 1.62)] = pvt.select_icmr_step(1.62, 0.888, 0.95)
-            try:
-                klt_request("tran_sr_icmr", None, self.VDD, ["ss"], (-40.0,))
-            finally:
-                pvt.ICMR_SR_STEPS.clear()
+            klt_request("tran_sr_icmr", None, self.VDD, ["ss"], (-40.0,),
+                        step=pvt.select_icmr_step(1.62, 0.888, 0.95))
+        with self.assertRaises(AssertionError):  # nor does a point with no planned step
+            klt_request("tran_sr_icmr", None, self.VDD, ["ss"], (-40.0,))
 
     def test_opt_in_and_standard_analysis_untouched(self):
         self.assertIn("tran_sr_icmr", pvt.KLT_ANALYSES)
@@ -2179,22 +2733,147 @@ class IcmrAwareSlewTests(unittest.TestCase):
 
     def test_row_from_waveform_artifact_and_failures(self):
         s = self.step()
-        pvt.ICMR_SR_STEPS[("ss", -40.0, round(self.VDD, 6))] = s
-        try:
-            with tempfile.TemporaryDirectory() as d:
-                d = Path(d)
-                wf = write_wave(d / "w.json", follower_wave(s["v_low_v"], s["v_high_v"], sr=15e6, vdd=self.VDD))
-                row = pvt.tran_sr_icmr_row("ss", -40.0, {"artifacts": {"waveform": wf}, "runtime_s": 3.0},
-                                           self.VDD, 20.0, 11.0)
-                self.assertEqual(set(row), set(pvt.FIELDNAMES["tran_sr_icmr"]))
-                with self.assertRaises(sh.HarnessError):
-                    pvt.tran_sr_icmr_row("ss", -40.0, {"artifacts": {}}, self.VDD)
-                with self.assertRaises(sh.HarnessError):  # no step plan for this point
-                    pvt.tran_sr_icmr_row("tt", 27.0, {"artifacts": {"waveform": wf}}, 1.8)
-        finally:
-            pvt.ICMR_SR_STEPS.clear()
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            wf = write_wave(d / "w.json", follower_wave(s["v_low_v"], s["v_high_v"], sr=15e6, vdd=self.VDD))
+            row = pvt.tran_sr_icmr_row("ss", -40.0, {"artifacts": {"waveform": wf}, "runtime_s": 3.0},
+                                       self.VDD, s, 20.0, 11.0)
+            self.assertEqual(set(row), set(pvt.FIELDNAMES["tran_sr_icmr"]))
+            with self.assertRaises(sh.HarnessError):
+                pvt.tran_sr_icmr_row("ss", -40.0, {"artifacts": {}}, self.VDD, s, 20.0, 11.0)
         summ = pvt.tran_sr_icmr_summary([row])
         self.assertEqual(summ["points"], 1)
+
+    # -- submission (issue #395: capacity waits logged like the main loop) ---
+    def _run_icmr_pass(self, run_klt):
+        """run_tran_sr_icmr over one usable TT point: run_klt_sim mocked, CAPACITY_* pinned, stderr captured."""
+        import contextlib
+        import io
+
+        saved = (pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S)
+        pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = run_klt, 2, 0
+        err = io.StringIO()
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                dd = Path(d)
+                (dd / "snap").mkdir()
+                (dd / "logs").mkdir()
+                results, errors, jobs = {"tran_sr_icmr": []}, [], []
+                icmr_rows = [{"corner": "tt", "temp_c": 27.0, "vdd_v": 1.8,
+                              "icmr_low_v": 0.3, "icmr_high_v": 1.5}]  # wide window: a usable step
+                with contextlib.redirect_stderr(err):
+                    pvt.run_tran_sr_icmr(FakeKltPdk(), ["tt"], "batch", dd / "req", dd / "logs",
+                                         dd / "snap", results, errors, jobs, [], "paired", None, icmr_rows, [])
+        finally:
+            pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = saved
+        return results, errors, err.getvalue()
+
+    def test_capacity_refusal_waits_are_logged_and_final_error_reported(self):
+        attempts = []
+
+        def refuse(req_path, out_dir, bk):
+            attempts.append(bk)
+            raise sh.HarnessError("batch backend failed: ... exceeds BATCH_MAX_CONCURRENT_INSTANCES=8")
+
+        results, errors, err = self._run_icmr_pass(refuse)
+        self.assertEqual(attempts, ["batch"] * 3)  # 1 try + 2 capacity retries, all on the fleet
+        self.assertEqual(results["tran_sr_icmr"], [])
+        self.assertEqual(len(errors), 1)
+        self.assertIn("BATCH_MAX_CONCURRENT_INSTANCES", errors[0])
+        # issue #395: every wait is announced -- tag, retry count, wait duration
+        self.assertEqual(err.count("fleet at capacity"), 2)
+        self.assertIn("tran-sr-icmr-tt-27C-1.8V: fleet at capacity, retry 1/2 in 0s", err)
+        self.assertIn("tran-sr-icmr-tt-27C-1.8V: fleet at capacity, retry 2/2 in 0s", err)
+
+    def test_unrelated_submit_error_surfaces_on_first_attempt(self):
+        attempts = []
+
+        def fail(req_path, out_dir, bk):
+            attempts.append(bk)
+            raise sh.HarnessError("klt sim died for an unrelated reason")
+
+        results, errors, err = self._run_icmr_pass(fail)
+        self.assertEqual(attempts, ["batch"])  # no retry on a non-capacity error
+        self.assertEqual(results["tran_sr_icmr"], [])
+        self.assertEqual(len(errors), 1)
+        self.assertIn("unrelated reason", errors[0])
+        self.assertNotIn("fleet at capacity", err)
+
+
+class DiagnosticSiblingModuleTests(unittest.TestCase):
+    """Issue #432: the three opt-in diagnostics (tran_step, swing_fixcm, tran_sr_icmr)
+    are private sibling modules of pvt_sweep.py whose public names the runner
+    re-exports, so `pvt.X` keeps resolving for the tests and for the
+    spec_from_file_location loaders. The runner keeps the waveform loader, the
+    row folds that read waveform artifacts and every `klt sim` submission, and
+    hands the siblings the few runner-side values they need (AC-reference join
+    key, sweep grid, standard stimulus fractions): a sibling that imported the
+    runner would be a cycle, and a sibling that *copied* a runner constant
+    would miss a runner-side override."""
+
+    SIBLING_FUNCTIONS = {
+        "_pvt_tran_step": ("tran_step_measurements", "step_metrics", "analyze_waveform", "pm_to_overshoot_pct",
+                           "tran_step_row", "pm_overshoot_summary"),
+        "_pvt_swing_fixcm": ("fixcm_body_subs", "swing_fixcm_measurements", "fixcm_proxy_columns", "fixcm_extract",
+                             "swing_fixcm_comparison"),
+        "_pvt_tran_sr_icmr": ("icmr_sr_edge", "icmr_sr_verdict", "icmr_sr_extract", "icmr_sr_unusable_row",
+                              "tran_sr_icmr_summary"),
+    }
+    SIBLING_CONSTANTS = {
+        "_pvt_tran_step": ("STEP_V", "STEP_PM_TOL_PP"),
+        "_pvt_swing_fixcm": ("FIXCM_PRIMARY", "FIXCM_GAIN_FLOORS_DB", "FIXCM_PROXY_NODES"),
+        "_pvt_tran_sr_icmr": ("ICMR_SR_GUARD_V", "ICMR_SR_CLASSES", "ICMR_SR_PROXY_NODES"),
+    }
+    RUNNER_OWNED = ("load_wave", "swing_fixcm_row", "buffer_edge_headroom", "tran_sr_icmr_row", "_icmr_rows_for_slew",
+                    "run_tran_sr_icmr", "run_klt_analyses", "_timed_klt_submit")
+
+    def _sibling(self, name):
+        import sys
+        mod = sys.modules.get(name)
+        return mod if mod is not None else _paths.load_module(name, EXP / "bin" / f"{name}.py")
+
+    def test_diagnostic_names_are_reexported_from_the_siblings(self):
+        for name, funcs in self.SIBLING_FUNCTIONS.items():
+            mod = self._sibling(name)
+            for fn in funcs:
+                with self.subTest(module=name, name=fn):
+                    self.assertIs(getattr(pvt, fn), getattr(mod, fn))
+                    self.assertEqual(getattr(pvt, fn).__module__, name)
+            for const in self.SIBLING_CONSTANTS[name]:
+                with self.subTest(module=name, name=const):
+                    self.assertIs(getattr(pvt, const), getattr(mod, const))
+
+    def test_no_sibling_imports_the_runner(self):
+        import ast
+        for name in self.SIBLING_FUNCTIONS:
+            tree = ast.parse((EXP / "bin" / f"{name}.py").read_text())
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    self.assertFalse(any(a.name == "pvt_sweep" for a in node.names), name)
+                elif isinstance(node, ast.ImportFrom):
+                    self.assertNotEqual((node.module or "").split(".")[0], "pvt_sweep", name)
+            self.assertTrue(all(fn.__module__ == name for fn in (getattr(self._sibling(name), f) for f in self.SIBLING_FUNCTIONS[name])))
+
+    def test_runner_keeps_waveform_io_and_every_klt_submission(self):
+        for fn in self.RUNNER_OWNED:
+            with self.subTest(name=fn):
+                self.assertEqual(getattr(pvt, fn).__module__, pvt.__name__)
+
+    def test_runner_side_values_reach_the_siblings_live(self):
+        with mock.patch.object(pvt, "SWING_POINTS", 60):
+            sweep = pvt.fixcm_settings()["sweep"]
+        self.assertEqual(sweep, f"Vsw 0 {pvt.SWING_END:.8g} {1.0 / 60:.12g} (v(set) = VDD*v(sw))")
+        self.assertNotIn(f"{1.0 / 360:.12g}", sweep)  # a copy of the production constant would land here
+        with mock.patch.object(pvt, "SR_FRAC_LOW", 0.4), mock.patch.object(pvt, "SR_FRAC_HIGH", 0.6):
+            s = pvt.select_icmr_step(1.8, 0.0, 1.8)
+            plan = pvt.plan_icmr_steps([{"corner": "tt", "temp_c": 27.0, "vdd_v": 1.8, "icmr_low_v": 0.0,
+                                         "icmr_high_v": 1.8}])
+        for got, want in ((s["std_low_v"], 0.72), (s["std_high_v"], 1.08),
+                          (plan[("tt", 27.0, 1.8)]["std_low_v"], 0.72), (plan[("tt", 27.0, 1.8)]["std_high_v"], 1.08)):
+            self.assertAlmostEqual(got, want)
+        with mock.patch.object(pvt, "SOLVER_SETTINGS", {"policy": "TEST"}):
+            self.assertEqual(pvt.tran_sr_icmr_settings()["solver_settings"], {"policy": "TEST"})
+            self.assertEqual(pvt.fixcm_settings()["solver_settings"], {"policy": "TEST"})
 
 
 if __name__ == "__main__":
