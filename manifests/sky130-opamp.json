@@ -131,7 +131,7 @@
       },
       {
         "id": "input_referred_noise",
-        "gap": "DR-003 thermal-floor compliance is unresolved. The nine-spot total-density minimum met 30 nV/√Hz at 4/15 corners, but exceeds the thermal-only density by more than 0.5 dB at 10/15. DR-018 retains the November envelope as a diagnostic (#274)."
+        "gap": "DR-003 thermal-floor signoff remains open. The November schematic replay (open_pdks f6eeac7d, ngspice 47) gives 32.6665–32.6860 nV/√Hz thermal at TT / 1.80 V / 27 °C over 100 Hz–1 MHz, about 9% above target. All ten room-temperature and hot paired corners exceed 30 at every sampled in-band spot. Equivalence to the item 9 pin (c6d73a35, ngspice 42) is unverified. The nine-spot total minimum is diagnostic (DR-018, #274)."
       },
       {
         "id": "psrr",

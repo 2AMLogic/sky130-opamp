@@ -1430,27 +1430,20 @@ python3 sim/opamp-characterization/bin/check_noise_floor.py --device-split \
 diff sim/opamp-characterization/records/20261205-noise-tt27-device-split.csv /tmp/noise-tt27-device-split.csv
 ```
 
-To reproduce the 1 MHz comparison in DR-018 with that library, read the
-band-edge point from the same replay. In squared noise units each source's
-fraction of output power is also its fraction of input-referred power.
+The in-band replay writes 17 quarter-decade spots per paired corner from
+100 Hz through 1 MHz. It checks each total against the fleet CSV (5 ppm)
+and checks thermal plus flicker power against total output power (1 ppm).
+Read the 1 MHz rows for the band-edge comparison in DR-018. The pair control
+uses the same follower at TT / 1.80 V / 27 °C and 100 kHz. It substitutes the
+BSIM4v5 default RNOIA on XM1 and XM2 in memory and reports their channel and
+total thermal terms, operating-point transconductances and the signal gain.
 
 ```sh
-PYTHONPATH=sim/opamp-characterization/bin python3 - "$PDK_ROOT/sky130A/libs.tech/ngspice/sky130.lib.spice" <<'PYTHON'
-import csv, math, sys, tempfile
-from pathlib import Path
-import check_noise_floor as check
-
-lib = Path(sys.argv[1]).resolve()
-with (check.EXP / "records" / f"{check.RUN}-noise.csv").open() as f, tempfile.TemporaryDirectory() as tmp:
-    for row in csv.DictReader(f):
-        points = check.replay(row, lib, Path(tmp))
-        check.compare(row, points)  # verify the replayed spots against the fleet
-        edge = next(p for p in points if round(p["frequency"]) == 1_000_000)
-        flicker = sum(v for name, v in edge.items() if name.endswith(check.FLICKER))
-        fraction = flicker / edge["onoise_spectrum"]
-        thermal_nv = 1e9 * math.sqrt(edge["inoise_spectrum"] * (1 - fraction))
-        print(row["corner"], row["temp_c"], f"{100 * fraction:.1f}% flicker", f"{thermal_nv:.2f} nV/√Hz thermal")
-PYTHON
+lib="$PDK_ROOT/sky130A/libs.tech/ngspice/sky130.lib.spice"
+python3 sim/opamp-characterization/bin/check_noise_floor.py --in-band "$lib" > /tmp/noise-in-band.csv
+diff sim/opamp-characterization/records/20261207-noise-in-band.csv /tmp/noise-in-band.csv
+python3 sim/opamp-characterization/bin/check_noise_floor.py --pair-control "$lib" > /tmp/noise-rnoia.csv
+diff sim/opamp-characterization/records/20261207-noise-tt27-rnoia-control.csv /tmp/noise-rnoia.csv
 ```
 
 All five 10 MHz endpoint minima are bracketed, including the 17.78 MHz

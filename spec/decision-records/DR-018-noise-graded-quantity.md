@@ -1,7 +1,7 @@
 # DR-018 — Sampled input noise and the thermal-floor target
 
 - **Status** — Proposed in PR #355. Ratification requires fresh EE and market reviews on the reviewed revision and operator approval to merge. The proposal keeps compliance with the DR-003 thermal-floor target open.
-- **Date** — 2026-11-19, revised 2026-12-03 following EE review.
+- **Date** — 2026-11-19, revised 2026-12-07 following EE review.
 - **Scope** — Input-referred noise on the schematic unity-gain follower with a 2 pF load. The target is approximately 30 nV/√Hz, with a separately reported 100 Hz–1 MHz band. [DR-003](DR-003-target-spec-ratification.md) · [Issue #274](https://github.com/2AMLogic/sky130-opamp/issues/274)
 
 ## Decision proposed
@@ -14,11 +14,23 @@ The November fleet envelope records 4 corners within the diagnostic limit, 11 ab
 
 The bench reports four spots per decade. The November calculation takes the minimum of the nine reported spots from 100 kHz through 10 MHz, including both endpoints. The 100 kHz lower edge lies **below every measured crossover** (285–681 kHz, estimated at twice the sampled minimum power density). All 15 minima lie **above** the 1 MHz band edge. Ten select 5.623 MHz and all five cold corners select 10 MHz. Restricting the same calculation to reported spots from 100 Hz through 1 MHz gives 35.69–53.21 nV/√Hz, with zero corners within 30 nV/√Hz. The separately integrated band noise spans 62.49–82.19 µV RMS. DR-003 specifies no integrated RMS limit. [Fleet spectra](../../sim/opamp-characterization/records/20261119-030444-02cc663-b6d61e-noise.csv)
 
-## Thermal contribution at the selected spots
+## Source-separated thermal density in the DR-003 band
 
 The November worker reports ngspice 47 and SKY130A open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The source replay checks the top-level `sky130.lib.spice` against the worker's SHA-256 (`17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64`) and checks the resulting spectrum against the fleet spots. Use this campaign revision for replay. The characterization inventory pins a different revision (`c6d73a35…`, with ngspice 42) for its own benches. **No equivalence of the two revisions' noise models is demonstrated.** The pinned revision is not installed on the host that ran the replay, and host tools are not changed to install it. These noise figures are therefore evidence for the campaign revision only, and they stay outside T1 item 9's pin until the campaign is re-run on the pin or the two model libraries are shown to agree for the devices in this follower. [Worker provenance](../../manifests/envelopes/20261119-030444-02cc663-b6d61e-noise.klt.json) · [Inventory pins](../../manifests/inventory/item9.json)
 
 The grid pairs FF with 1.98 V, SS with 1.62 V and TT/SF/FS with 1.80 V at −40, 27 and 125 °C. Enabling the per-source noise summary in squared units gives the modeled output power spectral density of each BSIM4 channel, device resistance, resistor and flicker source. We summed the thermal terms and checked that thermal plus flicker accounts for total output power within one part per million. Multiplying the total input-referred density by the square root of the thermal power fraction refers the thermal component through the same signal gain.
+
+At TT / 1.80 V / 27 °C, the thermal component alone is **32.6665–32.6860 nV/√Hz** across the 17 sampled frequencies from 100 Hz to 1 MHz, about 9% above the ≈30 nV/√Hz target. The table gives the minimum and maximum at each paired corner. The within-corner variation is at most 0.092%. All five cold corners fall below 30 at every spot. All ten room-temperature and hot corners exceed 30 at every spot. The CSV gives total and thermal densities, flicker power fraction and thermal density by device group for each of the 255 observations on the campaign model. [In-band source record](../../sim/opamp-characterization/records/20261207-noise-in-band.csv) · [Replay instructions](../../sim/opamp-characterization/README.md#november-noise-campaign-and-source-comparison)
+
+| Process and paired supply | −40 °C (nV/√Hz) | 27 °C (nV/√Hz) | 125 °C (nV/√Hz) |
+|---|---:|---:|---:|
+| TT / 1.80 V | 26.40–26.41 | 32.67–32.69 | 42.10–42.13 |
+| FF / 1.98 V | 25.56–25.57 | 31.63–31.65 | 40.63–40.67 |
+| SS / 1.62 V | 27.52–27.53 | 33.91–33.93 | 43.86–43.89 |
+| SF / 1.80 V | 25.72–25.73 | 32.02–32.04 | 41.79–41.82 |
+| FS / 1.80 V | 26.90–26.91 | 33.20–33.22 | 42.49–42.53 |
+
+## Thermal contribution at the selected spots
 
 At **1 MHz**, the lowest sampled total-density point inside the reporting band at every corner, the same source sums assign **30.4–50.8%** of output noise power to flicker. At TT / 27 °C the 42.42 nV/√Hz total includes 32.69 nV/√Hz thermal and 40.6% flicker power. By 5.623 MHz the total has fallen to 35.75 nV/√Hz while the thermal component has *risen* to 33.25 nV/√Hz. Thus even the quietest in-band spot retains a substantial flicker contribution, and the out-of-band minimum samples a different thermal density. The reported TT crossover of 441.8 kHz uses twice the sampled minimum power as its reference. [Fleet spectra](../../sim/opamp-characterization/records/20261119-030444-02cc663-b6d61e-noise.csv) · [Source replay and 1 MHz calculation](../../sim/opamp-characterization/README.md#november-noise-campaign-and-source-comparison)
 
@@ -32,9 +44,18 @@ At **1 MHz**, the lowest sampled total-density point inside the reporting band a
 | Second stage (XM6, XM7) | 0.19–0.44 | 2.26 | 0.02% |
 | Total thermal | 32.67–32.69 | 33.25 | 100% |
 
-**The input pair dominates.** The operating-point gm values behind the §2a first-stage model reproduce in the replay (`gm1` = 83.415 µS, `gm3` = 66.828 µS), so the 3.6 dB gap is not a bias error. Against the §2a model's 16.28 nV/√Hz for the pair and 14.57 for the mirror, the replayed densities imply effective noise factors of **about 1.97 for the pair and 0.89 for the mirror**, against the 2/3 assumed for both. The pair factor is therefore the main cause of the gap, not the mirror. The replay does not isolate why the BSIM4 thermal term exceeds 2/3 for the L = 1.2 µm pair (candidates are its gmbs and gds terms and the model card's own noise parameters), so §2a's model is retained only as the September sizing estimate. The rise from 32.67 to 33.25 nV/√Hz at 5.623 MHz comes mainly from the first-stage tail and bias sinks (`XMB1`, `XM5`), with a smaller second-stage term (`XM6`, `XM7`), not the pair. Neither the replay nor the 21.85 nV/√Hz model is calibrated against silicon.
+**Which model term raises the pair noise?** At TT / 1.80 V / 27 °C and 100 kHz, XM1 and XM2 use bin 13 of `sky130_fd_pr__nfet_01v8__tt.pm3.spice` (L = 1.2 µm, W = 6.03 µm, BSIM4 v4.5). The card selects `tnoiMod=1`, `rnoia=0.94`, `rnoib=0.26`, `tnoia=1.5e7` and `tnoib=9.9e6`. In that mode RNOIA scales the partition coefficient multiplying `gm + gmbs` in the drain channel thermal noise source (`.id`). The TT card's SHA-256 is `459eca963a134574cf7c842ad6d3814e7e0752bfb5de8e581c2f483534b5ad06`. [ngspice 47 BSIM4v5 noise equations](https://github.com/imr/ngspice/blob/ngspice-47/src/spicelib/devices/bsim4v5/b4v5noi.c#L323-L332) · [RNOIA default](https://github.com/imr/ngspice/blob/ngspice-47/src/spicelib/devices/bsim4v5/b4v5set.c#L439-L440)
 
-At the selected 5.623 or 10 MHz spots, the modeled **thermal component alone** spans **26.42–44.90 nV/√Hz**. It is at or below 30 at all five cold corners and above 30 at every room-temperature and hot corner. At TT / 27 °C it measures 33.25 nV/√Hz. The hot range is 41.65–44.90 nV/√Hz, highest at SS / 1.62 V / 125 °C. These are frequency-specific measurements of the whole follower outside DR-003's band. Using them to grade the row would require a ratified extraction frequency or a demonstrated correspondence to the in-band thermal component. [Per-corner source breakdown](../../sim/opamp-characterization/records/20261125-noise-floor-source-check.csv)
+The control substitutes ngspice's default RNOIA on the two input devices only. Both instances read back the requested value and `tnoiMod=1`. Their operating-point transconductances are 83.415 and 83.536 µS and the signal gain is 0.999766 in both runs. Densities below are input-referred. [Control record](../../sim/opamp-characterization/records/20261207-noise-tt27-rnoia-control.csv)
+
+| Pair RNOIA | XM1 + XM2 channel (nV/√Hz) | All pair thermal (nV/√Hz) | Whole follower thermal (nV/√Hz) |
+|---|---:|---:|---:|
+| 0.94 (campaign card) | 27.978 | 27.978 | 32.667 |
+| 0.577 (sensitivity run) | 16.021 | 16.022 | 23.260 |
+
+This single substitution accounts for the nominal pair excess over the 16.28 nV/√Hz sizing estimate. The pair's channel sources supply more than 99.99% of its thermal power with the campaign card. The inferred pair noise factor is 1.97 with that card and 0.65 in the control, compared with 2/3 in the sizing estimate. The mirror gives 16.86 nV/√Hz against its 14.57 estimate (effective factor 0.89). Only the unmodified card supplies the campaign evidence. The rise in whole-follower thermal density at 5.623 MHz comes mainly from the first-stage tail and bias sinks, with a smaller second-stage contribution. Silicon calibration remains open.
+
+At the selected 5.623 or 10 MHz spots, the modeled **thermal component alone** spans **26.42–44.90 nV/√Hz**. It is at or below 30 at all five cold corners and above 30 at every room-temperature and hot corner. At TT / 27 °C it measures 33.25 nV/√Hz. The hot range is 41.65–44.90 nV/√Hz, highest at SS / 1.62 V / 125 °C. These are frequency-specific measurements of the whole follower outside DR-003's band. At each of the 15 paired corners, the thermal component at the selected frequency exceeds its maximum over the 17 in-band spots. [Per-corner source breakdown](../../sim/opamp-characterization/records/20261125-noise-floor-source-check.csv)
 
 For this proxy check we used a **0.5 dB amplitude-error budget** for each of two effects. Meeting the purity budget requires at least 89.1% thermal power. Meeting the flatness budget requires the total amplitude density at both adjacent published spots to lie within 0.5 dB (about 6%) of the minimum. This is a measurement-accuracy criterion independent of the 30 nV/√Hz target and its pass count. The upper neighbor of a 10 MHz minimum is 17.78 MHz. That spot is used only to test flatness.
 
