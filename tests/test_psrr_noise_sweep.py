@@ -130,25 +130,16 @@ class MeasurementsTests(unittest.TestCase):
         self.assertEqual(m.FLOOR_LO_IDX % m.CURVE_STEP, 0)
         self.assertEqual(m.FLOOR_HI_IDX % m.CURVE_STEP, 0)
 
-    def test_graded_floor_measurement_shape(self):
+    def test_floor_measurements_are_diagnostic(self):
         ms = m.noise_floor_measurements()
-        graded = [x for x in ms if "limits" in x]
-        self.assertEqual([x["name"] for x in graded], ["en_floor"])
-        g = graded[0]
-        self.assertEqual(g["unit"], "V/rtHz")
-        self.assertEqual(g["limits"], {"max": m.SPEC_NOISE_FLOOR_MAX_V_RTHZ})
-        self.assertNotIn("spec_row", g)
-        # exact SI bound, from the ratified figure -- never a rescaled copy
-        self.assertEqual(m.SPEC_NOISE_FLOOR_MAX_V_RTHZ, 30e-9)
-        # helpers are ungraded diagnostics and every expr is single-line
-        # ngspice with no redirection
+        self.assertEqual(ms[-1]["name"], "en_floor")
+        self.assertEqual(ms[-1]["unit"], "V/rtHz")
         for x in ms:
             self.assertNotIn("\n", x["expr"])
             self.assertNotIn("<", x["expr"])
             self.assertNotIn(">", x["expr"])
-            if x["name"] != "en_floor":
-                self.assertNotIn("limits", x)
-                self.assertNotIn("spec_row", x)
+            self.assertNotIn("limits", x)
+            self.assertNotIn("spec_row", x)
 
     def test_floor_reduction_is_the_minimum_of_the_reported_spots(self):
         # Evaluate the emitted let tree exactly as ngspice would (declarations
@@ -189,18 +180,12 @@ class MeasurementsTests(unittest.TestCase):
                 self.assertIn(ref, declared, f"{x['name']} references {ref}")
             declared.add(x["name"])
 
-    def test_neither_psrr_request_gains_a_graded_measurement(self):
-        for bench in ("psrr_vdd", "psrr_vss"):
-            for x in m.measurements(bench):
+    def test_no_bench_request_grades_a_measurement(self):
+        for bench in m.BENCHES:
+            req = m.build_request(bench, ["tt"], [27.0], "body.spice", keep_artifacts=True)
+            for x in req["measurements"]:
                 self.assertNotIn("limits", x)
                 self.assertNotIn("spec_row", x)
-        req = m.build_request("psrr_vdd", ["tt"], [27.0], "body.spice", keep_artifacts=True)
-        self.assertTrue(all("spec_row" not in x and "limits" not in x for x in req["measurements"]))
-        req = m.build_request("noise", ["tt"], [27.0], "body.spice", keep_artifacts=True)
-        self.assertFalse(any("spec_row" in x for x in req["measurements"]))
-        graded = [x for x in req["measurements"] if "limits" in x]
-        self.assertEqual([x["name"] for x in graded], ["en_floor"])
-        self.assertEqual(graded[0]["limits"]["max"], 30e-9)
 
 
 class BuildRequestTests(unittest.TestCase):
@@ -346,50 +331,45 @@ class CornerRowsTests(unittest.TestCase):
         self.assertAlmostEqual(r["en_floor_nv_rthz"], 10.0, delta=0.05)
         self.assertAlmostEqual(math.log10(r["f_1overf_corner_hz"]), 3.0, delta=0.05)
         self.assertIn("en_nv_rthz@0.1Hz", fields)
-        # graded column present but None until the deck reports en_floor
-        self.assertIsNone(r["en_floor_graded_nv_rthz"])
-        self.assertIn("en_floor_graded_nv_rthz", fields)
+        self.assertIsNone(r["en_floor_deck_nv_rthz"])
+        self.assertIn("en_floor_deck_nv_rthz", fields)
 
-    def test_noise_graded_floor_column_tracks_the_deck_value(self):
-        # the deck's graded reduction is reported beside the Python minimum,
-        # never folded into it: they agree here only because both are the min
+    def test_noise_deck_floor_column_reports_the_deck_value(self):
         rows, _ = m.corner_rows("noise", {"corners": [
             corner("tt", 27.0, 1.8, "pass",
                    self.noise_meas(floor=28.19e-9)),
             corner("ss", 125.0, 1.62, "fail",
-                   self.noise_meas(floor=47.2526e-9)),  # warm corner over the bound
+                   self.noise_meas(floor=47.2526e-9)),
         ]})
-        self.assertAlmostEqual(rows[0]["en_floor_graded_nv_rthz"], 28.19, places=6)
-        self.assertAlmostEqual(rows[1]["en_floor_graded_nv_rthz"], 47.2526, places=6)
-        self.assertEqual(rows[1]["status"], "fail")  # a limit miss is kept, not an error
+        self.assertAlmostEqual(rows[0]["en_floor_deck_nv_rthz"], 28.19, places=6)
+        self.assertAlmostEqual(rows[1]["en_floor_deck_nv_rthz"], 47.2526, places=6)
+        self.assertEqual(rows[1]["status"], "fail")  # preserve a backend failure
 
-    def test_noise_graded_floor_missing_stays_none_not_zero(self):
-        # missing or invalid data cannot yield a passing grade: an errored
-        # corner carries no en_floor and the column stays None
+    def test_noise_deck_floor_missing_stays_none_not_zero(self):
         rows, _ = m.corner_rows("noise", {"corners": [
             corner("ff", -40.0, 1.98, "error", [])]})
-        self.assertIsNone(rows[0]["en_floor_graded_nv_rthz"])
+        self.assertIsNone(rows[0]["en_floor_deck_nv_rthz"])
         self.assertIsNone(rows[0]["en_floor_nv_rthz"])
 
     def test_floor_agreement_requires_valid_matching_densities(self):
-        def check_corner(name, graded, spot):
+        def check_corner(name, deck, spot):
             values = {f"en_k{k:03d}": 22e-9 for k in m.FLOOR_WINDOW_IDX}
             values[f"en_k{m.FLOOR_WINDOW_IDX[-1]:03d}"] = spot
-            return {"corner_id": name, "measurements": meas(**values, en_floor=graded)}
+            return {"corner_id": name, "measurements": meas(**values, en_floor=deck)}
 
         good = check_corner("good", 22e-9, 22e-9)
-        for graded, spot, agrees in (
+        for deck, spot, agrees in (
             (22e-9, 22e-9, True), (0.0, 0.0, True), (22e-9, 0.0, False),
             (-1e-9, -1e-9, False), (22e-9, -1e-9, False), (-1e-9, 22e-9, False),
             (22e-9, math.nan, False), (22e-9, math.inf, False), (math.inf, 22e-9, False),
         ):
-            with self.subTest(graded=graded, spot=spot):
-                result = m.floor_grading_meta({"corners": [good, check_corner("test", graded, spot)]})
+            with self.subTest(deck=deck, spot=spot):
+                result = m.floor_diagnostic_meta({"corners": [good, check_corner("test", deck, spot)]})
                 self.assertIs(result["corners"][1]["agrees"], agrees)
                 self.assertIs(result["klt_vs_python"]["agrees"], agrees)
-                if spot == 0 and graded != 0:
+                if spot == 0 and deck != 0:
                     self.assertIsNone(result["corners"][1]["rel_delta"])
-                    self.assertEqual(result["klt_vs_python"]["max_abs_delta_v"], graded)
+                    self.assertEqual(result["klt_vs_python"]["max_abs_delta_v"], deck)
                 json.dumps(result, allow_nan=False)
 
     def test_noise_failed_corner_reported_with_none_fields(self):

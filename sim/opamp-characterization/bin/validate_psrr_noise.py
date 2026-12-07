@@ -50,14 +50,9 @@ def req(netlist, corner, vdd, temp, analysis, meas, digits=10):
 
 
 def full_sweep_noise_request(netlist: Path) -> dict:
-    request = psrr_noise_sweep.build_request(
+    return psrr_noise_sweep.build_request(
         "noise", ["ss"], [125.0], str(netlist), keep_artifacts=False,
     )
-    # A high sampled floor is a valid input to the integration cross-check.
-    for measurement in request["measurements"]:
-        if measurement["name"] == "en_floor":
-            measurement.pop("limits", None)
-    return request
 
 
 def run(tmp: Path, name: str, r: dict) -> dict:

@@ -597,8 +597,11 @@ the minimum of its nine reported spots. A missing, invalid or disagreeing floor
 is a measurement error. The runner exits nonzero and discards the campaign by
 default. With `--allow-errors` it also writes the evidence. The CSV and campaign
 summary count each affected corner as an error, and the envelope preserves the
-backend's grade. A verified floor above the diagnostic limit is recorded as a
-failed corner and returns a nonzero exit even with the default options.
+backend's status. The CSV reports the deck result in `en_floor_deck_nv_rthz`
+alongside the independently computed `en_floor_nv_rthz`. The campaign summary
+and console report how many verified floors are within (including equality)
+or above 30 nV/√Hz and how many are unverified. The comparison has no effect
+on campaign status or exit code.
 
 Current versus historical: `validate` is historical -- a record stays valid
 after the design changes. `current` fails with a "DUT mismatch (stale design)"
@@ -1400,10 +1403,10 @@ errored. The October and November minima agree to the printed digits at
 [October CSV](records/20261030-050623-0fa5c15-950b9f-noise.csv)
 
 The recorded envelope carries the original request's `input_referred_noise`
-tag. The signoff manifest treats the thermal floor as a declared gap. New
-requests retain the diagnostic limit and omit the tag. The published envelope
-omits the client executable location and retains binary and model hashes. The
-DUT snapshot resolves to the byte-identical, append-only October DUT.
+tag and 30 nV/√Hz limit. The signoff manifest treats the thermal floor as a
+declared gap. New requests omit both the limit and the tag. The published
+envelope omits the client executable location and retains binary and model
+hashes. The DUT snapshot resolves to the byte-identical, append-only October DUT.
 [November envelope](../../manifests/envelopes/20261119-030444-02cc663-b6d61e-noise.klt.json)
 
 The November 25 source check separates thermal and flicker power at each

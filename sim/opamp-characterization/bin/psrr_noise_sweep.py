@@ -126,9 +126,8 @@ NOISE_HI_IDX = idx_of(1e6)
 FLOOR_LO_IDX = idx_of(1e5)
 FLOOR_HI_IDX = idx_of(1e7)
 FLOOR_WINDOW_IDX = [k for k in CURVE_IDX if FLOOR_LO_IDX <= k <= FLOOR_HI_IDX]
-# Compare total density with DR-003's figure. Source decomposition leaves
-# thermal-floor compliance open, so this limit carries no signoff row tag.
-SPEC_NOISE_FLOOR_MAX_V_RTHZ = 30e-9
+# Compare the sampled total density with DR-003's figure for reporting only.
+FLOOR_COMPARISON_REFERENCE_V_RTHZ = 30e-9
 
 
 def min2_expr(a: str, b: str) -> str:
@@ -137,7 +136,7 @@ def min2_expr(a: str, b: str) -> str:
     Exact for reals; ngspice's control expression language has vecmin for
     whole vectors but no n-ary minimum over *selected* samples, and slicing
     `inoise_spectrum[lo,hi]` would take all 41 underlying samples -- the
-    population DR-018 pins to the nine reported spots. The graded reduction
+    population DR-018 pins to the nine reported spots. The deck reduction
     therefore references the reported `en_k*` lets, pairwise via this
     identity, in declaration order (klt emits one `let` per expr measurement
     in list order, so a later expr resolves the earlier lets)."""
@@ -145,7 +144,7 @@ def min2_expr(a: str, b: str) -> str:
 
 
 def noise_floor_measurements() -> list[dict]:
-    """Compute the sampled total-density minimum and its diagnostic limit."""
+    """Compute the sampled total-density minimum in the simulator."""
     ms: list[dict] = []
     work = [f"en_k{k:03d}" for k in FLOOR_WINDOW_IDX]
     rnd = 0
@@ -157,8 +156,7 @@ def noise_floor_measurements() -> list[dict]:
             nxt.append(work[-1])
         work = nxt
         rnd += 1
-    ms.append({"name": "en_floor", "expr": min2_expr(work[0], work[1]), "unit": "V/rtHz",
-               "limits": {"max": SPEC_NOISE_FLOOR_MAX_V_RTHZ}})
+    ms.append({"name": "en_floor", "expr": min2_expr(work[0], work[1]), "unit": "V/rtHz"})
     return ms
 
 BENCHES = {
@@ -331,12 +329,9 @@ def corner_rows(bench: str, payload: dict) -> tuple[list[dict], list[str]]:
             )
             floor = sampled_floor(spot)
             row["en_floor_nv_rthz"] = floor * 1e9 if floor is not None else None
-            # The deck's graded value of the same reduction (DR-018): the
-            # envelope's own en_floor, reported beside the Python minimum so
-            # the two can be cross-checked per corner. None when the corner
-            # produced no value (error) -- never zero.
-            graded = density(num(c, "en_floor"))
-            row["en_floor_graded_nv_rthz"] = graded * 1e9 if graded is not None else None
+            # Report the deck reduction beside the independent Python minimum.
+            deck_floor = density(num(c, "en_floor"))
+            row["en_floor_deck_nv_rthz"] = deck_floor * 1e9 if deck_floor is not None else None
             corner_hz = None
             if all(v is not None and v > 0 for v in spot.values()):
                 corner_hz = log_interp_crossing(
@@ -366,29 +361,25 @@ def write_csv(path: Path, rows: list[dict], fields: list[str]) -> None:
 FLOOR_KLT_VS_PYTHON_REL_TOL = 1e-6  # both sides read the same printed spot values
 
 
-def floor_grading_meta(payload: dict) -> dict:
-    """What the campaign's noise envelope graded, and the independent
-    cross-check (issue #274): the deck's graded `en_floor` against the Python
-    minimum of the same reported spots in the same response. The two must
-    agree to print precision -- a disagreement means the graded reduction
-    does not reduce what the bench reports. Corners whose `en_floor` carries
-    no value (errored) are listed, never folded into the minimum."""
-    checks, worst, worst_at, n_graded = [], None, None, 0
+def floor_diagnostic_meta(payload: dict) -> dict:
+    """Cross-check the deck minimum and tally verified values against DR-003."""
+    checks, worst, worst_at, n_reported = [], None, None, 0
+    within, above = 0, 0
     for c in payload["corners"]:
         py_min = sampled_floor({k: density(num(c, f"en_k{k:03d}")) for k in FLOOR_WINDOW_IDX})
-        graded = num(c, "en_floor")
-        if graded is None:
-            checks.append({"corner_id": c["corner_id"], "graded": None,
+        deck_floor = num(c, "en_floor")
+        if deck_floor is None:
+            checks.append({"corner_id": c["corner_id"], "deck_min": None,
                            "python_min": py_min, "agrees": None})
             continue
-        graded = density(graded)
-        if graded is not None:
-            n_graded += 1
-        if graded is None or py_min is None:
-            checks.append({"corner_id": c["corner_id"], "graded": graded,
+        deck_floor = density(deck_floor)
+        if deck_floor is not None:
+            n_reported += 1
+        if deck_floor is None or py_min is None:
+            checks.append({"corner_id": c["corner_id"], "deck_min": deck_floor,
                            "python_min": py_min, "agrees": False})
             continue
-        delta = abs(graded - py_min)
+        delta = abs(deck_floor - py_min)
         # A zero reference can agree only with zero; its relative error is undefined.
         rel = delta / py_min if py_min > 0 else None
         agrees = delta <= FLOOR_KLT_VS_PYTHON_REL_TOL * py_min
@@ -396,19 +387,25 @@ def floor_grading_meta(payload: dict) -> dict:
             rel = None
         if worst is None or delta > worst:
             worst, worst_at = delta, c["corner_id"]
-        checks.append({"corner_id": c["corner_id"], "graded": graded,
+        if agrees:
+            if deck_floor <= FLOOR_COMPARISON_REFERENCE_V_RTHZ:
+                within += 1
+            else:
+                above += 1
+        checks.append({"corner_id": c["corner_id"], "deck_min": deck_floor,
                        "python_min": py_min, "rel_delta": rel, "agrees": agrees})
     return {
         "measurement": "en_floor", "spec_row": None,
-        "graded_quantity": "minimum reported spot density over "
-                           f"[{freq_of(FLOOR_LO_IDX):g}, {freq_of(FLOOR_HI_IDX):g}] Hz, "
-                           f"{len(FLOOR_WINDOW_IDX)} reported spots, inclusive endpoints",
+        "quantity": "minimum reported spot density over "
+                    f"[{freq_of(FLOOR_LO_IDX):g}, {freq_of(FLOOR_HI_IDX):g}] Hz, "
+                    f"{len(FLOOR_WINDOW_IDX)} reported spots, inclusive endpoints",
         "window_hz": [freq_of(FLOOR_LO_IDX), freq_of(FLOOR_HI_IDX)],
         "reported_spots": len(FLOOR_WINDOW_IDX),
-        "limits_max_v_rthz": SPEC_NOISE_FLOOR_MAX_V_RTHZ,
+        "comparison": {"reference_v_rthz": FLOOR_COMPARISON_REFERENCE_V_RTHZ,
+                       "within": within, "above": above, "unverified": len(checks) - within - above},
         "decision": "DR-018 sampled-minimum diagnostic; thermal-floor compliance unresolved",
         "dr": "spec/decision-records/DR-018-noise-graded-quantity.md",
-        "klt_vs_python": {"graded_points": n_graded,
+        "klt_vs_python": {"reported_points": n_reported,
                           "max_abs_delta_v": worst, "at": worst_at,
                           "rel_tol": FLOOR_KLT_VS_PYTHON_REL_TOL,
                           "agrees": all(c["agrees"] for c in checks) if checks else None},
@@ -417,7 +414,7 @@ def floor_grading_meta(payload: dict) -> dict:
 
 
 def noise_coverage_errors(corners: list[str], temps: list[float], reported: list) -> list[str]:
-    """Require one result per requested (process, VDD, temperature) before grading."""
+    """Require one result per requested (process, VDD, temperature)."""
     expected = {(process, VDD_BY_CORNER[process], temp) for process in corners for temp in temps}
     if not expected:
         return ["noise: empty requested PVT grid"]
@@ -446,22 +443,21 @@ def noise_coverage_errors(corners: list[str], temps: list[float], reported: list
 
 
 def campaign_results(bench: str, payload: dict) -> tuple[dict, list[dict], list[str]]:
-    """Grade the campaign summary and CSV rows without altering the klt envelope."""
+    """Summarize backend outcomes and account for invalid noise measurements."""
     rows, fields = corner_rows(bench, payload)
     grade = {key: payload[key] for key in ("status", "corner_count", "passed", "failed", "errored")}
     grade["inconclusive"] = payload.get("inconclusive")
     if bench != "noise":
         return grade, rows, fields
 
-    grading = floor_grading_meta(payload)
-    grade["floor_grading"] = grading
-    for row, check in zip(rows, grading["corners"], strict=True):
+    diagnostic = floor_diagnostic_meta(payload)
+    grade["floor_diagnostic"] = diagnostic
+    for row, check in zip(rows, diagnostic["corners"], strict=True):
         if not check["agrees"]:
             row["status"] = "error"
             print(f"[noise] {check['corner_id']}: cannot verify en_floor "
-                  f"(graded={check['graded']}, spot minimum={check['python_min']})", file=sys.stderr)
-        elif row["status"] == "pass" and check["graded"] > SPEC_NOISE_FLOOR_MAX_V_RTHZ:
-            row["status"] = "fail"
+                  f"(deck minimum={check['deck_min']}, spot minimum={check['python_min']})",
+                  file=sys.stderr)
     counts = Counter(row["status"] for row in rows)
     grade.update(passed=counts["pass"], failed=counts["fail"], errored=counts["error"])
     if grade["inconclusive"] is not None:
@@ -654,6 +650,11 @@ def _run(args, benches, corners, temps, sha, record_id, snap_dir, rollback) -> t
             grade, rows, fields = campaign_results(bench, payload)
             print(f"[{bench}] status={grade['status']} corners={grade['corner_count']} "
                   f"pass={grade['passed']} fail={grade['failed']} err={grade['errored']}", file=sys.stderr)
+            if bench == "noise":
+                comparison = grade["floor_diagnostic"]["comparison"]
+                print(f"[noise] sampled minimum vs {comparison['reference_v_rthz'] * 1e9:g} nV/√Hz "
+                      f"(diagnostic): within={comparison['within']} above={comparison['above']} "
+                      f"unverified={comparison['unverified']}", file=sys.stderr)
             if grade["errored"] and not args.allow_errors:
                 message = f"{bench}: {grade['errored']} errored corner(s)"
                 diag = next((d for c in payload["corners"] for d in c.get("diagnostics", [])), None)

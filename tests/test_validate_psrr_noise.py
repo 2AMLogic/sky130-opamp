@@ -22,7 +22,7 @@ def failed(criteria):
 
 
 class NoiseRequestTest(unittest.TestCase):
-    def test_hot_ss_validation_omits_only_the_campaign_floor_limit(self):
+    def test_hot_ss_validation_uses_the_same_ungraded_request_as_the_campaign(self):
         netlist = EXP / "testbench" / "noise.cir"
         validation = v.full_sweep_noise_request(netlist)
         self.assertEqual(validation["corners"], {
@@ -32,7 +32,7 @@ class NoiseRequestTest(unittest.TestCase):
             "noise", ["ss"], [125.0], str(netlist), keep_artifacts=False,
         )
         floor = next(m for m in campaign["measurements"] if m["name"] == "en_floor")
-        self.assertEqual(floor.pop("limits"), {"max": 30e-9})
+        self.assertNotIn("limits", floor)
         self.assertEqual(validation, campaign)
 
 

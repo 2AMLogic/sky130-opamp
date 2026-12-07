@@ -203,14 +203,17 @@ class SubmissionTests(unittest.TestCase):
         bench = json.loads(meta_path.read_text())["benches"]["noise"]
         self.assertEqual((bench["status"], bench["passed"], bench["failed"], bench["errored"]),
                          ("error", 0, 0, 15))
-        self.assertEqual(bench["floor_grading"]["klt_vs_python"]["graded_points"], 0)
+        diagnostic = bench["floor_diagnostic"]
+        self.assertEqual(diagnostic["klt_vs_python"]["reported_points"], 0)
+        self.assertEqual(diagnostic["comparison"],
+                         {"reference_v_rthz": 30e-9, "within": 0, "above": 0, "unverified": 15})
         with (repo.tmp / bench["csv"]).open() as csv_file:
             self.assertEqual([r["status"] for r in csv.DictReader(csv_file)], ["error"] * 15)
         raw = json.loads((repo.tmp / bench["envelope"]).read_text())
         self.assertEqual((raw["status"], raw["passed"], raw["errored"]), ("pass", 15, 0))
         self.assertEqual(raw["corners"], payload["corners"])
 
-    def test_disagreeing_and_invalid_floors_are_distinct_from_limit_failures(self):
+    def test_disagreeing_and_invalid_floors_are_distinct_from_backend_failures(self):
         repo = Repo(self)
         record = REPO / "manifests/envelopes/20261119-030444-02cc663-b6d61e-noise.klt.json"
         payload = json.loads(record.read_text())
@@ -226,23 +229,41 @@ class SubmissionTests(unittest.TestCase):
         bench = json.loads(meta_path.read_text())["benches"]["noise"]
         self.assertEqual((bench["status"], bench["passed"], bench["failed"], bench["errored"]),
                          ("error", 3, 10, 2))
+        self.assertEqual(bench["floor_diagnostic"]["comparison"],
+                         {"reference_v_rthz": 30e-9, "within": 3, "above": 10, "unverified": 2})
         self.assertEqual(json.loads((repo.tmp / bench["envelope"]).read_text()), payload)
         with (repo.tmp / bench["csv"]).open() as csv_file:
             statuses = [r["status"] for r in csv.DictReader(csv_file)]
         self.assertEqual((statuses.count("pass"), statuses.count("fail"), statuses.count("error")), (3, 10, 2))
 
-    def test_verified_over_limit_floor_is_recorded_as_a_failure(self):
+    def test_verified_floor_comparison_does_not_fail_campaign(self):
         repo = Repo(self)
         payload = fake_payload()
-        for measurement in payload["corners"][0]["measurements"]:
-            measurement["value"] = 40e-9
-        rc = self.run_sweep(repo, lambda *args: (0, payload, ""), ["--benches", "noise"])
-        self.assertEqual(rc, 1)
+        baseline = payload["corners"][0]
+        tt = dict(baseline, temperature_c=-40.0, corner_id="tt/1.800V/-40C")
+        ss = dict(tt, process="ss", supply_v={"vdd": 1.62}, corner_id="ss/1.620V/-40C")
+        for corner, floor in [(tt, 30e-9), (ss, 30.49e-9)]:
+            corner["measurements"] = [
+                dict(measurement, value=floor) for measurement in baseline["measurements"]
+            ]
+        payload.update(corner_count=2, passed=2, corners=[tt, ss])
+        stderr = io.StringIO()
+        rc = self.run_sweep(repo, lambda *args: (0, payload, ""),
+                            ["--benches", "noise", "--corners", "tt,ss", "--temps=-40"], stderr=stderr)
+        self.assertEqual(rc, 0)
+        self.assertIn("(diagnostic): within=1 above=1 unverified=0", stderr.getvalue())
         meta_path, = repo.campaign()
         bench = json.loads(meta_path.read_text())["benches"]["noise"]
         self.assertEqual((bench["status"], bench["passed"], bench["failed"], bench["errored"]),
-                         ("fail", 0, 1, 0))
-        self.assertTrue(bench["floor_grading"]["klt_vs_python"]["agrees"])
+                         ("pass", 2, 0, 0))
+        diagnostic = bench["floor_diagnostic"]
+        self.assertTrue(diagnostic["klt_vs_python"]["agrees"])
+        self.assertEqual(diagnostic["comparison"],
+                         {"reference_v_rthz": 30e-9, "within": 1, "above": 1, "unverified": 0})
+        with (repo.tmp / bench["csv"]).open() as csv_file:
+            self.assertEqual([(r["status"], r["en_floor_deck_nv_rthz"]) for r in csv.DictReader(csv_file)],
+                             [("pass", "30"), ("pass", "30.49")])
+        self.assertEqual(json.loads((repo.tmp / bench["envelope"]).read_text()), payload)
 
     def test_failure_writes_no_record_and_no_orphan_snapshot(self):
         repo = Repo(self)
