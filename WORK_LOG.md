@@ -9,6 +9,16 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-07
+
+- **Issue #490** (closed): Use shared corner and temperature normalization for spec figure binding
+- **PR #337**: ci: build fleet-pinned xschem 3.4.7 from source instead of noble apt 3.4.4
+- **PR #491**: fix: key spec figure binding on the shared point identity
+
+### 2026-12-06
+
+- **Issue #415** (closed): check-main-clean.sh exits 3 on the daemon-written .loom/account-ranking.codex (gitignore block predates it)
+
 ### 2026-12-05
 
 - **PR #485**: chore(loom): resync installed Loom to v0.20.92
