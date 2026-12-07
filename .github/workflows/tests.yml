@@ -39,4 +39,8 @@ jobs:
           python-version: "3.10"
 
       - name: Simulator-free CI gate (design/bin/check_ci.py)
-        run: python design/bin/check_ci.py ${{ github.event_name == 'pull_request' && format('--pr-base origin/{0}', github.base_ref) || '' }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            set -- --pr-base "origin/${GITHUB_BASE_REF:?}"
+          fi
+          python design/bin/check_ci.py "$@"

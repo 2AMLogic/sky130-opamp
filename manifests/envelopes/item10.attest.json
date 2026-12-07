@@ -31,7 +31,7 @@
         "role": "hygiene",
         "path": ".github/workflows/tests.yml",
         "passed": true,
-        "content_hash": "sha256:e9379c058a4d0d44f1beaacda950a92a6dee239f62014e70d47832192ef750d5"
+        "content_hash": "sha256:26c4e32cd775652bd9644e16745ae16983f1dff8754818e74e8a5328f7ab49e3"
       },
       {
         "check": "present",
@@ -59,7 +59,7 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:ad36cebb0eaa15a9bdcf4925b3c64f767451fb5f10d7370732d89f06a9cc7f03"
+        "content_hash": "sha256:b1acb4bff7c3aa908bcd267609894de9c471f92d3be88066e9e98278d7e8b267"
       },
       {
         "check": "command",

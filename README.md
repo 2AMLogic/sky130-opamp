@@ -73,25 +73,13 @@ at the first failure:
 python design/bin/check_ci.py     # also: npm test / npm run check:ci
 ```
 
-It runs, in order:
+The runner prints each gate’s name and command before it runs. For the ordered
+list, see `default_checks()` in [design/bin/check_ci.py](design/bin/check_ci.py).
+The append-only evidence check runs last when enabled.
 
-```
-python design/bin/sizing_check.py validate   # historical DR-002 interpolation reproducibility only, not current-design sizing
-python design/bin/integrator_check.py validate
-python design/bin/spec_figures_check.py validate
-python sim/lib/dut_identity.py validate
-python sim/lib/dut_identity.py current
-python design/bin/grid_check.py              # compensation-passive grid legality (#131)
-python -m unittest discover -s tests -v
-python -m unittest discover -s layout/bin -p 'test_*.py' -v
-python design/bin/test_netlist_check.py CompareUnit -v
-python sim/lib/append_only_check.py --base origin/main   # only if origin/main resolves
-```
-
-Of these, `sizing_check.py` is a historical DR-002 replay: it checks that
-interpolation reproduces the historical sweep summary and says nothing about the
-current schematic sizing. The current design is covered by the DUT identity
-checks (`dut_identity.py`) and the netlist checks.
+`sizing_check.py` replays the DR-002 interpolation to verify the historical
+sweep summary. The DUT identity checks (`dut_identity.py`) and the netlist
+checks cover the current design.
 
 The local runner invokes the append-only check with `--local`: besides the
 committed `origin/main...HEAD` comparison it compares the index and the working
