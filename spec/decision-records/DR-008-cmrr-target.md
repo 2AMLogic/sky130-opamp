@@ -127,16 +127,18 @@ the 50 dB sensitivity band already covers the target window at every point.
 - **Leave the row `[TBD]`.** Not chosen. The bench exists and has a full
   grid, so `[TBD]` would understate the evidence that the T1 item 5 grader
   reads.
-- **Target at the measured worst case (≈ 55 dB).** Not chosen. It leaves
-  essentially no margin (0.11 dB at 55 dB), and the ICMR-bench cross-check
-  already reads 0.17 dB lower at the same point (15-point grid; the
-  45-point worst case leaves 1.37 dB).
+- **Target at the measured worst case (51.37 dB, 45-point grid).** Not
+  chosen. It leaves essentially no margin (0.00 dB by construction), and
+  the ICMR-bench cross-check already reads 0.17 dB lower than the
+  CMRR bench at the earlier 15-point worst case (55.11 dB). The 50 dB
+  target leaves 1.37 dB on the 45-point grid.
 - **≥ 60 dB as the target.** Not chosen as the target. It is a common
   textbook figure for a two-stage Miller OTA and is kept as the stretch.
   As a target it would be unmet at 6 of 45 mid-rail points under the
-  current sizing (2 of 15 on the earlier diagonal slice). Choosing it would be a design-driving decision (it would need a
-  first-stage tail-impedance change), not a reconciliation. It remains
-  open to the ratifying operator if a consumer needs it.
+  current sizing (2 of 15 on the earlier diagonal slice). Choosing it
+  would be a design-driving decision (it would need a first-stage
+  tail-impedance change), not a reconciliation. It remains open to the
+  ratifying operator if a consumer needs it.
 - **Grade only at the window centre (≥ 65 dB).** Not chosen. It would hide
   the weaker mid-rail behaviour, and mid-rail is the bias point most users
   assume. Grading at both points is the conservative choice.
