@@ -1,0 +1,49 @@
+# DR-021: Area reporting convention for the Area row
+
+- **Status**: **proposed**. The Area row stays OPEN under DR-003. Merging the PR that introduces this record does not ratify it.
+- **Date**: 2026-12-07
+- **Decided by**: Proposal for operator review, from the EE-key review of PR #304 (finding F2).
+
+## Context
+
+The Area row and the Area-budget cells of the Consumers section quote a single
+figure, 9780.44 µm². Its definition was a prose choice and nothing re-derived it
+from the GDS. The sibling `sg13g2-opamp` proposes the same convention in its
+`0007-area-definition` record, with a committed measurement and a hash-keyed
+check.
+
+## Decision
+
+Propose that the reported area of `opamp_core` is the **top-cell bounding-box
+area** (width × height over all layers, pin stubs included), measured from
+the committed GDS with `klt stats --top opamp_core --format json`.
+
+The measurement is committed as [`layout/opamp_core/area.json`](../../layout/opamp_core/area.json)
+with the GDS SHA-256, the bounding box, and two secondary figures that the
+spec quotes for context: the sum of per-layer merged areas (2668.48 µm²) and the
+projected union of all layers (1205.30 µm²). `design/bin/integrator_check.py
+validate` fails when the GDS hash, the record's bounding-box area, or
+`manifests/integrator.json` `area_um2` disagree, so a re-routed layout cannot
+keep a stale figure.
+
+## Alternatives considered
+
+- **Per-layer merged sum (2668.48 µm²)** — counts overlapping layers repeatedly, so it is not a footprint.
+- **Projected union (1205.30 µm²)** — closest to covered silicon, but excludes the white space a consumer must reserve, and `klt stats` cannot reproduce it.
+- **The compose report's `bbox_um`** — understates the routed extent (25.5 µm top edge versus 28.15 µm in the GDS).
+
+## Spec lines affected
+
+§2 Area row (the figure and its reporting convention, target stays `[TBD]`); the two Area-budget cells in the Consumers section quote the same figure. No target changes.
+
+## Consequences
+
+Each re-route changes the GDS hash and fails the check until `area.json` and
+`area_um2` are re-measured. The projected-union figure is not covered by `klt
+stats` and is updated by hand when the hash changes. The convention
+penalises pin stubs, which is deliberate for a footprint that consumers must reserve.
+
+## Open items
+
+Not decided here: an area target, whether pin stubs belong in the footprint,
+and whether the union figure should gain a tool-backed check.

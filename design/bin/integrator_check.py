@@ -15,11 +15,18 @@ Validate also resolves every non-null artifact path against the repo root
 file, and rejects any `gds` that resolves into layout/opamp_stage1 (a partial
 layout, not the full core), including `..` and symlink aliases.
 
+When the manifest carries `area_record`, validate also requires that record's
+`gds` to be the manifest's `gds`, its `gds_sha256` to equal the SHA-256 of that
+file, and its bbox width x height (rounded to 0.01 um2) to equal both its own
+`area_um2` and the manifest's `area_um2`. A re-routed GDS therefore fails the
+check until the record is re-measured (`klt stats --format json`).
+
 Snapshot semantics: the manifest describes the current checkout. It does not
 embed its own resulting commit SHA; `evaluated_at` is a disclosed historical
 stamp and is not compared.
 """
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -112,6 +119,39 @@ def check(root):
             errs.append(f"{field}: expected existing path, actual {p!r} (missing)")
         elif field == "gds" and not res.is_file():
             errs.append(f"gds: expected regular file, actual {p!r} (not a regular file)")
+    if man.get("area_record") is not None:
+        errs.extend(check_area_record(root, man))
+    return errs
+
+
+def check_area_record(root, man):
+    """Diagnostics for the area record cited by `area_record` (empty == consistent)."""
+    root = Path(root)
+    rel = man["area_record"]
+    try:
+        rec = _load(root, rel)
+    except (OSError, ValueError) as exc:
+        return [f"area_record: expected readable JSON at {rel!r} ({exc})"]
+    errs = []
+    if rec.get("gds") != man.get("gds"):
+        errs.append(f"area_record.gds: expected {man.get('gds')!r}, actual {rec.get('gds')!r}")
+    gds = root / str(rec.get("gds"))
+    if not gds.is_file():
+        return errs + [f"area_record.gds: expected existing file, actual {rec.get('gds')!r} (missing)"]
+    digest = hashlib.sha256(gds.read_bytes()).hexdigest()
+    if rec.get("gds_sha256") != digest:
+        errs.append(
+            f"area_record.gds_sha256: expected {digest} (sha256 of GDS), actual "
+            f"{rec.get('gds_sha256')!r}; re-measure with klt stats and update {rel}"
+        )
+    bb = rec.get("bbox_um") or {}
+    try:
+        measured = round((bb["right"] - bb["left"]) * (bb["top"] - bb["bottom"]), 2)
+    except (KeyError, TypeError):
+        return errs + ["area_record.bbox_um: expected left/right/bottom/top numbers"]
+    for where, val in (("area_record.area_um2", rec.get("area_um2")), ("area_um2", man.get("area_um2"))):
+        if val != measured:
+            errs.append(f"{where}: expected {measured} (bbox width x height), actual {val!r}")
     return errs
 
 
