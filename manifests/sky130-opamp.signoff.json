@@ -295,7 +295,7 @@
           },
           {
             "id": "input_referred_noise",
-            "gap": "#54's noise bench landed and its 15-corner klt sim envelope is committed (sim/opamp-characterization/records/20261030-050623-0fa5c15-950b9f-noise.klt.json), but its measurements carry no limits or spec_row, and DR-003 ratified the row as a target without settling which number is graded (spot thermal floor vs band-integrated). Both are tracked in #274"
+            "gap": "DR-003 thermal-floor signoff remains open. The November schematic replay (open_pdks f6eeac7d, ngspice 47) gives 32.6665\u201332.6860 nV/\u221aHz thermal at TT / 1.80 V / 27 \u00b0C over 100 Hz\u20131 MHz, about 9% above target. All ten room-temperature and hot paired corners exceed 30 at every sampled in-band spot. Equivalence to the item 9 pin (c6d73a35, ngspice 42) is unverified. The nine-spot total minimum is diagnostic (DR-018, #274)."
           },
           {
             "id": "psrr",
@@ -405,7 +405,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:01c94046498db53381f01888f82614e62aeab49ca8610320c75e330843bded44",
+        "content_hash": "sha256:5d1325083cd973dc5e708608df1ae250ea4e9fb1a9fe235f6d2943233abe78f8",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -414,15 +414,15 @@
             "path": "manifests/inventory/item9.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:01c94046498db53381f01888f82614e62aeab49ca8610320c75e330843bded44",
+          "content_hash": "sha256:5d1325083cd973dc5e708608df1ae250ea4e9fb1a9fe235f6d2943233abe78f8",
           "input_verified": true,
-          "summary": "T1 item 9 (Testbenches shipped): 21/21 attestation checks passed (klt signoff --attest)",
+          "summary": "T1 item 9 (Testbenches shipped): 22/22 attestation checks passed (klt signoff --attest)",
           "source": "manifests/inventory/item9.json",
           "attestation": {
             "producer": "klt signoff --attest",
             "inventory_schema_version": 1,
-            "check_count": 21,
-            "passed_count": 21
+            "check_count": 22,
+            "passed_count": 22
           }
         }
       }
