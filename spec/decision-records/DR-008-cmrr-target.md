@@ -76,13 +76,14 @@ record has no `XM5` operating-point data to confirm the hypothesis.
 case on the full grid is 51.37 dB, leaving 1.37 dB of schematic margin
 over the proposed 50 dB floor.
 
-- CMRR is flat over the proposed band. At every point the 1 Hz, 1 kHz and
-  10 kHz values agree within 0.001 dB, and 100 kHz is within 0.03 dB. At
-  1 MHz the CSV shows changes from 0.90 dB *higher* to 2.39 dB *lower* than
-  1 Hz; the largest drop is at SS / 27 °C, window centre. The record's prose
-  says "<= 0.4 dB lower at 1 MHz", which its own CSV does not support. That
-  is why this record limits the target band to DC – 1 kHz and does not
-  rely on the 1 MHz figure.
+- CMRR is flat over the proposed band. Subtracting each point's 1 Hz value
+  from its other columns over all 90 rows of the 45-point CSV gives at most
+  0.0001 dB at 1 kHz, 0.0019 dB at 10 kHz and 0.18 dB at 100 kHz (largest
+  at FF / −40 °C / 1.62 V, window centre). At 1 MHz the change runs from
+  −7.72 dB (FF / −40 °C / 1.62 V, window centre) to +1.24 dB (TT / −40 °C /
+  1.62 V, window centre). The record's prose says "<= 0.4 dB lower at
+  1 MHz", which its own CSV does not support. That is why this record limits
+  the target band to DC – 1 kHz and does not rely on the 1 MHz figure.
 - The ICMR bench in the same record gives an independent check, because it
   uses a different loop (output held at mid-rail) and a local DC sensitivity.
   At the binding FS / −40 °C / 1.62 V point its mid-rail DC CMRR is
@@ -125,10 +126,31 @@ Proposed `spec/target-spec.md` §2 CMRR row:
 The 50 dB figure is set below the measured worst case rather than at it,
 for two reasons. First, the two independent methods disagree by about
 0.07 dB at the binding point. Second, the post-layout and mismatch effects
-listed below are not covered by the schematic grid. Their signed
-contribution can reinforce or cancel the systematic common-mode gain, so
-the direction of their effect on the 1.37 dB margin is left open: it is a
-schematic margin only. A 50 dB floor is also consistent with the
+listed below are not covered by the schematic grid, and for a worst-case
+floor they can only move the lower tail down. A random, roughly zero-mean
+mismatch common-mode gain adds in power to the systematic one, so the
+population's lower tail can only extend below the schematic worst case. (A
+signed mismatch term on a single device can cancel the systematic gain, but
+that is not the lower-tail question a population floor asks.) The twins
+measured that cost at 16.5–18.3 dB (gf180-opamp) against this record's
+1.37 dB of margin, so 51.37 dB is a schematic figure and the margin must
+not be read as protection against mismatch. In common-mode voltage the
+margin is small too: 1.37 dB is about 8.5 mV, since the same record's
+50 dB local DC edge is 0.8027 V, 7.3 mV below the 0.810 V mid-rail point,
+with a slope of about 0.16 dB/mV from its own 40 dB and 50 dB edges. This
+repo's measured σ(Vos) is 8.4 mV.
+
+**Divergence from the twins.** gf180-opamp (DR-0006, linear 3σ over N = 300
+× 5 corners) and sg13g2-opamp (DR-0004, re-ratified after a systematic
+floor whose keys recorded "a real part's CMRR is expected worse") grade
+CMRR mismatch-inclusive. This record grades the schematic corner worst case
+only, because the sky130 mismatch Monte Carlo pass does not exist yet.
+Issue #52 carries that residual, and ratification should wait on it or name
+it as accepted. A CMRR row is a matching row, so under T1 item 6 a corner
+matrix cannot validate it; Open items concedes this. No ratified target
+changed in this pass.
+
+A 50 dB floor is also consistent with the
 block's own ICMR definition. ICMR is defined by a 40 dB local-CMRR edge, and
 the 50 dB sensitivity band already covers the target window at every point.
 
