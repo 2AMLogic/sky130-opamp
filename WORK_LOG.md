@@ -9,8 +9,16 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-05
+
+- **PR #485**: chore(loom): resync installed Loom to v0.20.92
+- **PR #482**: chore(loom): resync installed Loom to v0.20.87
+- **PR #478**: docs: correct the falling slew rate comparison in DR-007
+- **Issue #476** (closed): Correct the all-points fall-SR clause in DR-007 section (b) (same claim as #474)
+
 ### 2026-12-04
 
+- **PR #484**: Install Repo Skills 0.27.8
 - **PR #481**: feat: screen AC-coupled output drive at two slew corners
 
 ### 2026-12-03

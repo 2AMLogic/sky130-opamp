@@ -103,7 +103,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "lib"))
-from point_identity import norm_corner, norm_num, validate_rows  # noqa: E402
+from point_identity import IDENTITY_EXC, norm_corner, norm_num, validate_rows  # noqa: E402
 
 MAPPING = "manifests/spec-section2-figures.json"
 SPEC = "spec/target-spec.md"
@@ -512,11 +512,21 @@ def check_binding(name, fig, tied, sk, has_matrix):
     binding point; the authored `at` passes if it matches any of them, so the
     result is independent of CSV row order. `at.supply_v` is required for
     matrix figures and compared with the row's supply column (`supply_key`).
+
+    Corner and temperature compare under the shared point identity
+    (`norm_corner`, `norm_num`), the same one matrix coverage keys on, so a row
+    the matrix accepts never fails binding on its spelling (issue #490). A tied
+    row with an unusable identity (already reported by the matrix check) is
+    never a hit.
     """
     at = fig["at"]
     sv = at.get("supply_v")
     if has_matrix and sv is None:
         return [f"{name}: mapping at.supply_v (binding supply, volts) is required for matrix figures"]
+    try:
+        ac, at_t = norm_corner(at["corner"]), norm_num(at["temp_c"])
+    except IDENTITY_EXC as e:
+        return [f"{name}: invalid mapping at.corner or at.temp_c: {e}"]
 
     def supply(r):
         try:
@@ -524,9 +534,15 @@ def check_binding(name, fig, tied, sk, has_matrix):
         except (KeyError, TypeError, ValueError):
             return None
 
+    def same_point(r):
+        try:
+            return norm_corner(r["corner"]) == ac and norm_num(r["temp_c"]) == at_t
+        except IDENTITY_EXC:
+            return False
+
     def hit(r):
         s = supply(r)
-        return (r["corner"] == at["corner"] and float(r["temp_c"]) == float(at["temp_c"])
+        return (same_point(r)
                 and (sv is None or (s is not None and math.isclose(s, float(sv), rel_tol=0, abs_tol=1e-6))))
 
     if any(hit(r) for r in tied):
@@ -535,8 +551,7 @@ def check_binding(name, fig, tied, sk, has_matrix):
     claimed = f"{at['corner']}/{at['temp_c']} C" + (f"/{sv} V" if sv is not None else "")
     return [f"{name}: binding corner is {meas} (measured {sk}), mapping says {claimed} (claimed)"
             + (f"; measured supply {tied[0].get(sk)} V != claimed supply {sv} V"
-               if sv is not None and len(tied) == 1 and tied[0]["corner"] == at["corner"]
-               and float(tied[0]["temp_c"]) == float(at["temp_c"]) else "")]
+               if sv is not None and len(tied) == 1 and same_point(tied[0]) else "")]
 
 
 def check_campaign_figures(root, spec2, mapping):
