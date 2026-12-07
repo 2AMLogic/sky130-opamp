@@ -16,7 +16,7 @@
   edge "met"), [`DR-012`](DR-012-output-topology-comparison.md) (fall-edge
   topology), issue #277 (quiescent-power "≈" row, same operator ruling, its
   own record), issues #246 and #280 (envelope and roadmap that surfaced the
-  conflict)
+  conflict), issue #497 (in-ICMR regrade; see the 2026-12-07 note below)
 
 ## Context
 
@@ -132,6 +132,69 @@ the verdict. No fall-edge work is decided here (see DR-012).
   the strict alternative.
 - Collision note: DR-015 is proposed in PR #287; #277's record is a sibling.
   Renumber at merge if a collision is found.
+
+## Note 2026-12-07: in-ICMR regrade landed (issue #497)
+
+Status is unchanged: **proposed**. This note binds no tolerance band and
+lowers no target. It records which numbers the regrade moves — requested by
+the EE-key review of PR #304 (finding F1) precisely so that no band is bound
+to the standard-step fall figures before the in-ICMR evidence existed — and
+leaves every figure in Context and Decision above as written: the standard
+0.3·VDD → 0.7·VDD step stays the reference grading step.
+
+Evidence: `icmr,tran_sr,tran_sr_icmr` in one campaign per grid on the
+canonical DUT (`sha256:e954d17d…`, the DR-013 sizing; fleet ngspice-47, runner
+klt 0.10.0) — paired 15-point record `20261207-213132-68b38da5-461b09`
+(45 / 45 units) and 45-point independent-supply record
+`20261207-215917-68b38da5-1d00c3` (135 / 135 units), 0 failed, every unit with
+remote provenance. Every point has a valid in-ICMR number (15 / 15 and
+45 / 45; every edge `slew_limited`; no `no_useful_step`). The standard step's
+low endpoint lies below the measured ICMR low edge at every paired point
+(25–231 mV) and at 44 of 45 independent-supply points (up to 255 mV); the
+exception, SF / 125 °C / 1.98 V, already has the standard stimulus inside its
+window (`standard_inside_icmr`).
+
+| Edge | Grid | Standard worst (reference, unchanged) | In-ICMR worst | Binding corner, standard → in-ICMR |
+|---|---|---|---|---|
+| rise | paired | 19.88 V/µs (99.4 %) | 18.40 V/µs @ SS / −40 °C (92.0 %) | unchanged |
+| rise | independent supply | 19.79 V/µs (98.9 %) | 17.72 V/µs @ FS / 125 °C / 1.62 V (88.6 %) | FS / −40 °C → FS / 125 °C / 1.62 V |
+| fall | paired | 11.04 V/µs (55 %) | 13.80 V/µs @ SS / 125 °C (69.0 %) | SS / −40 °C → SS / 125 °C |
+| fall | independent supply | 9.13 V/µs (46 %) | 13.22 V/µs @ FS / 125 °C / 1.62 V (66.1 %) | FS / −40 °C → FS / 125 °C / 1.62 V |
+
+What the regrade moves:
+
+- **The fall edge's magnitude and corner, not its verdict.** On the in-ICMR
+  step the fall worst case is 25 % (paired) / 45 % (independent supply) above
+  the standard-step worst case, and the binding corner moves from −40 °C to
+  125 °C on both grids. Input-range loss explains the move at the three
+  1.62 V / −40 °C points (`input_range_contributes`: SS ×1.26, FS ×1.51, TT
+  ×1.14) and nothing measurable elsewhere (`no_input_range_effect`, ratio
+  0.99–1.08). The fall edge still misses any band around 20 V/µs on either
+  step — "a design miss under any band" stands; `slew_rate` and item 5 stay
+  failed.
+- **The rise edge's "met" status becomes step-dependent.** Against the
+  standard step nothing changes: 19.88 / 19.79 V/µs reproduce the records
+  cited above to within 0.01 V/µs, and the `+0 % / −3 %` floor of 19.4 V/µs
+  still passes. On the in-ICMR step the rise edge is slower at every point,
+  by −0.8 … −3.1 % at 1.98 V, −2.4 … −5.9 % at 1.8 V and −4.9 … −11.4 % at
+  1.62 V; its worst case is 92.0 % / 88.6 % of target, and it falls below
+  19.4 V/µs at 4 of 15 and 16 of 45 points — "rise met" does not survive the
+  regrade.
+- **Which step grades the row is now a decision, not a detail.** A band
+  ratified against the standard step grades a stimulus that starts outside
+  the input range at 59 of 60 points; a band ratified against the in-ICMR
+  step fails both edges. The operator settles that with the number; this
+  record does not choose. The two steps are not the same measurement at a
+  different common mode — the in-ICMR step is 0.35–0.72 V paired and
+  0.32–0.75 V on the independent-supply grid, against 0.65–0.79 V for the
+  standard step — so they should not be expected to agree.
+
+`spec/target-spec.md` §2 slew-rate row now reports both steps side by side
+(in-ICMR worst cases, point counts and record ids; every standard figure kept
+as the reference), and `sim/opamp-characterization/README.md` documents the
+two records under "In-ICMR regrade on both grids". "Spec lines affected"
+above still holds for the band itself: the row gains no band until
+ratification.
 
 ## Open items
 

@@ -111,8 +111,10 @@ decks under `netlist-snapshots/` stay replayable with a plain single
 (`exclude` encodes the paired supply table; cartesian mode has none), except
 `ac`, which is two: `ac` (gain / GBW / phase `.meas` cards) and an `ac-iq`
 companion (`dc Vinp 0 1m 1m`, `.meas dc i_vdd_a find i(vdd) at=0`) for
-Iq/Pq. A submit that fails (including `BATCH_MAX_CONCURRENT_INSTANCES`
-after the retry budget) is reported as errors; there is no local fallback.
+Iq/Pq. A submit refused for fleet capacity — the shared instance cap
+(`BATCH_MAX_CONCURRENT_INSTANCES`) or the Spot vCPU budget behind klt's
+`batch_no_capacity` — is retried after a wait up to the retry budget and then
+reported as errors; there is no local fallback.
 
 Definitions are unchanged (same CSV columns) from the local `ngspice -b`
 executor these requests replaced in issue #278, re-expressed where the fleet
@@ -402,6 +404,8 @@ Methodology; result: "Output-swing attribution (issue #181)" below.
 python3 sim/opamp-characterization/bin/pvt_sweep.py --backend local --corners ss --temps -40 --analyses icmr,tran_sr,tran_sr_icmr
 # canonical 15-point paired-supply campaign: icmr (5 requests) + tran_sr (1) + tran_sr_icmr (<= 15 single-unit requests), Spot batch fleet
 python3 sim/opamp-characterization/bin/pvt_sweep.py --backend batch --analyses icmr,tran_sr,tran_sr_icmr --timeout-s 600
+# the same diagnostic on the 45-point independent-supply grid (issue #497): icmr (15 requests) + tran_sr (1) + tran_sr_icmr (<= 45)
+python3 sim/opamp-characterization/bin/pvt_sweep.py --backend batch --supply-mode cartesian --analyses icmr,tran_sr,tran_sr_icmr --timeout-s 600
 ```
 
 `tran_sr_icmr` is **opt-in**, klt-only, and needs `icmr` (and, for the standard
@@ -1518,6 +1522,71 @@ explains the SS/-40 C part of the falling-slew gap only; it does not explain the
 remaining gap at the other corners. This is a diagnostic metric: no target is
 claimed closed, no topology adopted, and independent supply expansion remains
 issue #110.
+
+### In-ICMR regrade on both grids (issue #497)
+
+Raised by the EE-key review of PR #304 (finding F1): the §2 slew row grades
+the standard step, whose low endpoint lies below the measured ICMR low edge at
+every point, so `DR-016` could not bind a tolerance band to its fall figures.
+Both grids were re-run with the opt-in ICMR-aware step above on the canonical
+DUT (`sha256:e954d17d...`, the DR-013 sizing) — `--backend batch --analyses
+icmr,tran_sr,tran_sr_icmr --timeout-s 600`, plus `--supply-mode cartesian` for
+the independent-supply grid — on the Spot batch fleet (fleet runner klt 0.10.0,
+`match`; ngspice-47): paired record
+[`20261207-213132-68b38da5-461b09`](records/20261207-213132-68b38da5-461b09.json)
+(**45 / 45 units, 0 failed**, 3649.8 s) and independent-supply record
+[`20261207-215917-68b38da5-1d00c3`](records/20261207-215917-68b38da5-1d00c3.json)
+(**135 / 135 units, 0 failed**, 5892.0 s). Every unit carries
+`environment.remote`; the raw per-unit outputs are in the artifact store
+(`manifests/artifacts/`). The standard `tran_sr` columns of both records
+reproduce the DR-013 (`20261011-140526-04489d4`) and issue #110
+(`20261011-194651-046fe81-86146b`) values to within 0.001 (rise) / 0.01 (fall)
+V/us — the fleet simulator moved from ngspice-46 to -47 in between — and the
+15 points the two grids share are identical in every column.
+
+| Result | Paired (15 points) | Independent supply (45 points) |
+|---|---|---|
+| Standard low endpoint below ICMR low | 15 / 15 (25–231 mV) | 44 / 45 (25–255 mV); SF / 125 C / 1.98 V inside |
+| Usable in-ICMR step; `slew_limited` on both edges | 15 / 15; 15 / 15 | 45 / 45; 45 / 45 |
+| `no_useful_step` / `invalid` / `linear` / `inconclusive` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
+| In-ICMR rise worst (standard worst, same campaign) | **18.40 V/us @ SS / −40 C** (92.0 % of 20; 19.88) | **17.72 V/us @ FS / 125 C / 1.62 V** (88.6 %; 19.79 @ FS / −40 C / 1.62 V) |
+| In-ICMR fall worst (standard worst, same campaign) | **13.80 V/us @ SS / 125 C** (69.0 %; 11.04 @ SS / −40 C) | **13.22 V/us @ FS / 125 C / 1.62 V** (66.1 %; 9.14 @ FS / −40 C / 1.62 V) |
+| Rise, in-ICMR vs standard, per point | −1.6 % … −8.5 % | −0.8 % … −11.4 % |
+| `input_range_contributes` (fall) | 1: SS / −40 C ×1.26 | 3: SS / −40 C / 1.62 V ×1.26, FS / −40 C / 1.62 V ×1.51, TT / −40 C / 1.62 V ×1.14 |
+| `no_input_range_effect` (fall ratio to standard) | 14 (0.993 … 1.053) | 41 (0.991 … 1.080) |
+| `standard_inside_icmr` | 0 | 1: SF / 125 C / 1.98 V |
+
+Reading: the fall edge's in-ICMR worst case is 25 % (paired) / 45 %
+(independent supply) above the standard-step worst case, and its binding
+corner moves from −40 C to 125 C on both grids — input-range loss explains the
+move at the three 1.62 V, −40 C points and nothing measurable at the other 55
+points. Fall remains a design miss on either step (69.0 % / 66.1 % of target).
+The rise edge is slower on the in-ICMR step at every point, most at the 1.62 V
+extreme (−4.9 % … −11.4 %) and least at 1.98 V (−0.8 % … −3.1 %), so "rise met"
+and "≥ 99 % of target" hold for the standard step only; on the in-ICMR step
+rise sits below `DR-016`'s proposed 19.4 V/us floor at 4 of 15 and 16 of 45
+points. The two steps are not one measurement at two common-mode levels: the
+in-ICMR step is smaller (0.35–0.72 V paired, 0.32–0.75 V independent supply,
+against 0.65–0.79 V for the standard step), and its rise plateau fraction
+falls with VDD — 0.97–1.00 at every 1.98 V point, 0.88–0.99 at 1.8 V and
+0.76–0.90 at 1.62 V. Neither replaces the other — the
+standard step stays the reference, as `spec/target-spec.md` §2 now records
+side by side. At SF / 125 C / 1.98 V the standard stimulus already lies inside
+the ICMR window and the 50 mV guard still lifts the step's low level by 38 mV
+(0.594 → 0.632 V): the point carries a valid in-ICMR number but no attribution
+(`same_as_standard` is 0 at all 60 points).
+
+No method probes were needed. Spot check: `icmr_sr_extract` re-run on the raw
+waveform artifacts of SS / −40 C / 1.62 V and SS / 125 C / 1.62 V (paired) and
+FS / −40 C / 1.62 V, FS / 125 C / 1.62 V and SF / 125 C / 1.98 V (independent
+supply) reproduces the CSV rows bit for bit, and an independent 20–80 %
+transit of the same samples agrees to within 0.03 %. A first attempt at both
+campaigns (2026-12-07 21:13 UTC) lost 2 of 6 first-phase submits per grid to
+`batch_no_capacity` on a fleet running over its vCPU budget and was aborted
+before any record was written: `_timed_klt_submit` did not recognise that
+refusal as retryable, so the committed campaigns ran on the fixed runner, most
+`tran_sr_icmr` submits using klt's 600 s capacity wait plus one or two outer
+retries.
 
 ## Output-swing attribution (issue #181)
 
