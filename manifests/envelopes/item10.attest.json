@@ -17,35 +17,35 @@
         "role": "hygiene",
         "path": ".github/workflows/design-sources.yml",
         "passed": true,
-        "content_hash": "sha256:2feec454569e1a1642b623f12da53f5a8ad858aa58a7537dcf48338dfd6baad3"
+        "content_hash": "sha256:1bdd370591f8f4299537fea4076800f255c45c7c4a991441d9815fdcf8d6b493"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": ".github/workflows/signoff.yml",
         "passed": true,
-        "content_hash": "sha256:ab9f13df3ff869f03af0cdda05c231f7cb8ff96adff461c28fb0e3ae0d119c55"
+        "content_hash": "sha256:2c3b5f54688a513213b95cbc3a453d9242f721cdc3943d884cf7fac59e230195"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": ".github/workflows/tests.yml",
         "passed": true,
-        "content_hash": "sha256:e9379c058a4d0d44f1beaacda950a92a6dee239f62014e70d47832192ef750d5"
+        "content_hash": "sha256:e2973de57ecb75e7283ba8ef406709991feadc809f0852e124aa90d8b66db830"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": ".gitignore",
         "passed": true,
-        "content_hash": "sha256:e8aec61e4b662ae1e60f7626614a74bad58284a98ddeb5696503880180da6ec9"
+        "content_hash": "sha256:35104127218708eb7cb6c9f86f41fb768a649af89819a6281770e78649f48604"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "CLAUDE.md",
         "passed": true,
-        "content_hash": "sha256:48f21f89de607b9df39a3021a95ae4b506e2ce9139223bb9fab3cae4c2647285"
+        "content_hash": "sha256:ff477aa476c70ff321b1bffb60773b235c47d606612e0a235eab607b34347a5d"
       },
       {
         "check": "present",

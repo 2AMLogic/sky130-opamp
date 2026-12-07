@@ -628,20 +628,31 @@ refuses because it cannot establish which worker selected a pool account.
     log line `model alias "gemini-4-neon" resolved to "gemini-4-neon-medium"`
     when the launch log carries it — else the `init` event's `model` (the
     requested alias). The variant is carried as the CLI wrote it, never
-    stripped. **On build `1.5.18` the line does not reach the launch log**:
-    the CLI writes its log to `log/cli-<timestamp>.log` under the per-launch
-    `HOME`, not to stdout or stderr, and `agy --help` offers `--log-file` for
-    that path and no stderr sink. A bare `gemini-4-neon` is therefore
-    published as requested, and the variant it selected (`-medium` on this
-    build) is not observable from anything the reader may open. Whether an
-    explicitly requested variant (`--model gemini-4-neon-high`) is reported
-    as requested in `init.model` was not run.
-  - **Pricing gap for the live step**: the rate card aliases `gemini-4-neon`
-    exactly, so a row published under a resolved `gemini-4-neon-medium` is
-    unpriced (and warned about) until the effort ids are aliased onto that
-    row (#16165); a row under the bare alias matches. Whether effort
-    variants share the `gemini-4-neon` rate is a vendor-page check, not made
-    here.
+    stripped. On build `1.5.18` the CLI writes its log to a file under the
+    per-launch `HOME` (`.gemini/antigravity-cli/log/cli-<timestamp>.log` or
+    `log/cli-<timestamp>.log`), not to stdout or stderr (`agy --help` offers
+    `--log-file` for that path and no stderr sink). Per the 2026-12-02
+    operator ruling on #16152, on headless (`-p` / `--prompt`) launches
+    `spawn-agy.sh` runs `spawn-generic-launch.sh` as an unbuffered child and
+    afterward reads this launch's first non-JSON `model alias
+    "<requested>" resolved to "<resolved>"` line from `$AGY_HOME`'s CLI log
+    and prints only the canonical alias statement rebuilt from its two
+    validated IDs onto `stderr` (never `stdout`, never other text from that
+    line or any other private CLI log line), while
+    `agy_usage` stays launch-log-only and resolves post-`result` alias lines
+    within the same `# LOOM_LAUNCH` segment (verified offline against a stub
+    in `test-spawn-agy.sh` and `worker_spawn_api_keys.rs`; live confirmation
+    still belongs to the attended role tick). Whether an explicitly requested
+    variant (`--model gemini-4-neon-high`) is reported as requested in
+    `init.model` was not run.
+  - **Pricing of the effort variant**: the rate card aliases `gemini-4-neon`
+    exactly and, since #16165, its `-low/-medium/-high/-xhigh` spellings too
+    (bare and `google/`-qualified) onto that one row: Google lists them as
+    the `thinking_level` values of the single `gemini-4-neon` SKU, whose
+    Standard price is one set ($3 / $0.15 / $15 per MTok, read 2026-12-01).
+    A resolved `gemini-4-neon-medium` is therefore priced at the neon rate;
+    a name the card does not list (`gemini-4-neon-medium-lite`) stays
+    unpriced (and warned about).
 - **Live verification status** (#15059, 2026-11-26; #15474, 2026-11-27): the
   key-less half (version, the `--settings` argument, the updater control) is
   verified on `1.5.18` without a model call. The pooled half is verified on
@@ -2277,7 +2288,7 @@ the backstop" is a query over the journal, not a grep of the daemon log.
 resolves the role through `resolve_for_dispatch` (so `runtimes.rolePreference.<role>`
 applies; a parent dispatch's inherited `LOOM_RUNTIME`+`LOOM_ROLE` pin is dropped
 first, `LOOM_RUNTIME_<ROLE>` still wins), creates a missing worktree via
-`worktree.sh N [--base BRANCH]` / `pr-worktree.sh`, then launches the guarded native worker (`spawn-worker.sh`) in the
+`worktree.sh N --require-ownership [--base BRANCH]` (Builder; requires exit 0 and `OWNED` from the running daemon's strict lease call, with `LOOM_SWEEP_RUN_ID` set to the sweep's successful preflight `RUN_ID` — never invented) / `pr-worktree.sh` (Doctor), then launches the guarded native worker (`spawn-worker.sh`) in the
 issue worktree with the chosen tap pinned through `launch_env::apply_launch_env`,
 so the launch record shows the real runtime and model profile. A `claude`
 resolution prints `outcome=delegate-to-claude` and exits 0 without launching.

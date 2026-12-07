@@ -252,6 +252,44 @@ class SupplyBindingTests(unittest.TestCase):
         self.write_rows()
         self.assertTrue(any("claimed" in e for e in sf.check(self.tmp)))
 
+    def test_binding_accepts_the_corner_and_temp_spellings_the_matrix_accepts(self):
+        """Issue #490: matrix coverage keys a stripped corner and a six-decimal
+        temperature (point_identity); the binding row must compare the same way."""
+        for spelling in (" ff ,125.0,1.98", "ff,125.0000001,1.98"):
+            self.write_rows([r.replace("ff,125.0,1.98", spelling) for r in self.rows])
+            self.assertEqual(sf.check(self.tmp), [], spelling)
+
+    def test_supply_mismatch_detail_selected_under_equivalent_spelling(self):
+        self.write_rows([r.replace("ff,125.0,1.98", " ff ,125.0000001,1.98") for r in self.rows])
+        self.write_spec(self.PSPEC.replace("1.98 V", "1.62 V"))
+        self.set_map(at={"corner": "ff", "temp_c": 125, "supply_v": 1.62},
+                     printed=["131.92 µW @ FF / 125 °C / 1.62 V"])
+        errs = [e for e in sf.check(self.tmp) if "binding" in e]
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn("measured supply 1.98 V != claimed supply 1.62 V", errs[0])
+
+    def test_unusable_authored_point_reports_errors_for_both_figures(self):
+        self.write_rows([r.replace("61.6392", "60.0") for r in self.rows])
+        mapping = json.loads((self.tmp / sf.MAPPING).read_text())
+        power = mapping["figures"][0]
+        mapping["figures"].append(MAPPING["figures"][0])
+        for corner, temp, reason in ((" ", 125, "empty corner"),
+                                     ("ff", "NaN", "nonfinite value"),
+                                     ("ff", "Infinity", "nonfinite value")):
+            with self.subTest(corner=corner, temp=temp):
+                power["at"].update(corner=corner, temp_c=temp)
+                self.write_map(mapping)
+                errs = sf.check(self.tmp)
+                self.assertTrue(any(e.startswith("Quiescent power: invalid mapping at")
+                                    and reason in e for e in errs), errs)
+                self.assertTrue(any(e.startswith("Open-loop DC gain: recomputed min gain_dc_db")
+                                    for e in errs), errs)
+
+    def test_unusable_identity_on_the_tied_row_is_a_mismatch_not_a_crash(self):
+        self.write_rows([r.replace("ff,125.0,1.98", ",125.0,1.98") for r in self.rows])
+        errs = [e for e in sf.check(self.tmp) if "binding corner is" in e]
+        self.assertEqual(len(errs), 1, errs)
+
 
 class MatrixTests(FixtureTests):
     def csv(self, text):

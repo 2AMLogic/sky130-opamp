@@ -9,6 +9,28 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-07
+
+- **Issue #490** (closed): Use shared corner and temperature normalization for spec figure binding
+- **PR #337**: ci: build fleet-pinned xschem 3.4.7 from source instead of noble apt 3.4.4
+- **PR #491**: fix: key spec figure binding on the shared point identity
+
+### 2026-12-06
+
+- **Issue #415** (closed): check-main-clean.sh exits 3 on the daemon-written .loom/account-ranking.codex (gitignore block predates it)
+
+### 2026-12-05
+
+- **PR #485**: chore(loom): resync installed Loom to v0.20.92
+- **PR #482**: chore(loom): resync installed Loom to v0.20.87
+- **PR #478**: docs: correct the falling slew rate comparison in DR-007
+- **Issue #476** (closed): Correct the all-points fall-SR clause in DR-007 section (b) (same claim as #474)
+
+### 2026-12-04
+
+- **PR #484**: Install Repo Skills 0.27.8
+- **PR #481**: feat: screen AC-coupled output drive at two slew corners
+
 ### 2026-12-03
 
 - **PR #470**: chore(loom): resync installed Loom to v0.20.82
