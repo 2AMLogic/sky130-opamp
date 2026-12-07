@@ -64,19 +64,17 @@ values):
 | 0.5·VDD (mid-rail) | **51.37 dB @ FS / −40 °C / VDD = 1.62 V** | 6 / 45 | 0 / 45 |
 | 0.956 V (target-window centre) | **62.17 dB @ SF / −40 °C / VDD = 1.62 V** | 0 / 45 | 0 / 45 |
 
-The binding process moves from SS to FS. At FS / −40 °C / 1.62 V the
-mid-rail point (V<sub>cm</sub> = 0.810 V) lies *above* both measured ICMR
-low edges for that point (0.7408 V at the 40 dB criterion, 0.8027 V at 50 dB),
-so it is inside the measured ICMR, but only 7 mV above the 50 dB edge. The
-ratified target-window edge of 0.888 V is a different quantity and is not
-the edge involved here. A plausible explanation is that the NMOS tail source
-(`XM5`) loses V<sub>ds</sub> headroom at this point, raising its
-g<sub>ds</sub> and hence the common-mode gain. That is a hypothesis: no
-`XM5` operating-point data is cited here to confirm it. **The 45-point figures are the ones this record
-grades against.** The 15-point figures above and in the bullets below are
-the superseded diagonal-slice values, kept so the derivation stays
-traceable. The 50 dB value itself still holds: 51.37 dB ≥ 50 dB, with
-1.37 dB of margin.
+At −40 °C, 1.62 V and mid-rail, the 1 kHz differential/common-mode gains
+are 66.94/11.83 dB at SS and 63.11/11.74 dB at FS. The differential gain
+falls by 3.83 dB and the common-mode gain falls by only 0.09 dB, so FS
+binds on the full grid. Within FS at −40 °C, the common-mode gain rises
+from −8.64 dB at 1.98 V to 11.74 dB at 1.62 V. Reduced headroom in the
+NMOS tail source (`XM5`) could explain that supply dependence. The cited
+record has no `XM5` operating-point data to confirm the hypothesis.
+**The 45-point figures are the ones this record grades against.** The
+15-point table preserves the earlier diagonal-slice values. The worst
+case on the full grid is 51.37 dB, leaving 1.37 dB of schematic margin
+over the proposed 50 dB floor.
 
 - CMRR is flat over the proposed band. At every point the 1 Hz, 1 kHz and
   10 kHz values agree within 0.001 dB, and 100 kHz is within 0.03 dB. At
@@ -92,9 +90,9 @@ traceable. The 50 dB value itself still holds: 51.37 dB ≥ 50 dB, with
   0.17 dB figure sometimes quoted is the SS / −40 °C value on the earlier
   15-point slice, not the binding point.)
 - The same record's 50 dB ICMR sensitivity columns show that local DC CMRR
-  is at least 50 dB over the whole 0.888–1.024 V target window at all 15
-  points. The highest 50 dB low edge is 0.8009 V and the lowest 50 dB high
-  edge is 1.1311 V.
+  is at least 50 dB over the whole 0.888–1.024 V target window at all 45
+  points. The highest 50 dB low edge is 0.8027 V (FS / −40 °C / 1.62 V)
+  and the lowest 50 dB high edge is 1.0497 V (SF / −40 °C / 1.62 V).
 - The mid-rail point (VDD/2 = 0.81 V at VDD = 1.62 V) is below the 0.888 V
   low edge of the ratified ICMR *target window*, but that window is a
   sizing-estimate target, not the measured range. At the binding FS /
