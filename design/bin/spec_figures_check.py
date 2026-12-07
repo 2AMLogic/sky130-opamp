@@ -257,17 +257,6 @@ def check_provenance(root, name, fig, rec_path):
     return errs
 
 
-def record_exists(root, rid):
-    if not ID_RE.fullmatch(rid):
-        return False
-    # Match campaign records by their published filenames. A request, an
-    # envelope, or a longer ID sharing this prefix cannot back a citation.
-    suffixes = (".json", ".md", "-psrr-noise.json", "-psrr-noise-validation.json",
-                "-sink-static-ic[0-9][0-9][0-9].json", "-sink-mc-ic[0-9][0-9][0-9].json")
-    return any(p.is_file() for d in Path(root).glob(RECORDS_GLOB)
-               for suffix in suffixes for p in d.glob(f"{rid}{suffix}"))
-
-
 def _campaign_variants(d, rid, ext):
     """`<rid>-<campaign><ext>` files in `d` -- the spelling a campaign runner
     writes when it writes no bare `<rid><ext>` at all (the PSRR/noise campaign
