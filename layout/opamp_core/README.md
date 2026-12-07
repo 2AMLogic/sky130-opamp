@@ -39,6 +39,12 @@ The footprint is **161.5 µm × 60.56 µm = 9780.44 µm²**. Layer 69/20 reaches
 the upper Y edge. The [compose report](compose.response.json) gives 25.5 µm
 for that edge and therefore understates the final routed extent.
 
+With the KLayout Python bindings installed, run
+`python3 layout/opamp_core/check_area.py` from the repository root to check
+the secondary figures in [area.json](area.json). Merging polygons within
+each layer and summing yields 2668.48 µm². Merging again across layers counts
+each covered location once and yields 1205.30 µm².
+
 ## Regenerate and check
 
 ```

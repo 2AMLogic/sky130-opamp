@@ -10,5 +10,5 @@
   "per_layer_merged_sum_um2": 2668.48,
   "per_layer_merged_sum_note": "klt stats total.merged_area_um2 (2668.481325): each layer unioned separately, then summed, so geometry on overlapping layers is counted once per layer",
   "projected_union_um2": 1205.30,
-  "projected_union_note": "KLayout Region over every layer of the opamp_core subtree, merged (1205.304425): the footprint covered by any drawn polygon. Not reproducible with klt stats; recompute with klayout.db.Region and update this record when the GDS hash changes"
+  "projected_union_note": "Union of drawn polygons across all layers of the opamp_core subtree (1205.304425 µm²). layout/opamp_core/check_area.py recomputes both secondary areas in KLayout."
 }

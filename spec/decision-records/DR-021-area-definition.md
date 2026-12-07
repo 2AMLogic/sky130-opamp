@@ -24,7 +24,8 @@ spec quotes for context: the sum of per-layer merged areas (2668.48 µm²) and t
 projected union of all layers (1205.30 µm²). `design/bin/integrator_check.py
 validate` fails when the GDS hash, the record's bounding-box area, or
 `manifests/integrator.json` `area_um2` disagree, so a re-routed layout cannot
-keep a stale figure.
+keep a stale footprint. The signoff job also runs the [KLayout geometry
+check](../../layout/opamp_core/check_area.py) against both secondary areas.
 
 ## Alternatives considered
 
@@ -39,11 +40,10 @@ keep a stale figure.
 ## Consequences
 
 Each re-route changes the GDS hash and fails the check until `area.json` and
-`area_um2` are re-measured. The projected-union figure is not covered by `klt
-stats` and is updated by hand when the hash changes. The convention
+`area_um2` are re-measured. The geometry check recomputes the per-layer sum
+and the projected union to the record’s precision of 0.01 µm². The convention
 penalises pin stubs, which is deliberate for a footprint that consumers must reserve.
 
 ## Open items
 
-Not decided here: an area target, whether pin stubs belong in the footprint,
-and whether the union figure should gain a tool-backed check.
+The area target and ratification of the pin-stub convention remain open.

@@ -63,6 +63,13 @@ takes the repo's usual ratification path; no ratified figure changes; if a
 proposed band leaves the row not met, the same record carries the §2
 correction wording.
 
+In [sg13g2-opamp 0009](https://github.com/2AMLogic/sg13g2-opamp/blob/36da820c267af1138f9e07ecea7bb179714ca506/spec/decision-records/0009-literal-limits-design-margin-direction.md)
+the operator kept the four literal limits and requested a design-margin
+plan. SKY130 DR-003 ratified approximate power figures and explicitly left
+their tolerance open. The November 18 ruling calls for a proposal based
+on the consumer cost of a deviation. The harness keeps its 65 µA ceiling
+pending a separate ratification decision.
+
 ## Decision
 
 **Proposed band: `+3% / −3%` on the implied 65.0 µA — inclusive limits
@@ -169,14 +176,10 @@ this record):
   the hard 65.0 µA ceiling; only the two SS cold/cool corners pass; worst
   66.6284 µA (+2.51%) at FF / 125 °C / 1.98 V — the row's ratified
   binding corner.
-- **Under the proposed band**: **15/15 pass, 0 fail** — both sides checked:
+- **Schematic result under the proposed band**: **15/15 pass, 0 fail** — both sides checked:
   the binding corner is FF / 125 °C / 1.98 V at +2.51% (upper side), and
   the lowest-current corner, SS / 1.62 V / −40 °C at −1.16%, sits inside
-  the lower limit; the lower side never binds anywhere in the committed
-  data. **Row verdict under the band: met** (pending ratification). Because
-  the band is met, the miss branch of the ruling does not fire: no §2
-  correction wording is triggered, and both ratified power figures stand
-  unchanged.
+  the lower limit.
 - **Independent 45-point cross-check** (the grid §2 cites, record
   [`20261011-194651-046fe81-86146b`](../../sim/opamp-characterization/records/20261011-194651-046fe81-86146b.json)):
   45/45 points inside 63.05–66.95 µA — worst **66.684 µA (+2.59%,
@@ -185,6 +188,13 @@ this record):
   §2 binding-corner cell notes), minimum 64.0509 µA (−1.46%). The
   15-point envelope is the item-5 verdict set; this grid checks the
   both-grids claim.
+- **Post-layout cross-check.** In the [DR-013 PEX report](../../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json),
+  divide each `pq_w` value by the VDD in its `corner_id`. The 15 device-only
+  points span 64.17–66.62 µA. With extracted interconnect RC the range is
+  66.49–68.84 µA, peaking at FF / −40 °C / 1.98 V. All 15 exceed 65 µA,
+  and **12/15 exceed the proposed 66.95 µA ceiling**. The schematic and
+  extracted netlists use different resistor models. A PEX row marked
+  `pass` records a completed comparison. The report applies no tolerance.
 
 ## Alternatives considered
 
@@ -267,26 +277,21 @@ this record):
 - **Until ratification, nothing grades differently.** The harness keeps
   `SPEC_IQ_MAX_A = 65 µA` and its caveat; item 5 keeps reporting the
   quiescent-power row failed; the spec row keeps its current text.
-- **Once ratified**, item-5 quiescent-power grading becomes the two-sided
-  inclusive band; the committed envelope re-grades 15/15 met with no
-  re-run (re-grading is a report over committed data); tracker #3 item 5's
-  quiescent-power entry and ROADMAP item 5 flip from "fails only under a
-  zero-tolerance reading" to met-under-the-ratified-band.
+- **If ratified as proposed**, the schematic item-5 envelope would meet
+  the band at 15/15 points. An integrator budgeting 66.95 µA would still
+  be 1.89 µA short of the extracted peak. Any regrade in §2, tracker #3 or
+  the roadmap must identify the circuit it grades and disclose the extracted miss.
 - **Consumers-section verdicts are untouched.** Both consumer comparisons
   read against the ratified 65 µA figure, not a tolerance: sky130-bandgap's
   50 µA whole-block row stays not-met under any band this record could
   propose; sky130-ldo states no number. #284 owns any refresh.
-- **Bad consequences, stated:** (1) the band legitimizes up to +3% idle
-  draw — after ratification an integrator reading the row must budget
-  66.95 µA (132.56 µW at 1.98 V), not 65.0 µA; the operator should weigh
-  that against the strict `+0%` alternative. (2) The committed data sits
+- **Cost to the consumer.** The proposed ceiling allows up to 66.95 µA
+  (132.56 µW at 1.98 V). The schematic data sits
   inside the proposed band with ≈ 0.4% margin at the top (+2.59% worst on
   the 45-point grid vs. the +3% side). The band was not fitted to that
   data — the sides follow the protection analysis and the default
-  magnitude — but the coincidence is stated honestly: a future resize or
-  model update pushing the worst case past +3% makes the row unmet again,
-  and the closing path is a design fix or an operator-superseding record,
-  never a quiet re-fit.
+  magnitude. The extracted circuit already exceeds the proposed band.
+  Closing the gap requires a design fix or a new operator decision.
 - **Collision note**: DR-015 is proposed in PR #287 (PSRR) and DR-016 in
   PR #350 (slew, the sibling record under this same ruling); this record
   takes **DR-017** to avoid colliding with either. Renumber at merge if a

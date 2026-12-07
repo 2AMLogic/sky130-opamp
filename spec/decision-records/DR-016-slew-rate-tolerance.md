@@ -27,8 +27,9 @@ Two ratified records disagree about the same number. DR-003 ratified slew as
 **met** (worst 19.88 V/µs @ SS/−40 °C, 99.4 %)". The item-5 envelope
 `manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json` grades
 the same rise number against `limits: {min: 20.0}` and reports `fail`
-(margin −0.1227 V/µs); `spec/target-spec.md:180` repeats DR-007's "rise met
-everywhere". Nothing ratified states the precision an "≈" row is graded at.
+(margin −0.1227 V/µs). Section 2 now reports both schematic edge misses
+under the 20 V/µs harness minimum. The ratified records leave the grading
+precision of “≈” open.
 
 Operator ruling (2026-11-18, `/fleet:decide` round 20261118-r16, q152, issue
 #289): each "≈" row gets its own stated tolerance in its own record; the
@@ -36,6 +37,12 @@ band is stated as two explicit sides (3 % default magnitude, a side may be
 zero); sides are chosen from what the row protects, not from which band the
 committed data clears; this record settles the DR-003 / DR-007 precedence by
 superseding; the fall edge is a design miss under any band.
+
+The [sg13g2-opamp direction record 0009](https://github.com/2AMLogic/sg13g2-opamp/blob/36da820c267af1138f9e07ecea7bb179714ca506/spec/decision-records/0009-literal-limits-design-margin-direction.md)
+retains literal limits and directs a design-margin plan under that project's
+operator ruling. Here DR-003 specifies an approximate slew and DR-007 calls
+19.88 V/µs met. The SKY130 ruling above calls for a row-specific proposal
+to resolve that ambiguity. The harness still uses 20 V/µs for each edge.
 
 Measured values (committed envelope above, worst case, SS / 1.62 V /
 −40 °C; shared by the 15-point paired grid):
@@ -70,10 +77,17 @@ Why these sides (what the row protects, independent of the data):
   zero by construction, not a tolerance on overshoot: the row has no
   ceiling.
 
-Grading under the proposed band (floor 19.4 V/µs): **rise passes** (19.88,
+On the standard schematic step, grading under the proposed band (floor 19.4 V/µs): **rise passes** (19.88,
 +0.48 V/µs margin; 19.79 on the 45-point grid, also passes); **fall fails**
 (11.04, 9.13 on the 45-point grid; 8.36 V/µs short of the floor on the
 paired grid).
+
+On the same step the [paired PEX record](../../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)
+puts the extracted-RC minima at 20.05 V/µs rising and 9.97 V/µs falling,
+both at SS / −40 °C / 1.62 V. All 15 extracted falling edges miss the proposed
+floor. The single in-range step at that corner raised schematic falling slew
+and reduced rising slew. The regrade of both edges across PVT is open in
+[#497](https://github.com/2AMLogic/sky130-opamp/issues/497).
 
 **Precedence (supersession).** On ratification this record supersedes
 DR-003's slew clause *only as to the unstated precision*: the grading
@@ -106,16 +120,10 @@ the verdict. No fall-edge work is decided here (see DR-012).
 
 ## Spec lines affected
 
-- `spec/target-spec.md` §2 slew-rate row: **no change needed** under the
-  proposed band (rise is met, as the row already says; fall is already
-  stated as partially closed). On ratification the row's target cell gains
-  the band (`≈ 20 V/µs, graded +0 % / −3 %`) and a pointer to this record —
-  a to-do on ratification, not applied while *proposed*.
-- `ROADMAP.md` item 5: **no correction needed** under the proposed band (it
-  already names the fall edge as the design miss). If the operator ratifies
-  a band that leaves rise *not met* (e.g. `+0 % / −0 %`), both the
-  target-spec row's "rise met everywhere" and ROADMAP item 5 must be
-  corrected in the ratification PR.
+- `spec/target-spec.md` §2 currently grades both edges against 20 V/µs.
+  Before ratification, report the in-range regrade of both edges across
+  PVT (#497). The ratification PR must state the chosen floor, stimulus
+  and resulting grade for each edge in §2 and `ROADMAP.md` item 5.
 - DR-003 and DR-007: header "Superseded by" pointer only, added at
   ratification per existing convention; not edited here.
 
