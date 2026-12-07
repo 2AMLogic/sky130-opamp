@@ -23,8 +23,8 @@
 - **Decided by**: Loom Builder agent, issue #66 (proposal only)
 - **Related**: [`DR-003`](DR-003-target-spec-ratification.md) (left CMRR
   OPEN because no common-mode bench existed),
-  [`DR-007`](DR-007-device-resize-gbw-slew-swing.md) (the sizing that was
-  measured), issue #53 (the bench and record), issue #66 (this spec
+  [`DR-013`](DR-013-grid-legal-mos-widths.md) (the sizing that was
+  measured in the cited record; DR-007 sized the original issue #53 run), issue #53 (the bench and record), issue #66 (this spec
   reconciliation)
 
 ## Context
@@ -137,8 +137,7 @@ measured that cost at 16.5–18.3 dB (gf180-opamp) against this record's
 not be read as protection against mismatch. In common-mode voltage the
 margin is small too: 1.37 dB is about 8.5 mV, since the same record's
 50 dB local DC edge is 0.8027 V, 7.3 mV below the 0.810 V mid-rail point,
-with a slope of about 0.16 dB/mV from its own 40 dB and 50 dB edges. This
-repo's measured σ(Vos) is 8.4 mV.
+with a slope of about 0.16 dB/mV from its own 40 dB and 50 dB edges.
 
 **Divergence from the twins.** gf180-opamp (DR-0006, linear 3σ over N = 300
 × 5 corners) and sg13g2-opamp (DR-0004, re-ratified after a systematic
@@ -186,7 +185,7 @@ the 50 dB sensitivity band already covers the target window at every point.
 
 ## Consequences
 
-- Once this record is ratified, the CMRR row binds. The current DR-007
+- Once this record is ratified, the CMRR row binds. The current DR-013
   sizing meets it at every grid point. That claim rests on schematic-level
   simulation only (R+C typical, pre-layout).
 - A future resize, or a topology change through a DR superseding DR-001,
