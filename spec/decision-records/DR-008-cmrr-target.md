@@ -139,7 +139,13 @@ the 50 dB sensitivity band already covers the target window at every point.
   statistical CMRR figure would need the mismatch Monte Carlo pass
   (issue #52 / gap-to-T1 item 6). This record proposes no statistical
   basis for it.
-- **Post-layout CMRR** is not measured, because no layout exists.
+- **Post-layout CMRR** is not measured. A layout does exist
+  (`layout/opamp_core/`), but the committed device-only PEX comparison
+  [`20261030-pex-opamp_core-device-only.pex.json`](../../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)
+  does not include CMRR. It covers 15 paired PVT corners in 150
+  comparisons over ten quantities (`gain_dc_db`, `gbw_hz`,
+  `phase_margin_deg`, `pq_w`, `sr_rise_v_per_us`, `sr_fall_v_per_us`,
+  `vpp_v`, `icmr_low_v`, `icmr_high_v`, `icmr_width_v`).
 - **No consumer imposes a CMRR row.** Neither sky130-ldo nor sky130-bandgap
   does (see the Consumers section of `spec/target-spec.md`), so the 50 dB
   figure is not consumer-driven.
