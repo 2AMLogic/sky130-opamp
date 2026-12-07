@@ -44,6 +44,8 @@ Each re-route changes the GDS hash and fails the check until `area.json` and
 and the projected union to the record’s precision of 0.01 µm². The convention
 penalises pin stubs, which is deliberate for a footprint that consumers must reserve.
 
+**Caveat carried from the precedent.** The twin `sg13g2-opamp` `0007-area-definition` states its bounding box is "not necessarily a legal placement boundary, a pad-ring footprint, a keepout budget, or an area target. Integrators must still add spacing, guard rings, routing channels and ring/keepout allowances." The same applies here: the bbox is a reporting convention, not a keepout budget. Percentages of a consumer's area ceiling quoted from it (9.78% of the whole-LDO and 12.23% of the whole-bandgap ceiling) are therefore lower bounds, and "a footprint that consumers must reserve" means the minimum extent, not the full allowance.
+
 ## Open items
 
 The area target and ratification of the pin-stub convention remain open.

@@ -192,8 +192,13 @@ this record):
   divide each `pq_w` value by the VDD in its `corner_id`. The 15 device-only
   points span 64.17–66.62 µA. With extracted interconnect RC the range is
   66.49–68.84 µA, peaking at FF / −40 °C / 1.98 V. All 15 exceed 65 µA,
-  and **12/15 exceed the proposed 66.95 µA ceiling**. The schematic and
-  extracted netlists use different resistor models. A PEX row marked
+  and **12/15 exceed the proposed 66.95 µA ceiling**. The excess is
+  entirely extracted-interconnect parasitics (`parasitic_delta_pct` +2.50 to
+  +3.69%); the schematic/extracted resistor-model term
+  (`representation_delta_pct` −0.117 to −0.008%) is about 30× too small and
+  the wrong sign to explain it. The mechanism by which parasitics raise the
+  quiescent current is not yet identified or verified, so the 12/15 figure is
+  reported as measured, not explained. A PEX row marked
   `pass` records a completed comparison. The report applies no tolerance.
 
 ## Alternatives considered
