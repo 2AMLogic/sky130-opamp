@@ -736,7 +736,6 @@ class CommittedTests(unittest.TestCase):
                     "20261011-140526-04489d4-7e5893",  # DR-013 paired ac/tran-sr/dc-swing
                     "20261011-141126-04489d4-b4ac6f",  # DR-013 paired icmr/cmrr/tran-step
                     "20261011-194651-046fe81-86146b",  # issue #110 cartesian fleet campaign
-                    "20261030-050623-0fa5c15-950b9f",  # paired total input-noise spectra
                     "20261114-032827-96d9fbc-288af8",  # issue #282 PSRR+/PSRR- re-run
                 ))
 
