@@ -41,12 +41,38 @@ and 0.956 V, the centre of the ratified 0.888–1.024 V ICMR target window. The
 record does not grade CMRR because the row has no target. This record
 proposes one.
 
-Measured values, read from `20261009-103006-566b9a5-cmrr.csv` (30 points):
+Measured values, read from `20261009-103006-566b9a5-cmrr.csv` (30 points:
+5 process corners × 3 temperatures, each at its paired VDD, at two CM points):
 
 | CM point | Worst CMRR (1 Hz and 1 kHz) | Points below 60 dB | Points below 50 dB |
 |---|---|---|---|
 | 0.5·VDD (mid-rail) | **55.11 dB @ SS / −40 °C** (VDD = 1.62 V, Vcm = 0.81 V) | 2 / 15 (SS / −40 °C 55.11, SS / 27 °C 58.40) | 0 / 15 |
 | 0.956 V (target-window centre) | **69.34 dB @ FS / 125 °C** | 0 / 15 | 0 / 15 |
+
+That grid pairs each process corner with one VDD, so it is a diagonal slice
+of the spec's independent 1.62–1.98 V supply range, not a cover of it. The
+committed record
+[`20261011-200341-046fe81-f7ce78`](../../sim/opamp-characterization/records/20261011-200341-046fe81-f7ce78.json)
+(`-cmrr.csv`) runs the same two CM points over the full cartesian grid,
+5 process × 3 temperature × {1.62, 1.8, 1.98} V = 45 points per CM point,
+on a DUT whose sha256 (`e954d17d…`) matches `design/netlist/opamp_core.spice`
+at this record's head. Re-read from that CSV (worst of the 1 Hz and 1 kHz
+values):
+
+| CM point | Worst CMRR, 45-point grid | Points below 60 dB | Points below 50 dB |
+|---|---|---|---|
+| 0.5·VDD (mid-rail) | **51.37 dB @ FS / −40 °C / VDD = 1.62 V** | 6 / 45 | 0 / 45 |
+| 0.956 V (target-window centre) | **62.17 dB @ SF / −40 °C / VDD = 1.62 V** | 0 / 45 | 0 / 45 |
+
+The binding process moves from SS to FS because, at VDD = 1.62 V, the NMOS
+tail source loses V<sub>ds</sub> headroom (its g<sub>ds</sub> rises, so the
+common-mode gain rises) and V<sub>cm</sub> = 0.81 V lies below the ICMR low
+edge. That is the same cartesian-grid effect the spec's gain, GBW, slew and
+swing rows already record. **The 45-point figures are the ones this record
+grades against.** The 15-point figures above and in the bullets below are
+the superseded diagonal-slice values, kept so the derivation stays
+traceable. The 50 dB value itself still holds: 51.37 dB ≥ 50 dB, with
+1.37 dB of margin.
 
 - CMRR is flat over the proposed band. At every point the 1 Hz, 1 kHz and
   10 kHz values agree within 0.001 dB, and 100 kHz is within 0.03 dB. At
@@ -72,15 +98,19 @@ Measured values, read from `20261009-103006-566b9a5-cmrr.csv` (30 points):
 Proposed `spec/target-spec.md` §2 CMRR row:
 
 - **Target: CMRR ≥ 50 dB, DC – 1 kHz `[P]`.** It is graded as the worst
-  case over the full 15-point PVT grid at **both** recorded common-mode
-  points (0.5·VDD and the 0.956 V window centre). The spot frequencies are
-  1 Hz and 1 kHz, and 1 kHz is the comparison frequency named in the bench
-  README. Measured worst case: 55.11 dB (mid-rail, SS / −40 °C), which
-  leaves 5.1 dB of margin. At the window centre the worst case is 69.34 dB
-  (FS / 125 °C).
-- **Stretch: ≥ 60 dB `[P]`.** The current sizing does not meet it at
-  mid-rail SS / −40 °C (55.11 dB) or SS / 27 °C (58.40 dB). It is met at
-  the other 28 of 30 points, including every window-centre point.
+  case over the full 45-point process × temperature × supply grid at
+  **both** recorded common-mode points (0.5·VDD and the 0.956 V window
+  centre). The spot frequencies are 1 Hz and 1 kHz, and 1 kHz is the
+  comparison frequency named in the bench README. Measured worst case:
+  51.37 dB (mid-rail, FS / −40 °C / 1.62 V), which leaves 1.37 dB of
+  margin. At the window centre the worst case is 62.17 dB
+  (SF / −40 °C / 1.62 V). On the earlier 15-point diagonal slice the figures
+  were 55.11 dB (SS / −40 °C, 5.1 dB margin) and 69.34 dB (FS / 125 °C).
+- **Stretch: ≥ 60 dB `[P]`.** The current sizing does not meet it at 6 of
+  the 45 mid-rail points (FS / −40 °C 51.37 dB, FS / 27 °C 54.73 dB,
+  SS / −40 °C 55.11 dB, FS / 125 °C 56.81 dB, SS / 27 °C 58.40 dB,
+  TT / −40 °C 59.71 dB, all at 1.62 V). It is met at the other 39 of 45
+  mid-rail points and at every window-centre point.
 - **Statistical basis: deterministic corner worst case.** This is
   nominal-device CMRR only. Mismatch-driven CMRR, which is usually the
   dominant term in silicon, is not covered. See Open items.
@@ -99,11 +129,12 @@ the 50 dB sensitivity band already covers the target window at every point.
   reads.
 - **Target at the measured worst case (≈ 55 dB).** Not chosen. It leaves
   essentially no margin (0.11 dB at 55 dB), and the ICMR-bench cross-check
-  already reads 0.17 dB lower at the same point.
+  already reads 0.17 dB lower at the same point (15-point grid; the
+  45-point worst case leaves 1.37 dB).
 - **≥ 60 dB as the target.** Not chosen as the target. It is a common
   textbook figure for a two-stage Miller OTA and is kept as the stretch.
-  As a target it would be unmet at 2 of 30 points under the current
-  sizing. Choosing it would be a design-driving decision (it would need a
+  As a target it would be unmet at 6 of 45 mid-rail points under the
+  current sizing (2 of 15 on the earlier diagonal slice). Choosing it would be a design-driving decision (it would need a
   first-stage tail-impedance change), not a reconciliation. It remains
   open to the ratifying operator if a consumer needs it.
 - **Grade only at the window centre (≥ 65 dB).** Not chosen. It would hide
@@ -142,10 +173,19 @@ the 50 dB sensitivity band already covers the target window at every point.
 - **Post-layout CMRR** is not measured. A layout does exist
   (`layout/opamp_core/`), but the committed device-only PEX comparison
   [`20261030-pex-opamp_core-device-only.pex.json`](../../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)
-  does not include CMRR. It covers 15 paired PVT corners in 150
+  has no CMRR row. It covers 15 paired PVT corners in 150
   comparisons over ten quantities (`gain_dc_db`, `gbw_hz`,
   `phase_margin_deg`, `pq_w`, `sr_rise_v_per_us`, `sr_fall_v_per_us`,
-  `vpp_v`, `icmr_low_v`, `icmr_high_v`, `icmr_width_v`).
+  `vpp_v`, `icmr_low_v`, `icmr_high_v`, `icmr_width_v`). Three of those
+  (`icmr_low_v`, `icmr_high_v`, `icmr_width_v`) are defined by the 40 dB
+  local-DC-CMRR criterion, so the record carries post-layout
+  common-mode-rejection evidence of that indirect kind; whether it counts
+  as post-layout CMRR is a ratification-time judgement, and this record
+  does not count it. Caveat: that record carries a non-null
+  `model_mismatch` (reference `sky130_fd_pr__res_high_po_1p41`, extracted
+  `sky130_fd_pr__res_high_po`, the Miller nulling resistor), which its own
+  `detail` says can make `delta[]` rows compare unrelated devices, so the
+  150 comparisons are not clean parasitic-only deltas.
 - **No consumer imposes a CMRR row.** Neither sky130-ldo nor sky130-bandgap
   does (see the Consumers section of `spec/target-spec.md`), so the 50 dB
   figure is not consumer-driven.
