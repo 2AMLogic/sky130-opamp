@@ -35,6 +35,8 @@ jobs:
       # installed before xschem because install-xschem's headless smoke
       # netlists design/opamp_core.sch through design/xschemrc.
       - name: Install pinned sky130 PDK
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           pip install volare
           volare enable --pdk sky130 --pdk-root "$HOME/.volare" \
