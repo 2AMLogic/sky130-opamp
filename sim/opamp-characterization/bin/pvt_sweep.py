@@ -761,6 +761,19 @@ def swing_slope_band_measurements() -> list[dict]:
 KLT_MAX_PARALLEL_SUBMITS = 2  # the fleet is shared and capped; do not grab 5 instances at once
 CAPACITY_RETRIES = 30
 CAPACITY_WAIT_S = 60
+# Every spelling of a fleet-capacity refusal: the shared instance cap, klt's
+# `batch_no_capacity` code and the Spot vCPU budget it reports when the budget
+# wait runs out (issue #497: a saturated fleet failed 2 of 6 submits at once
+# because only the first spelling was recognised as retryable).
+CAPACITY_REFUSALS = ("BATCH_MAX_CONCURRENT_INSTANCES", "batch_no_capacity", "BATCH_MAX_VCPU")
+
+
+def _is_capacity_refusal(exc: BaseException) -> bool:
+    """True for a fleet-capacity refusal. The message keeps only the first 500
+    characters of klt's stderr (spice_harness.KltSimError), so the full stderr
+    is searched too when the exception carries it."""
+    text = f"{exc} {getattr(exc, 'stderr', '') or ''}"
+    return any(marker in text for marker in CAPACITY_REFUSALS)
 
 
 @dataclass(frozen=True)
@@ -1568,7 +1581,8 @@ def _timed_klt_submit(req_path: Path, tag: str, log_dir: Path,
                       backend: str) -> tuple[dict | None, float, HarnessError | None]:
     """One `klt sim` submit, timed, with the fleet capacity retry -- shared by
     run_klt_analyses and run_tran_sr_icmr. The fleet is shared and capped
-    (BATCH_MAX_CONCURRENT_INSTANCES): a submit refused for capacity is retried
+    (BATCH_MAX_CONCURRENT_INSTANCES, or the Spot vCPU budget behind
+    batch_no_capacity): a submit refused for capacity is retried
     after a wait (still the fleet, never a local fallback); any other failure is
     reported at once. Every wait is announced on stderr -- tag, retry count,
     wait duration -- so a delayed request is diagnosable from stderr alone.
@@ -1582,7 +1596,7 @@ def _timed_klt_submit(req_path: Path, tag: str, log_dir: Path,
             return run_klt_sim(req_path, log_dir / f"klt-{tag}", backend), time.monotonic() - t0, None
         except HarnessError as e:
             exc = e
-            if "BATCH_MAX_CONCURRENT_INSTANCES" not in str(e) or attempt == CAPACITY_RETRIES:
+            if not _is_capacity_refusal(e) or attempt == CAPACITY_RETRIES:
                 break
             print(f"klt sim {tag}: fleet at capacity, retry {attempt + 1}/{CAPACITY_RETRIES} in {CAPACITY_WAIT_S}s",
                   file=sys.stderr)
