@@ -108,7 +108,7 @@ from point_identity import IDENTITY_EXC, norm_corner, norm_num, validate_rows  #
 MAPPING = "manifests/spec-section2-figures.json"
 SPEC = "spec/target-spec.md"
 RECORDS_GLOB = "sim/*/records"
-ID_RE = re.compile(r"\b\d{8}-\d{6}-[0-9a-f]{7}(?:-[0-9a-f]{6})?\b")
+ID_RE = re.compile(r"\b\d{8}-\d{6}-[0-9a-f]{7,40}(?:-[0-9a-f]{6})?\b")
 NUM_RE = re.compile(r"\d+(?:\.\d+)?")
 OPAMP_RECORDS = "sim/opamp-characterization/records"
 SCOPES = ("current", "historical")
