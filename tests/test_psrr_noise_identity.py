@@ -37,6 +37,14 @@ def fake_payload(kind="noise"):
             "environment": {"engine_version": "fake"}}
 
 
+def without_artifacts(payload):
+    """The response with each corner's artifact references removed."""
+    payload = deepcopy(payload)
+    for corner in payload["corners"]:
+        corner.pop("artifacts", None)
+    return payload
+
+
 class Repo:
     """A temp repo with the live netlist, and the sweep module repointed at it."""
 
@@ -130,13 +138,18 @@ class SubmissionTests(unittest.TestCase):
                 env["engine_host"] = host
             if host == "worker":
                 env.update(ngspice_binary=worker, client_ngspice_binary=client,
-                           remote={"worker_environment": {"simulator": {"selected_path": worker}}})
-                client_key = "client_ngspice_binary"
+                           remote={"job_id": "j-1", "worker_environment": {
+                               "simulator": {"selected_path": worker, "version_banner": "ngspice-47"},
+                               "pdk": {"root": "/fleet/pdk", "stamp_sha256": "b" * 64}}})
             else:
                 env["ngspice_binary"] = client
-                client_key = "ngspice_binary"
             expected = deepcopy(payload)
-            del expected["environment"][client_key]
+            for key in ("ngspice_binary", "client_ngspice_binary"):
+                expected["environment"].pop(key, None)
+            if host == "worker":
+                worker_env = expected["environment"]["remote"]["worker_environment"]
+                worker_env["simulator"].update(selected_path=None, selected_path_scope="external")
+                worker_env["pdk"].update(root=None, root_scope="external")
             for extra, destination in [(["--export-envelopes", "envelopes"], repo.tmp / "envelopes"),
                                        ([], repo.records)]:
                 with self.subTest(host=host, export=bool(extra)):
@@ -146,7 +159,49 @@ class SubmissionTests(unittest.TestCase):
                     self.assertEqual(rc, 0)
                     envelope, = destination.glob("*-noise.klt.json")
                     self.assertEqual(json.loads(envelope.read_text()), expected)
-                    self.assertEqual(payload["environment"][client_key], client)
+                    self.assertNotIn(worker, envelope.read_text())
+                    self.assertNotIn("/fleet/pdk", envelope.read_text())
+                    if host == "worker":
+                        meta_path = sorted(repo.campaign())[-1]
+                        remote = json.loads(meta_path.read_text())["benches"]["noise"]["backend_remote"]
+                        self.assertIsNone(remote["worker_environment"]["simulator"]["selected_path"])
+                        self.assertIsNone(remote["worker_environment"]["pdk"]["root"])
+
+    def test_envelope_references_survive_deletion_of_the_simulation_directory(self):
+        for extra in ([], ["--export-envelopes", "envelopes"]):
+            with self.subTest(export=bool(extra)):
+                repo = Repo(self)
+                scratch = Path(tempfile.mkdtemp(prefix="klt-out-"))
+                self.addCleanup(shutil.rmtree, scratch, ignore_errors=True)
+                payload = fake_payload()
+                corner = payload["corners"][0]
+                (scratch / "corner.cir").write_text("* deck\n")
+                (scratch / "ngspice.log").write_text("log\n")
+                corner["artifacts"] = {"log": str(scratch / "ngspice.log"), "raw": None,
+                                       "waveform": None, "deck": str(scratch / "corner.cir")}
+                manifest = repo.tmp / "manifests" / "noise.manifest.json"
+                manifest.parent.mkdir(exist_ok=True)
+
+                def store(bench, run_id, stage, klt):
+                    manifest.write_text(json.dumps({"entries": [
+                        {"name": f"sim/.work/.stage/x/{p.name}", "uri": f"artifact:evidence/r/{p.stem}"}
+                        for p in sorted(stage.iterdir())]}))
+                    return manifest, repo.tmp / "x.summary.md"
+
+                with mock.patch.object(m.artifact_store, "store", store):
+                    rc = self.run_sweep(repo, lambda *args: (0, payload, ""),
+                                        ["--benches", "noise", *extra])
+                self.assertEqual(rc, 0)
+                shutil.rmtree(scratch)
+                destination = repo.tmp / "envelopes" if extra else repo.records
+                envelope, = destination.glob("*-noise.klt.json")
+                refs = json.loads(envelope.read_text())["corners"][0]["artifacts"]
+                self.assertEqual(set(refs), {"log", "raw", "waveform", "deck"})
+                self.assertIsNone(refs["raw"])
+                self.assertEqual(refs["log"], "artifact:evidence/r/noise-tt_1.800V_27C")
+                self.assertTrue((repo.tmp / refs["deck"]).is_file(), refs["deck"])
+                self.assertFalse(Path(refs["deck"]).is_absolute())
+                self.assertNotIn(str(scratch), envelope.read_text())
 
     def test_noise_response_must_cover_requested_pvt_points_once_in_any_order(self):
         tt = fake_payload()["corners"][0]
@@ -211,7 +266,7 @@ class SubmissionTests(unittest.TestCase):
             self.assertEqual([r["status"] for r in csv.DictReader(csv_file)], ["error"] * 15)
         raw = json.loads((repo.tmp / bench["envelope"]).read_text())
         self.assertEqual((raw["status"], raw["passed"], raw["errored"]), ("pass", 15, 0))
-        self.assertEqual(raw["corners"], payload["corners"])
+        self.assertEqual(without_artifacts(raw)["corners"], without_artifacts(payload)["corners"])
 
     def test_disagreeing_and_invalid_floors_are_distinct_from_backend_failures(self):
         repo = Repo(self)
@@ -231,7 +286,8 @@ class SubmissionTests(unittest.TestCase):
                          ("error", 3, 10, 2))
         self.assertEqual(bench["floor_diagnostic"]["comparison"],
                          {"reference_v_rthz": 30e-9, "within": 3, "above": 10, "unverified": 2})
-        self.assertEqual(json.loads((repo.tmp / bench["envelope"]).read_text()), payload)
+        self.assertEqual(without_artifacts(json.loads((repo.tmp / bench["envelope"]).read_text())),
+                         without_artifacts(payload))
         with (repo.tmp / bench["csv"]).open() as csv_file:
             statuses = [r["status"] for r in csv.DictReader(csv_file)]
         self.assertEqual((statuses.count("pass"), statuses.count("fail"), statuses.count("error")), (3, 10, 2))
@@ -263,7 +319,8 @@ class SubmissionTests(unittest.TestCase):
         with (repo.tmp / bench["csv"]).open() as csv_file:
             self.assertEqual([(r["status"], r["en_floor_deck_nv_rthz"]) for r in csv.DictReader(csv_file)],
                              [("pass", "30"), ("pass", "30.49")])
-        self.assertEqual(json.loads((repo.tmp / bench["envelope"]).read_text()), payload)
+        self.assertEqual(without_artifacts(json.loads((repo.tmp / bench["envelope"]).read_text())),
+                         without_artifacts(payload))
 
     def test_failure_writes_no_record_and_no_orphan_snapshot(self):
         repo = Repo(self)

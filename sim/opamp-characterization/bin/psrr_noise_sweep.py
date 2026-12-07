@@ -58,6 +58,7 @@ import tempfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -469,16 +470,57 @@ def campaign_results(bench: str, payload: dict) -> tuple[dict, list[dict], list[
     return grade, rows, fields
 
 
-def published_envelope(payload: dict) -> dict:
-    """Omit workstation executable locations and retain worker provenance."""
-    if not payload.get("environment"):
-        return payload
-    environment = payload["environment"].copy()
+def public_environment(environment: dict) -> dict:
+    """Drop executable and install locations; keep tool and model identities.
+
+    A path outside the repository is recorded as external, never by location
+    (manifests/design-evidence-tiers.md, "Provenance hygiene"). The version
+    banner, build and model hashes and the PDK stamp still pin the worker.
+    """
+    environment = deepcopy(environment)
     environment.pop("client_ngspice_binary", None)
-    # Before engine_host was recorded, ngspice_binary identified the client.
-    if environment.get("engine_host") != "worker":
-        environment.pop("ngspice_binary", None)
-    return {**payload, "environment": environment}
+    environment.pop("ngspice_binary", None)
+    worker = (environment.get("remote") or {}).get("worker_environment") or {}
+    if "selected_path" in (worker.get("simulator") or {}):
+        worker["simulator"]["selected_path"] = None
+        worker["simulator"]["selected_path_scope"] = "external"
+    if "root" in (worker.get("pdk") or {}):
+        worker["pdk"]["root"] = None
+        worker["pdk"]["root_scope"] = "external"
+    return environment
+
+
+def stored_log_uris(manifest_path: Path | None) -> dict[str, str]:
+    """Map each stored log's file name to its durable artifact URI."""
+    try:
+        entries = json.loads(Path(manifest_path).read_text())["entries"]
+    except (OSError, TypeError, ValueError, KeyError):
+        return {}
+    return {Path(e["name"]).name: e["uri"] for e in entries if e.get("name") and e.get("uri")}
+
+
+def published_envelope(payload: dict, deck_refs: dict | None = None, log_refs: dict | None = None) -> dict:
+    """Publish the response with references that resolve in a clean checkout.
+
+    `deck_refs` / `log_refs` map a corner id to its repo-relative snapshot deck
+    and its stored-log artifact URI. A corner artifact with no such reference
+    is recorded as absent rather than as a temporary path.
+    """
+    deck_refs, log_refs = deck_refs or {}, log_refs or {}
+    out = dict(payload)
+    if payload.get("environment"):
+        out["environment"] = public_environment(payload["environment"])
+    if "corners" in payload:
+        corners = []
+        for corner in payload["corners"]:
+            corner = dict(corner)
+            if corner.get("artifacts"):
+                cid = corner.get("corner_id")
+                refs = {"log": log_refs.get(cid), "deck": deck_refs.get(cid)}
+                corner["artifacts"] = {key: refs.get(key) for key in corner["artifacts"]}
+            corners.append(corner)
+        out["corners"] = corners
+    return out
 
 
 def check_env() -> int:
@@ -693,6 +735,7 @@ def _run(args, benches, corners, temps, sha, record_id, snap_dir, rollback) -> t
             except artifact_store.ArtifactError as exc:
                 print(f"ERROR: raw outputs not stored; no record written: {exc}", file=sys.stderr)
                 return 1, False
+        log_uris = stored_log_uris(manifest_path)
         written, meta_benches, any_bad = [], {}, False
         for bench, res in results.items():
             payload, tag = res["payload"], BENCHES[bench]["tag"]
@@ -704,15 +747,21 @@ def _run(args, benches, corners, temps, sha, record_id, snap_dir, rollback) -> t
             req_path = RECORDS_DIR / f"{record_id}-{tag}.request.json"
             write_new(stage_path(req_path), json.dumps(req_rec, indent=2) + "\n")
             env_path = envelope_dir / f"{record_id}-{tag}.klt.json"
-            write_new(stage_path(env_path), json.dumps(published_envelope(payload), indent=2) + "\n")
             n_art = n_logs[bench]
+            deck_refs, log_refs = {}, {}
             for c in payload["corners"]:
+                cid, stem = c["corner_id"], c["corner_id"].replace("/", "_")
                 src = (c.get("artifacts") or {}).get("deck")
                 if src and Path(src).is_file():
                     snap_dir.mkdir(parents=True, exist_ok=True)
-                    shutil.copy(src, snap_dir / f"{tag}-{c['corner_id'].replace('/', '_')}.spice")
+                    shutil.copy(src, snap_dir / f"{tag}-{stem}.spice")
+                    deck_refs[cid] = (snap_dir / f"{tag}-{stem}.spice").relative_to(REPO_ROOT).as_posix()
                     n_art += 1
-            remote = (payload.get("environment") or {}).get("remote")
+                if f"{tag}-{stem}.log" in log_uris:
+                    log_refs[cid] = log_uris[f"{tag}-{stem}.log"]
+            write_new(stage_path(env_path),
+                      json.dumps(published_envelope(payload, deck_refs, log_refs), indent=2) + "\n")
+            remote = public_environment(payload.get("environment") or {}).get("remote")
             meta_benches[bench] = {
                 **res["grade"],
                 "engine_version": (payload.get("environment") or {}).get("engine_version"),

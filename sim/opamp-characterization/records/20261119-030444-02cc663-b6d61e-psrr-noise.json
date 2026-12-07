@@ -99,18 +99,20 @@
           "simulator": {
             "requested_binary": "ngspice",
             "binary_source": "PATH",
-            "selected_path": "/usr/local/bin/ngspice",
+            "selected_path": null,
             "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******\n",
-            "version_probe": "ok"
+            "version_probe": "ok",
+            "selected_path_scope": "external"
           },
           "pdk": {
             "variant": "sky130A",
-            "root": "/opt/pdk",
+            "root": null,
             "stamp_scheme": "sources-sha256",
             "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
             "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
             "models_staged": false,
-            "stamp_scope": "executed"
+            "stamp_scope": "executed",
+            "root_scope": "external"
           },
           "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
           "omp_num_threads": null,
