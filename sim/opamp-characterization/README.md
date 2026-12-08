@@ -614,6 +614,59 @@ cited report is rerun, `current` passes them with that warning, and
 report-integrity re-hash in `.github/workflows/signoff.yml` and says nothing
 about spec compliance.
 
+### Commit anchor of a record id (issue #510)
+
+Every record id is `<UTC timestamp>-<git revision>-<token>`, and the record
+JSON repeats the revision as `git.sha`. That revision is the record's only
+link back to the source tree that produced it, and it is a durable link only
+if it was pushed: a stamp taken from a local HEAD that was never pushed, or
+that was rewritten before it was, resolves to no commit once the branch is
+gone. Nothing else in a record depends on it. The DUT snapshot is the
+surviving anchor: `dut.sha256` plus the committed
+`netlist-snapshots/<record_id>/opamp_core.spice` it hashes, re-verified by
+`dut_identity.py validate` (16 of the records below, all OK as of `6666f4c7`,
+2026-12-08; the four `sink-*` records carry the same `dut` block but are not
+enumerated by `validate`, so their hashes were checked directly, 4 / 4). The
+artifact manifests verify too (`sim/lib/check_artifact_manifests.py`). No
+measurement is in doubt; what these records lack is commit-level provenance.
+
+Records whose embedded revision resolves to no commit, neither in a full
+clone nor on GitHub, as of `6666f4c7` (2026-12-08):
+
+- revision `15762af`, 18 records:
+  `20261011-222545-15762af-d91a55`, `20261011-223345-15762af-bee234`,
+  `20261011-224035-15762af-1a8397`, `20261011-224157-15762af-43d291`,
+  `20261011-224426-15762af-2dc678`, `20261011-224549-15762af-8e3ebb`,
+  `20261011-225131-15762af-debb19`, `20261011-233316-15762af-e16336`,
+  `20261011-234601-15762af-f94c3c`, `20261011-234754-15762af-323841`,
+  `20261011-234918-15762af-a85078`, `20261011-235606-15762af-ad1494`,
+  `20261012-000050-15762af-59a462`, `20261012-000320-15762af-9ec5de`,
+  `20261012-000557-15762af-9cc668`, `20261012-001158-15762af-3b9642`,
+  `20261012-001421-15762af-52ee39`, `20261012-001826-15762af-46d2b6`
+- revision `7d10f60`, 2 records: `20261012-002038-7d10f60-12f3e2`,
+  `20261012-013032-7d10f60-375ebb`
+
+Two more exist only on the branch of PR #504 as of its head `570cec8e` (open
+on 2026-12-08) and join this list if it merges unchanged: revision
+`68b38da5`, records `20261207-213132-68b38da5-461b09` and
+`20261207-215917-68b38da5-1d00c3` (same surviving anchor, verified). The
+records are not rewritten (`sim/` is append-only). Regenerate the list from
+any revision; it prints `<timestamp>-<revision>` for every record whose
+revision does not resolve:
+
+    git ls-tree -r --name-only HEAD sim/opamp-characterization/records/ \
+      | sed -n 's#.*/records/\([0-9]\{8\}-[0-9]\{6\}-[0-9a-f]\{7,8\}\)-.*#\1#p' | sort -u \
+      | while read -r id; do rev="${id##*-}"; git cat-file -e "$rev^{commit}" 2>/dev/null || echo "$id (rev $rev)"; done
+
+Since issue #510 the stamp says so itself. `git_sha()` in
+`../lib/spice_harness.py` (the label every runner puts in the id and in
+`git.sha`) returns `<rev>-unpushed` when HEAD is not an ancestor of any
+remote-tracking ref, plus `-dirty` when a tracked file differs from HEAD
+(untracked files do not count: a campaign's own outputs are untracked when
+its record is written). Either marker means the revision may resolve to no
+commit later, so read such a record through its `dut` block. Commit and push
+the branch before a campaign to get an unmarked id.
+
 ## Methodology
 
 `design/netlist/opamp_core.spice` is xschem's **flat top-level** netlist for
