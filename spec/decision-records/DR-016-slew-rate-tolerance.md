@@ -189,12 +189,28 @@ What the regrade moves:
   an averaging effect from step amplitude. For comparison, the in-ICMR
   peak slope (`rise_sr_peak_v_per_us`) bottoms out at 19.00 and 18.72 V/µs,
   with 3 of 15 and 8 of 45 points below the proposed floor.
+  The peak slope and plateau fraction come from a centered 6 ns finite
+  difference (`ICMR_SR_RATE_WINDOW_S`), 27.5–56.4 % of the rise 20–80 %
+  transit on the cartesian grid (28.6–52.3 % paired; 44.9 % at the
+  rise-average worst point). The peak is smoothed, and the plateau fraction
+  alone only separates slew-limited from linear edges; it does not by itself
+  establish settling behaviour. The 20–80 % average is taken directly from
+  the crossings.
 
 [SG13G2's ratified slew row](https://github.com/2AMLogic/sg13g2-opamp/blob/1578fd6874ee4fdf55a41278633bdda1117de260/spec/target-spec.md#L123)
 uses a fixed input common mode of VDD/2 with ±0.3 V per input in antiphase and
 grades the slower edge. [GF180's ratified ≥10 V/µs row](https://github.com/2AMLogic/gf180-opamp/blob/90ae04895c2179811841e4d170a44835ac2b0788/spec/target-spec.md#L101)
 also grades the slower edge, using a [1 Vpp follower step centered on VCM and
 a 20–80 % average](https://github.com/2AMLogic/gf180-opamp/blob/90ae04895c2179811841e4d170a44835ac2b0788/sim/slew-swing-power/records/20261010-161852-0127eb7.md#L29).
+SG13G2's own ICMR row records that the fixed VDD/2 slew stimulus lies below
+the measured lower input-range edge at 15 of 45 corners, yet SG13G2 ratified
+its slew bound under that stimulus. Sky130's standard step likewise starts below the measured range (59 of 60
+grid entries, below), but no Sky130 slew bound is ratified: the standard step
+stays the reference and is graded as is, and the in-ICMR step is a separate
+diagnostic. The in-range measurements therefore inform the pending choice of
+stimulus by showing what the edges do when the input stays in range. They do
+not replace the standard-step grade, and they can be recorded while this
+record remains proposed.
 Sky130 uses the GF180-style follower and transit metric, with a
 supply-scaled reference step. Its low endpoint falls below the measured
 input range at 59 of 60 grid entries. The pointwise in-ICMR step accounts

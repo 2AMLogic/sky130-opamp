@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 22/22 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 23/23 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventory/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 22,
-    "passed_count": 22,
+    "check_count": 23,
+    "passed_count": 23,
     "checks": [
       {
         "check": "present",
@@ -94,7 +94,14 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/README.md",
         "passed": true,
-        "content_hash": "sha256:cec80b22f14d6ffadebd10b1534d26d39aee0171d53c5ef5aca6531a37fea7e8"
+        "content_hash": "sha256:7a23145d76c4111edc504e97da5758a4387515e8537960f28d00fae19de5a07d"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/opamp-characterization/bin/_pvt_tran_sr_icmr.py",
+        "passed": true,
+        "content_hash": "sha256:0edee9f2f034792397f2b21527fadaa06813d7e4ee9d1f30d33a3a0684947efd"
       },
       {
         "check": "present",
@@ -192,7 +199,7 @@
         "path": "manifests/inventory/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:5d1325083cd973dc5e708608df1ae250ea4e9fb1a9fe235f6d2943233abe78f8"
+      "content_hash": "sha256:e06acbfe0a0e8115344f9dd0d87bb44546a95d58f917df9ec2ec663cb3ac3efd"
     }
   }
 }

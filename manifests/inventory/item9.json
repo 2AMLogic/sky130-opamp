@@ -11,6 +11,7 @@
     "sim/gm-id-characterization/testbench/pfet_gmid.spice.tmpl",
     "sim/opamp-characterization/README.md",
     "sim/opamp-characterization/bin/pvt_sweep.py",
+    "sim/opamp-characterization/bin/_pvt_tran_sr_icmr.py",
     "sim/opamp-characterization/bin/psrr_noise_sweep.py",
     "sim/opamp-characterization/bin/check_noise_floor.py",
     "sim/opamp-characterization/pdk.json",
@@ -54,6 +55,22 @@
           "sim/opamp-characterization/records/20261205-noise-tt27-device-split.csv",
           "sim/opamp-characterization/records/20261207-noise-in-band.csv",
           "sim/opamp-characterization/records/20261207-noise-tt27-rnoia-control.csv"
+        ]
+      },
+      {
+        "path": "sim/opamp-characterization/bin/_pvt_tran_sr_icmr.py",
+        "reason": "Extractor (icmr_sr_edge, icmr_sr_extract) for the December 2026 in-ICMR slew campaigns (issue #497). Both ran on the Spot batch fleet, whose jobs record open_pdks f6eeac7d and ngspice 47, not the pins above. The records' pdk.matches_pin describes the local install only, and no equivalence of the two model libraries is demonstrated. These figures stay outside the item 9 pin until the campaigns are re-run on the pin. Scope: these two records only; every other run keeps the default pins.",
+        "pdk": {
+          "name": "sky130A",
+          "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64"
+        },
+        "tools": {
+          "ngspice": "47"
+        },
+        "evidence": [
+          "sim/opamp-characterization/records/20261207-213132-68b38da5-461b09.json",
+          "sim/opamp-characterization/records/20261207-215917-68b38da5-1d00c3.json"
         ]
       }
     ]
