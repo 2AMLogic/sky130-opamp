@@ -1612,6 +1612,10 @@ per-unit outputs are in the artifact store (`manifests/artifacts/`).
 The fleet used open_pdks `f6eeac7d` and ngspice 47. The records'
 `pdk.matches_pin` describes the local PDK install. Equivalence to the
 T1 item 9 pin (`c6d73a35`, ngspice 42) remains unverified.
+The `68b38da5` revision embedded in both record ids and `git.sha` resolves to
+no commit object; the DUT snapshot hash `sha256:e954d17d...` is the surviving
+tie to the tree. The same gap affects other committed record ids and is
+tracked in #510.
 Graded against the active 20.0 V/us minimum, the standard step fails on both
 edges in both records (`spec_row_grading` grades rise and fall `fail`): rise
 is below 20 at 1 / 15 and 5 / 45 points (minima 19.88 and 19.79 V/us), fall at
@@ -1640,7 +1644,11 @@ from elapsed time.
 
 The fall edge's in-ICMR worst case is 25 % (paired) / 45 %
 (independent supply) above the standard-step worst case, and its binding
-corner moves from −40 C to 125 C on both grids. The diagnostic flags
+corner moves from −40 C to 125 C on both grids. That compares different
+corners: at the new binding points the in-ICMR fall equals the standard fall
+within 1 % (SS / 125 C: 13.80 vs 13.74 V/us, x1.0043; FS / 125 C / 1.62 V:
+13.22 vs 13.31 V/us, x0.9935), so the in-ICMR step does not make the fall
+edge faster where it binds. The diagnostic flags
 fall headroom loss at the three 1.62 V, −40 C points. Fall remains a
 design miss on either step (69.0 % / 66.1 % of target on the in-ICMR step).
 

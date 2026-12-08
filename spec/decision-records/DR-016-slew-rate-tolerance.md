@@ -151,6 +151,11 @@ failures and remote provenance for every job. Both campaigns ran on fleet
 workers with open_pdks `f6eeac7d` and ngspice 47. The records'
 `pdk.matches_pin: true` refers to the local PDK install. Equivalence to the
 T1 item 9 pin (`c6d73a35`, ngspice 42) remains unverified.
+The `68b38da5` revision embedded in both record ids and in both records'
+`git.sha` resolves to no commit object (`git cat-file -t 68b38da5` fails); the
+DUT snapshot hash `sha256:e954d17d…`, which matches
+`design/netlist/opamp_core.spice`, is the surviving tie to the tree. The same
+gap affects other committed record ids repo-wide and is tracked in #510.
 Every point has a valid in-ICMR number (15 / 15 and
 45 / 45; every edge `slew_limited`; no `no_useful_step`). The standard step's
 low endpoint lies below the measured ICMR low edge at every paired point
@@ -172,10 +177,15 @@ on both grids. The in-ICMR step spans 0.35–0.72 V on the paired grid and
 
 What the regrade moves:
 
-- **Fall worst case improves and still misses the target.** On the in-ICMR
-  step the fall worst case is 25 % (paired) / 45 % (independent supply) above
-  the standard-step worst case, and the binding corner moves from −40 °C to
-  125 °C on both grids. The diagnostic attributes fall headroom loss to the
+- **Fall worst case moves to a different corner and still misses the target.**
+  On the in-ICMR step the fall worst case is 25 % (paired) / 45 % (independent
+  supply) above the standard-step worst case, and the binding corner moves from
+  −40 °C to 125 °C on both grids. That compares different corners: at the new
+  binding points themselves the in-ICMR fall equals the standard fall within
+  1 % (SS / 125 °C: 13.80 vs 13.74 V/µs, ×1.0043; FS / 125 °C / 1.62 V:
+  13.22 vs 13.31 V/µs, ×0.9935), so the in-ICMR step does not make the fall
+  edge faster at the corner that binds it; the 25 % / 45 % is the worst case
+  relocating off the −40 °C / 1.62 V points. The diagnostic attributes fall headroom loss to the
   three 1.62 V / −40 °C points (`input_range_contributes`: SS ×1.26, FS ×1.51,
   TT ×1.14). Points classified `no_input_range_effect` have a ratio of
   0.99–1.08. The fall edge still misses 20 V/µs on either step.
