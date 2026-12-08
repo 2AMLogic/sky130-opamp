@@ -186,6 +186,7 @@ record; **no target value changes**):
 - **Slew rate** — rise edge now **met** (worst 19.88 V/µs @ SS/−40 °C,
   99.4 %); fall edge **partially closed** (worst 11.03 V/µs @ SS/−40 °C,
   55 %; was 8.65 %).
+  The [rise-slew erratum](#rise-slew-grade) records the current item 5 grade.
 - **Output swing** — **partially closed** (0.948 Vpp @ SS/−40 °C, 58.5 % of
   rail; was 0.855 Vpp / 52.8 %; DR-002's ≈1.39 Vpp estimate remains
   unmet).
@@ -240,6 +241,10 @@ row keeps its DR-002-based estimate (no ICM bench exists — the resize
   this record. The measured diagnosis above (tail collapse to 3.6 mV, the
   ≈0.5 µA Miller crawl current) is the input any such record should start
   from.
+- **Three falling-slew decreases at FF / 1.98 V** — compare DR-002 and
+  DR-007 at matched supplies across processes and temperatures. Probe
+  tail voltage and output-stage currents during the same standard step
+  to identify the cause of the measured decreases.
 - **Output swing at SS/−40 °C** remains 58.5 % against the ≈86 % estimate;
   the unity-buffer compliance bench conflates input-pair and output-stage
   limits, and an open-loop swing/ICMR bench would separate them.
@@ -255,3 +260,13 @@ For the NMOS mirror group comparison in (b), falling slew rate improved at
 125 °C. The worst case improved from 1.73 to 11.03 V/µs at SS / −40 °C.
 See the [DR-002 baseline CSV](../../sim/opamp-characterization/records/20260916-032327-edc9f22-tran-sr.csv)
 and the [DR-007 resize CSV](../../sim/opamp-characterization/records/20261001-074923-c317ff9-tran-sr.csv).
+
+### Rise-slew grade
+
+The historical disposition used the approximate sizing target to call
+19.88 V/µs at SS / −40 °C met. The current 20.0 V/µs item 5 floor grades
+the paired rise result as `fail` (margin −0.1227 V/µs on the DR-013
+sizing). Rise meets that floor at 14 of 15 paired points and 40 of 45
+independent-supply points. [Paired-grid grading envelope](../../manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json).
+[DR-016](DR-016-slew-rate-tolerance.md) proposes a 19.4 V/µs floor for separate
+ratification.
