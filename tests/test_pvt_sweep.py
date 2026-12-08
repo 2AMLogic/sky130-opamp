@@ -2785,6 +2785,41 @@ class IcmrAwareSlewTests(unittest.TestCase):
         self.assertIn("tran-sr-icmr-tt-27C-1.8V: fleet at capacity, retry 1/2 in 0s", err)
         self.assertIn("tran-sr-icmr-tt-27C-1.8V: fleet at capacity, retry 2/2 in 0s", err)
 
+    def test_vcpu_budget_refusal_is_retried_like_the_instance_cap(self):
+        # issue #497: a saturated Spot fleet refuses with BATCH_MAX_VCPU once
+        # klt's own 600 s budget wait runs out; that refusal waits in the outer net
+        attempts = []
+
+        def refuse(req_path, out_dir, bk):
+            attempts.append(bk)
+            raise sh.KltSimError(
+                "klt sim exit 1: no JSON report on stdout (batch backend failed: launch failed (exit 75): "
+                "error: 240 vCPU already running + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224)",
+                ["klt"], 1, "...")
+
+        results, errors, err = self._run_icmr_pass(refuse)
+        self.assertEqual(attempts, ["batch"] * 3)  # 1 try + 2 capacity retries, all on the fleet
+        self.assertEqual(results["tran_sr_icmr"], [])
+        self.assertEqual(len(errors), 1)
+        self.assertIn("BATCH_MAX_VCPU", errors[0])
+        self.assertEqual(err.count("fleet at capacity"), 2)
+
+    def test_capacity_code_beyond_the_message_excerpt_is_found_in_stderr(self):
+        # the message keeps only the first 500 characters of klt's stderr, so the
+        # `batch_no_capacity` code can sit past it: the exception's stderr is searched
+        attempts = []
+        stderr = "klt: submitting\n" + "x" * 600 + '\n  "code": "batch_no_capacity"\n}'
+
+        def refuse(req_path, out_dir, bk):
+            attempts.append(bk)
+            raise sh.KltSimError(f"klt sim exit 1: no JSON report on stdout ({stderr[:500]})", ["klt"], 1, stderr)
+
+        results, errors, err = self._run_icmr_pass(refuse)
+        self.assertEqual(attempts, ["batch"] * 3)
+        self.assertEqual(results["tran_sr_icmr"], [])
+        self.assertEqual(len(errors), 1)
+        self.assertEqual(err.count("fleet at capacity"), 2)
+
     def test_unrelated_submit_error_surfaces_on_first_attempt(self):
         attempts = []
 

@@ -62,6 +62,21 @@ class FixtureTests(unittest.TestCase):
     def test_fixture_passes(self):
         self.assertEqual(sf.check(self.tmp), [])
 
+    def test_eight_hex_revision_record_is_recognised(self):
+        # issue #497: `git rev-parse --short` grew to 8 characters, so record
+        # ids now carry an 8-hex revision; the id pattern must not skip them.
+        long_id = "20261001-000000-abcdef12"
+        rec = self.tmp / sf.OPAMP_RECORDS
+        for path in rec.glob(f"{RID}*"):
+            path.rename(rec / path.name.replace(RID, long_id, 1))
+        self.write_spec(SPEC.replace(RID, long_id))
+        self.write_map(json.loads(json.dumps(MAPPING).replace(RID, long_id)))
+        self.assertEqual(sf.check(self.tmp), [])
+        self.write_spec(SPEC)  # the row goes back to citing the 7-hex spelling
+        self.assertEqual(sf.check(self.tmp),
+                         [f"section 2 cites record {RID} which does not exist under {sf.RECORDS_GLOB}",
+                          f"Open-loop DC gain: record {long_id} is not cited in its section 2 row"])
+
     def test_altered_mapped_figure_fails(self):
         self.fig(expected=61.74, printed=["61.74 dB @ FS / 125 °C"])
         self.write_spec(SPEC.replace("61.64", "61.74"))
@@ -730,8 +745,9 @@ class CommittedTests(unittest.TestCase):
         self.assertTrue(all(f["scope"] == "historical" and f.get("legacy_unverified")
                             for f in m["campaign_figures"]))
         # Deterministic current claims cite the DR-013 canonical records, the
-        # issue-#110 independent-supply (cartesian) campaign, or the issue-#282
-        # PSRR re-run -- all on the same canonical DUT snapshot.
+        # issue-#110 independent-supply (cartesian) campaign, the issue-#282
+        # PSRR re-run, or the issue-#497 in-ICMR slew regrade -- all on the
+        # same canonical DUT snapshot.
         for f in m["figures"]:
             if f["scope"] == "current":
                 self.assertIn(f["record"], (
@@ -739,6 +755,8 @@ class CommittedTests(unittest.TestCase):
                     "20261011-141126-04489d4-b4ac6f",  # DR-013 paired icmr/cmrr/tran-step
                     "20261011-194651-046fe81-86146b",  # issue #110 cartesian fleet campaign
                     "20261114-032827-96d9fbc-288af8",  # issue #282 PSRR+/PSRR- re-run
+                    "20261207-213132-68b38da5-461b09",  # issue #497 paired in-ICMR slew regrade
+                    "20261207-215917-68b38da5-1d00c3",  # issue #497 cartesian in-ICMR slew regrade
                 ))
 
 
