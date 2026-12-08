@@ -200,16 +200,21 @@ this record):
   `critical_nets: []`), which gives the 1× reference mirror device a
   536.6 Ω source leg (`Rvss_t2`) and the 10× sink fingers 143–270 Ω: about
   1.8 mV of differential source degeneration across the 1:2:10 mirror, ≈ +3.2%
-  on the 50 µA sink at gm/ID = 18 V⁻¹ (≈ +2.4% of Iq), and gm/ID ∝ 1/T
-  reproduces the +3.66% cold → +2.54% hot trend. This is a reviewer's
-  back-of-envelope attribution, not a re-extraction: the 68.84 µA peak and
-  the 12/15 count are therefore **model-limited** (an extractor star-topology
-  artifact is the leading explanation) and are not evidence of a circuit
-  defect. Confirming needs a re-extraction with
-  `--distributed-rc --critical-net vss,ibias`, not run here. The same star-leaf
-  class is documented in sg13g2-opamp
-  [`0013`](https://github.com/2AMLogic/sg13g2-opamp/blob/main/spec/decision-records/0013-extracted-resistor-body-star-solver-abort.md);
-  the tool gap is filed as 2AMLogic/klayout-tools#9407. A PEX row marked
+  on the 50 µA sink at gm/ID = 18 V⁻¹ (≈ +2.4% of Iq), and a gm/ID ∝ 1/T
+  scaling predicts a cold/hot ratio of 398.15/233.15 = 1.708 for the rise, against a
+  measured 3.657/2.538 = 1.441 at TT (+3.66% cold, +2.54% hot): the direction
+  matches, the magnitude is not reproduced (19% high), so the data cited does
+  not confirm the mechanism. This is a reviewer's back-of-envelope attribution,
+  not a re-extraction, and no control run exists: the 68.84 µA peak and the
+  12/15 count are **not attributed** to either an extractor star-topology
+  artifact or a circuit effect. Resolving it needs a re-extraction with
+  `--distributed-rc --critical-net vss,ibias`, not run here. The sg13g2-opamp
+  [`0013`](https://github.com/2AMLogic/sg13g2-opamp/blob/main/spec/decision-records/0013-extracted-resistor-body-star-solver-abort.md)
+  record shares only the extraction-star vocabulary: it is a Newton
+  non-convergence / transient-abort finding, established by one-change-at-a-time
+  star surgery, a different failure mode from this DC mirror-degeneration
+  current rise, and it supplies no control for it. The tool gap is filed as
+  2AMLogic/klayout-tools#9407. A PEX row marked
   `pass` records a completed comparison. The report applies no tolerance.
 
 ## Alternatives considered

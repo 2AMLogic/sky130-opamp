@@ -85,8 +85,12 @@ paired grid).
 On the same step the [paired PEX record](../../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)
 puts the extracted-RC minima at 20.05 V/µs rising and 9.97 V/µs falling,
 both at SS / −40 °C / 1.62 V. All 15 extracted falling edges miss the proposed
-floor. The single in-range step at that corner raised schematic falling slew
-and reduced rising slew. The regrade of both edges across PVT is open in
+floor. The single in-range step at that corner (SS / −40 °C / 1.62 V, records
+`20261011-201913-046fe81-7c5771-tran-sr-icmr.csv` and `20261011-201453-046fe81-c857e5-tran-sr-icmr.csv`)
+raised schematic falling slew and reduced rising slew to **18.394 V/µs, 1.006 V/µs
+below the proposed 19.4 V/µs floor** (standard step 19.877 V/µs): the "rise passes"
+grading above holds only on the out-of-range standard step, and the one in-range
+rise datapoint fails the floor. The regrade of both edges across PVT is open in
 [#497](https://github.com/2AMLogic/sky130-opamp/issues/497).
 
 **Precedence (supersession).** On ratification this record supersedes
