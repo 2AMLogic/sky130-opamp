@@ -11,6 +11,14 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-07
 
+- **PR #355**: Characterize the sampled noise minimum and keep thermal-floor signoff open
+- **PR #344**: ci: single-source the simulator-free gate in check_ci.py; drop the workflow-parity tests
+- **PR #496**: chore(loom): resync installed Loom to v0.20.103
+- **PR #348**: ci: run append-only check in the merge queue, failing closed on an unresolvable base
+- **Issue #274** (closed): Grade the input-referred white-noise floor on T1 item 5
+- **Issue #342** (closed): Single-source the simulator-free gate: tests.yml calls design/bin/check_ci.py; drop the workflow-comparison tests
+- **Issue #347** (closed): Merge queue: add the merge_group trigger and adapt the PR-metadata gates
+- **Issue #336** (closed): xschem pin migration: migrate sky130-opamp to the fleet 3.4.7
 - **Issue #490** (closed): Use shared corner and temperature normalization for spec figure binding
 - **PR #337**: ci: build fleet-pinned xschem 3.4.7 from source instead of noble apt 3.4.4
 - **PR #491**: fix: key spec figure binding on the shared point identity
