@@ -372,6 +372,50 @@ class CornerRowsTests(unittest.TestCase):
                     self.assertEqual(result["klt_vs_python"]["max_abs_delta_v"], deck)
                 json.dumps(result, allow_nan=False)
 
+    def test_floor_aggregate_skips_ungraded_corners(self):
+        def payload_corner(name, deck=22e-9, drop_spot=False):
+            values = {f"en_k{k:03d}": 22e-9 for k in m.FLOOR_WINDOW_IDX}
+            if drop_spot:
+                values.pop(f"en_k{m.FLOOR_WINDOW_IDX[0]:03d}")
+            measurements = meas(**values, vn_int_band=2e-6)
+            if deck is not None:
+                measurements += meas(en_floor=deck)
+            return {"corner_id": name, **corner("tt", 27.0, 1.8, "pass", measurements)}
+
+        agree = payload_corner("agree")
+        disagree = payload_corner("disagree", deck=47e-9)
+        no_python_min = payload_corner("no_python_min", drop_spot=True)
+        errored = payload_corner("errored", deck=None)
+
+        def meta(*corners):
+            return m.floor_diagnostic_meta({"corners": list(corners)})
+
+        def check(corners, agrees, ungraded):
+            result = meta(*corners)
+            self.assertIs(result["klt_vs_python"]["agrees"], agrees)
+            self.assertEqual(result["klt_vs_python"]["ungraded_corners"], ungraded)
+            json.dumps(result, allow_nan=False)
+            return result
+
+        check([], None, 0)
+        check([agree], True, 0)
+        result = check([agree, errored], True, 1)
+        self.assertEqual([c["agrees"] for c in result["corners"]], [True, None])
+        self.assertEqual(result["klt_vs_python"]["reported_points"], 1)
+        self.assertEqual(result["comparison"]["unverified"], 1)
+        check([agree, disagree, errored], False, 1)
+        self.assertIs(meta(agree, no_python_min)["corners"][1]["agrees"], False)
+        check([agree, no_python_min], False, 0)
+        check([errored], None, 1)
+        check([errored, payload_corner("errored2", deck=None)], None, 2)
+
+        grade, rows, _ = m.campaign_results("noise", {
+            "corners": [agree, errored], "status": "pass", "corner_count": 2,
+            "passed": 2, "failed": 0, "errored": 0})
+        self.assertEqual([r["status"] for r in rows], ["pass", "error"])
+        self.assertEqual((grade["passed"], grade["errored"], grade["status"]), (1, 1, "error"))
+        self.assertIs(grade["floor_diagnostic"]["klt_vs_python"]["agrees"], True)
+
     def test_noise_failed_corner_reported_with_none_fields(self):
         payload = {"corners": [
             corner("tt", 27.0, 1.8, "pass", self.noise_meas()),
