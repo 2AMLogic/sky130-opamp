@@ -1649,8 +1649,14 @@ point. Both steps drive a 2 pF load. The in-ICMR step is smaller (0.35–0.72 V
 paired, 0.32–0.75 V independent supply, against 0.65–0.79 V for the standard
 step) and the 20–80 % average includes more settling. The fraction of
 samples at ≥90 % of peak slope is 0.97–1.00 at 1.98 V, 0.88–0.99 at 1.8 V
-and 0.76–0.90 at 1.62 V. All 60 entries have `rise_input_headroom_loss = 0`.
-The lower rise average tracks the smaller plateau fraction. The peak slope
+and 0.76–0.90 at 1.62 V. All 60 entries have `rise_input_headroom_loss = 0`,
+a low-side tail / pair-VDS proxy over an in-range step that cannot fire, so it
+does not corroborate the rise averages. The in-ICMR rise figures are
+stimulus-dependent, not device limits: every in-ICMR slope tracks each point's
+step span (Pearson r 0.94 rise average and 0.96 rise peak on both grids;
+0.81–0.87 for the fall slopes), and the in-ICMR rise binding corners are not
+device claims (FS / 125 C / 1.62 V measures 20.00 V/us on the standard step,
+faster than FS / −40 C / 1.62 V). The peak slope
 and plateau fraction use a centered 6 ns finite difference
 (`ICMR_SR_RATE_WINDOW_S`), 27.5–56.4 % of the rise 20–80 % transit on the
 cartesian grid (28.6–52.3 % paired; 44.9 % at its rise-average worst point).

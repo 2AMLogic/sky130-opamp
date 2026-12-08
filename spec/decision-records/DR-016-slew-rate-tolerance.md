@@ -183,10 +183,16 @@ What the regrade moves:
 - **Rise depends on the measured slope and the step.** The standard-step
   averages clear the proposed 19.4 V/µs floor at every point. The in-ICMR
   20–80 % averages fall below that floor at 4 of 15 and 16 of 45 points.
-  The smaller step puts more settling into the transit window. The fraction
-  of samples at ≥90 % of peak slope drops to 0.76–0.90 at 1.62 V, and
-  `rise_input_headroom_loss` is 0 at all 60 grid entries. This supports
-  an averaging effect from step amplitude. For comparison, the in-ICMR
+  The smaller step puts more settling into the transit window, so these
+  figures are stimulus-dependent, not device limits: every in-ICMR slope
+  tracks each point's step span (Pearson r 0.94 rise average and 0.96 rise
+  peak on both grids; 0.81–0.87 for the fall slopes). The in-ICMR rise
+  binding corners (the last column above) are therefore not device claims;
+  FS / 125 °C / 1.62 V measures 20.00 V/µs on the standard step, faster than
+  FS / −40 °C / 1.62 V. The `slew_limited` classification and
+  `rise_input_headroom_loss` = 0 do not corroborate the rise averages: the
+  first rests on the 6 ns window below, and the second is a low-side tail /
+  pair-VDS proxy over an in-range step that cannot fire. For comparison, the in-ICMR
   peak slope (`rise_sr_peak_v_per_us`) bottoms out at 19.00 and 18.72 V/µs,
   with 3 of 15 and 8 of 45 points below the proposed floor.
   The peak slope and plateau fraction come from a centered 6 ns finite
@@ -215,7 +221,11 @@ Sky130 uses the GF180-style follower and transit metric, with a
 supply-scaled reference step. Its low endpoint falls below the measured
 input range at 59 of 60 grid entries. The pointwise in-ICMR step accounts
 for this headroom constraint. Ratifying DR-016 requires an explicit choice
-of stimulus and slope metric along with the tolerance.
+of stimulus and slope metric along with the tolerance. Both ratified
+siblings use a fixed amplitude about VCM; Sky130's per-point variable span is
+the divergence. A fixed 0.30 V step centred in each point's ICMR window fits
+all 60 entries (narrowest window 0.4228 V less the 0.10 V guard) and is one
+candidate for that choice; no such run is part of this PR.
 
 `spec/target-spec.md` §2 slew-rate row now reports both steps side by side
 (in-ICMR worst cases, point counts and record ids; every standard figure kept
