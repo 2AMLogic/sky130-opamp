@@ -196,9 +196,20 @@ this record):
   entirely extracted-interconnect parasitics (`parasitic_delta_pct` +2.50 to
   +3.69%); the schematic/extracted resistor-model term
   (`representation_delta_pct` −0.117 to −0.008%) is about 30× too small and
-  the wrong sign to explain it. The mechanism by which parasitics raise the
-  quiescent current is not yet identified or verified, so the 12/15 figure is
-  reported as measured, not explained. A PEX row marked
+  the wrong sign to explain it. The extraction is the lumped-star model (`distributed_rc: false`,
+  `critical_nets: []`), which gives the 1× reference mirror device a
+  536.6 Ω source leg (`Rvss_t2`) and the 10× sink fingers 143–270 Ω: about
+  1.8 mV of differential source degeneration across the 1:2:10 mirror, ≈ +3.2%
+  on the 50 µA sink at gm/ID = 18 V⁻¹ (≈ +2.4% of Iq), and gm/ID ∝ 1/T
+  reproduces the +3.66% cold → +2.54% hot trend. This is a reviewer's
+  back-of-envelope attribution, not a re-extraction: the 68.84 µA peak and
+  the 12/15 count are therefore **model-limited** (an extractor star-topology
+  artifact is the leading explanation) and are not evidence of a circuit
+  defect. Confirming needs a re-extraction with
+  `--distributed-rc --critical-net vss,ibias`, not run here. The same star-leaf
+  class is documented in sg13g2-opamp
+  [`0013`](https://github.com/2AMLogic/sg13g2-opamp/blob/main/spec/decision-records/0013-extracted-resistor-body-star-solver-abort.md);
+  the tool gap is filed as 2AMLogic/klayout-tools#9407. A PEX row marked
   `pass` records a completed comparison. The report applies no tolerance.
 
 ## Alternatives considered
@@ -296,7 +307,8 @@ this record):
   the 45-point grid vs. the +3% side). The band was not fitted to that
   data — the sides follow the protection analysis and the default
   magnitude. The extracted circuit already exceeds the proposed band.
-  Closing the gap requires a design fix or a new operator decision.
+  Whether the extracted miss is a circuit effect or an extractor artifact is
+  open until a distributed-RC re-extraction is run (see Post-layout cross-check).
 - **Collision note**: DR-015 is proposed in PR #287 (PSRR) and DR-016 in
   PR #350 (slew, the sibling record under this same ruling); this record
   takes **DR-017** to avoid colliding with either. Renumber at merge if a
