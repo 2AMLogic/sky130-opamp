@@ -146,15 +146,24 @@ Evidence: `icmr,tran_sr,tran_sr_icmr` in one campaign per grid on the
 canonical DUT (`sha256:e954d17d…`, the DR-013 sizing; fleet ngspice-47, runner
 klt 0.10.0) — paired 15-point record `20261207-213132-68b38da5-461b09`
 (45 / 45 units) and 45-point independent-supply record
-`20261207-215917-68b38da5-1d00c3` (135 / 135 units), 0 failed, every unit with
-remote provenance. Every point has a valid in-ICMR number (15 / 15 and
+`20261207-215917-68b38da5-1d00c3` (135 / 135 units), with zero execution
+failures and remote provenance for every job. Both campaigns ran on fleet
+workers with open_pdks `f6eeac7d` and ngspice 47. The records'
+`pdk.matches_pin: true` refers to the local PDK install. Equivalence to the
+T1 item 9 pin (`c6d73a35`, ngspice 42) remains unverified.
+Every point has a valid in-ICMR number (15 / 15 and
 45 / 45; every edge `slew_limited`; no `no_useful_step`). The standard step's
 low endpoint lies below the measured ICMR low edge at every paired point
 (25–231 mV) and at 44 of 45 independent-supply points (up to 255 mV); the
 exception, SF / 125 °C / 1.98 V, already has the standard stimulus inside its
 window (`standard_inside_icmr`).
 
-| Edge | Grid | Standard worst (reference, unchanged) | In-ICMR worst | Binding corner, standard → in-ICMR |
+Both steps use a unity follower with 2 pF load. The table reports the
+worst 20–80 % average output slope. The standard step spans 0.65–0.79 V
+on both grids. The in-ICMR step spans 0.35–0.72 V on the paired grid and
+0.32–0.75 V on the independent-supply grid.
+
+| Edge | Grid | Standard worst (reference) | In-ICMR worst | Binding corner, standard → in-ICMR |
 |---|---|---|---|---|
 | rise | paired | 19.88 V/µs (99.4 %) | 18.40 V/µs @ SS / −40 °C (92.0 %) | unchanged |
 | rise | independent supply | 19.79 V/µs (98.9 %) | 17.72 V/µs @ FS / 125 °C / 1.62 V (88.6 %) | FS / −40 °C → FS / 125 °C / 1.62 V |
@@ -163,31 +172,34 @@ window (`standard_inside_icmr`).
 
 What the regrade moves:
 
-- **The fall edge's magnitude and corner, not its verdict.** On the in-ICMR
+- **Fall worst case improves and still misses the target.** On the in-ICMR
   step the fall worst case is 25 % (paired) / 45 % (independent supply) above
   the standard-step worst case, and the binding corner moves from −40 °C to
-  125 °C on both grids. Input-range loss explains the move at the three
-  1.62 V / −40 °C points (`input_range_contributes`: SS ×1.26, FS ×1.51, TT
-  ×1.14) and nothing measurable elsewhere (`no_input_range_effect`, ratio
-  0.99–1.08). The fall edge still misses any band around 20 V/µs on either
-  step — "a design miss under any band" stands; `slew_rate` and item 5 stay
-  failed.
-- **The rise edge's "met" status becomes step-dependent.** Against the
-  standard step nothing changes: 19.88 / 19.79 V/µs reproduce the records
-  cited above to within 0.01 V/µs, and the `+0 % / −3 %` floor of 19.4 V/µs
-  still passes. On the in-ICMR step the rise edge is slower at every point,
-  by −0.8 … −3.1 % at 1.98 V, −2.4 … −5.9 % at 1.8 V and −4.9 … −11.4 % at
-  1.62 V; its worst case is 92.0 % / 88.6 % of target, and it falls below
-  19.4 V/µs at 4 of 15 and 16 of 45 points — "rise met" does not survive the
-  regrade.
-- **Which step grades the row is now a decision, not a detail.** A band
-  ratified against the standard step grades a stimulus that starts outside
-  the input range at 59 of 60 points; a band ratified against the in-ICMR
-  step fails both edges. The operator settles that with the number; this
-  record does not choose. The two steps are not the same measurement at a
-  different common mode — the in-ICMR step is 0.35–0.72 V paired and
-  0.32–0.75 V on the independent-supply grid, against 0.65–0.79 V for the
-  standard step — so they should not be expected to agree.
+  125 °C on both grids. The diagnostic attributes fall headroom loss to the
+  three 1.62 V / −40 °C points (`input_range_contributes`: SS ×1.26, FS ×1.51,
+  TT ×1.14). Points classified `no_input_range_effect` have a ratio of
+  0.99–1.08. The fall edge still misses 20 V/µs on either step.
+  The `slew_rate` check and item 5 remain failed.
+- **Rise depends on the measured slope and the step.** The standard-step
+  averages clear the proposed 19.4 V/µs floor at every point. The in-ICMR
+  20–80 % averages fall below that floor at 4 of 15 and 16 of 45 points.
+  The smaller step puts more settling into the transit window. The fraction
+  of samples at ≥90 % of peak slope drops to 0.76–0.90 at 1.62 V, and
+  `rise_input_headroom_loss` is 0 at all 60 grid entries. This supports
+  an averaging effect from step amplitude. For comparison, the in-ICMR
+  peak slope (`rise_sr_peak_v_per_us`) bottoms out at 19.00 and 18.72 V/µs,
+  with 3 of 15 and 8 of 45 points below the proposed floor.
+
+[SG13G2's ratified slew row](https://github.com/2AMLogic/sg13g2-opamp/blob/1578fd6874ee4fdf55a41278633bdda1117de260/spec/target-spec.md#L123)
+uses a fixed input common mode of VDD/2 with ±0.3 V per input in antiphase and
+grades the slower edge. [GF180's ratified ≥10 V/µs row](https://github.com/2AMLogic/gf180-opamp/blob/90ae04895c2179811841e4d170a44835ac2b0788/spec/target-spec.md#L101)
+also grades the slower edge, using a [1 Vpp follower step centered on VCM and
+a 20–80 % average](https://github.com/2AMLogic/gf180-opamp/blob/90ae04895c2179811841e4d170a44835ac2b0788/sim/slew-swing-power/records/20261010-161852-0127eb7.md#L29).
+Sky130 uses the GF180-style follower and transit metric, with a
+supply-scaled reference step. Its low endpoint falls below the measured
+input range at 59 of 60 grid entries. The pointwise in-ICMR step accounts
+for this headroom constraint. Ratifying DR-016 requires an explicit choice
+of stimulus and slope metric along with the tolerance.
 
 `spec/target-spec.md` §2 slew-rate row now reports both steps side by side
 (in-ICMR worst cases, point counts and record ids; every standard figure kept
