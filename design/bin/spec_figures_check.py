@@ -104,11 +104,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "lib"))
 from point_identity import IDENTITY_EXC, norm_corner, norm_num, validate_rows  # noqa: E402
+from spice_harness import DIRTY_MARK, UNPUSHED_MARK  # noqa: E402
 
 MAPPING = "manifests/spec-section2-figures.json"
 SPEC = "spec/target-spec.md"
 RECORDS_GLOB = "sim/*/records"
-ID_RE = re.compile(r"\b\d{8}-\d{6}-[0-9a-f]{7}(?:-[0-9a-f]{6})?\b")
+ID_RE = re.compile(
+    r"\b\d{8}-\d{6}-[0-9a-f]{7,40}"
+    rf"(?:{re.escape(UNPUSHED_MARK)})?(?:{re.escape(DIRTY_MARK)})?(?:-[0-9a-f]{{6}})?\b")
 NUM_RE = re.compile(r"\d+(?:\.\d+)?")
 OPAMP_RECORDS = "sim/opamp-characterization/records"
 SCOPES = ("current", "historical")
