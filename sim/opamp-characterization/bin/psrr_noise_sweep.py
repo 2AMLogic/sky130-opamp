@@ -395,6 +395,7 @@ def floor_diagnostic_meta(payload: dict) -> dict:
                 above += 1
         checks.append({"corner_id": c["corner_id"], "deck_min": deck_floor,
                        "python_min": py_min, "rel_delta": rel, "agrees": agrees})
+    graded = [c["agrees"] for c in checks if c["agrees"] is not None]
     return {
         "measurement": "en_floor", "spec_row": None,
         "quantity": "minimum reported spot density over "
@@ -409,7 +410,8 @@ def floor_diagnostic_meta(payload: dict) -> dict:
         "klt_vs_python": {"reported_points": n_reported,
                           "max_abs_delta_v": worst, "at": worst_at,
                           "rel_tol": FLOOR_KLT_VS_PYTHON_REL_TOL,
-                          "agrees": all(c["agrees"] for c in checks) if checks else None},
+                          "ungraded_corners": len(checks) - len(graded),
+                          "agrees": all(graded) if graded else None},
         "corners": checks,
     }
 

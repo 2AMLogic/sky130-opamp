@@ -94,7 +94,7 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/README.md",
         "passed": true,
-        "content_hash": "sha256:5472b23b92f4601706d00d16ea6e1c374c019fb24e2eaf57737a5be00860175b"
+        "content_hash": "sha256:ca6e466991c27c767b57749a3d369c380992aafd55e2b385a106a172c9718713"
       },
       {
         "check": "present",
@@ -108,7 +108,7 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/bin/psrr_noise_sweep.py",
         "passed": true,
-        "content_hash": "sha256:01bb2d30eb7c455efa043b74e1feb9ee75d0921640583f2cca67998bebc3bd00"
+        "content_hash": "sha256:4460a1cbb86ed607c6b1dce721725d9955704bf5784d51b373ba02e69e0c027c"
       },
       {
         "check": "present",
