@@ -192,7 +192,7 @@
         "path": "manifests/inventory/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:6feda53441fb8e9990821440498be430b3e76afddc5e44f618041aa73cc57221"
+      "content_hash": "sha256:45d998b5435665d315de01bc0013ce0e10591a55676ad7cf4c1e254c1a686fc9"
     }
   }
 }
