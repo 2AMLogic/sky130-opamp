@@ -291,7 +291,7 @@
         "declared_gaps": [
           {
             "id": "output_swing",
-            "gap": "the ratified grading rule is a contiguous-run slope-band reduction over a swept waveform (largest run around mid-supply where d(vout)/d(vin) stays in [0.8, 1.2]); no klt sim measurement form expresses it, so the row is measured on the full 15-point grid by this campaign's dc-swing envelope and CSV but graded by neither. Tool gap filed as 2AMLogic/klayout-tools#5518; tracker #3"
+            "gap": "the ratified grading rule is a contiguous-run slope-band reduction over a swept waveform (largest run around mid-supply where d(vout)/d(vin) stays in [0.8, 1.2]); no klt sim measurement form expresses it, so the row is measured on the full 15-point grid by the November campaign's dc-swing envelope and CSV (open_pdks f6eeac7d, ngspice 47) but graded by neither. The envelope is outside evidence.5 because the grading rule cannot consume it (DR-021). Tool gap filed as 2AMLogic/klayout-tools#5518; tracker #3"
           },
           {
             "id": "input_referred_noise",
@@ -405,7 +405,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:7a468b3c8978a05d57e333809771fd2e68dfe819bd20b5ca6803fb9d58b7a753",
+        "content_hash": "sha256:1f156b32df03a1ea01449ff924af6780749951eeda13924374daa8e91762c785",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -414,7 +414,7 @@
             "path": "manifests/inventory/item9.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:7a468b3c8978a05d57e333809771fd2e68dfe819bd20b5ca6803fb9d58b7a753",
+          "content_hash": "sha256:1f156b32df03a1ea01449ff924af6780749951eeda13924374daa8e91762c785",
           "input_verified": true,
           "summary": "T1 item 9 (Testbenches shipped): 22/22 attestation checks passed (klt signoff --attest)",
           "source": "manifests/inventory/item9.json",

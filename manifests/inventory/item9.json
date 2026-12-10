@@ -43,8 +43,7 @@
         "pdk": {
           "name": "sky130A",
           "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
-          "stamp_scope": "executed"
+          "models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64"
         },
         "tools": {
           "ngspice": "47"
@@ -59,7 +58,7 @@
       },
       {
         "path": "sim/opamp-characterization/bin/pvt_sweep.py",
-        "reason": "The item 5 envelopes cited in manifests/sky130-opamp.json evidence.5 were produced by this driver (templates opamp_ac.klt.spice.tmpl, opamp_tran_sr.klt.spice.tmpl and opamp_icmr.spice.tmpl) on the campaign worker, not on the pins above. The pins stay the shipped bench baseline (spec/decision-records/DR-021-item5-evidence-toolchain-provenance.md); each cited envelope records its executed PDK stamp (worker_environment.pdk, stamp_scope executed) and ngspice, declared here. The declared stamp_sha256 identifies the executed model sources; the client-scope models_lib_sha256 in those envelopes does not, and is not declared. Until item 5 is re-run on the pins or the two libraries are shown to agree, the gain, GBW, phase margin, slew rate, ICMR and quiescent power verdicts carry this toolchain caveat in manifests/sky130-opamp.json. No equivalence of the two model libraries is demonstrated (spec/decision-records/DR-018-noise-graded-quantity.md).",
+        "reason": "The item 5 envelopes cited in manifests/sky130-opamp.json evidence.5 were produced by this driver (templates opamp_ac.klt.spice.tmpl, opamp_tran_sr.klt.spice.tmpl and opamp_icmr.spice.tmpl) on a campaign worker running open_pdks f6eeac7d and ngspice 47. Item 9 pins the shipped bench baseline. This exception declares each cited envelope's worker-reported PDK variant and revision, executed stamp scope, and ngspice version. stamp_sha256 hashes only the worker revision stamp text. The client-scope models_lib_sha256 describes the submitting host library. The executed model file contents remain unverified. The gain, GBW, phase margin, slew rate, ICMR and quiescent power verdicts carry this caveat in manifests/sky130-opamp.json under the conditional citation in DR-021.",
         "pdk": {
           "name": "sky130A",
           "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
