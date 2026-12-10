@@ -109,6 +109,115 @@ class PdkResolutionTests(unittest.TestCase):
         self.assertFalse(pdk.matches_pin)
 
 
+class GitShaTests(unittest.TestCase):
+    """`git_sha` marks a revision that was not a published, clean anchor when
+    stamped (issue #510), in real throwaway repositories: what git reports is
+    what the label says, no mocking."""
+
+    def _clone(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        base = Path(d.name)
+        remote, clone = base / "remote.git", base / "clone"
+        clone.mkdir()
+        self._git(base, "init", "-q", "--bare", str(remote))
+        self._git(clone, "init", "-q")
+        self._git(clone, "remote", "add", "origin", str(remote))
+        self._commit(clone, "one\n")
+        return clone
+
+    @staticmethod
+    def _git(root, *args):
+        proc = subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+             "-c", "commit.gpgsign=false", "-C", str(root), *args],
+            capture_output=True, text=True, check=True)
+        return proc.stdout.strip()
+
+    def _commit(self, clone, text):
+        (clone / "f.txt").write_text(text)
+        self._git(clone, "add", "f.txt")
+        self._git(clone, "commit", "-q", "-m", text.strip())
+
+    def _push(self, clone, refspec="HEAD"):
+        self._git(clone, "push", "-q", "origin", refspec)
+
+    def _short(self, clone):
+        return self._git(clone, "rev-parse", "--short", "HEAD")
+
+    def test_pushed_clean_revision_is_the_bare_revision(self):
+        clone = self._clone()
+        self._push(clone)
+        self.assertEqual(sh.git_sha(clone), self._short(clone))
+
+    def test_unpushed_commit_is_marked_until_pushed(self):
+        clone = self._clone()
+        self.assertEqual(sh.git_sha(clone), self._short(clone) + sh.UNPUSHED_MARK)
+        self._push(clone)
+        self.assertEqual(sh.git_sha(clone), self._short(clone))
+        self._commit(clone, "two\n")
+        self.assertEqual(sh.git_sha(clone), self._short(clone) + sh.UNPUSHED_MARK)
+
+    def test_any_remote_tracking_ref_counts_not_just_an_upstream(self):
+        clone = self._clone()
+        first = self._short(clone)
+        self._commit(clone, "two\n")
+        self._push(clone, "HEAD:elsewhere")
+        self.assertEqual(sh.git_sha(clone), self._short(clone))
+        self._git(clone, "checkout", "-q", "HEAD~1")
+        self.assertEqual(sh.git_sha(clone), first)
+
+    def test_dirty_tracked_tree_is_marked_until_committed(self):
+        clone = self._clone()
+        self._push(clone)
+        (clone / "f.txt").write_text("edited\n")
+        self.assertEqual(sh.git_sha(clone), self._short(clone) + sh.DIRTY_MARK)
+        self._git(clone, "add", "f.txt")
+        self.assertEqual(sh.git_sha(clone), self._short(clone) + sh.DIRTY_MARK)
+        self._git(clone, "commit", "-q", "-m", "edited")
+        self._push(clone)
+        self.assertEqual(sh.git_sha(clone), self._short(clone))
+
+    def test_unpushed_and_dirty_carry_both_marks_in_order(self):
+        clone = self._clone()
+        (clone / "f.txt").write_text("edited\n")
+        self.assertEqual(sh.git_sha(clone),
+                         self._short(clone) + sh.UNPUSHED_MARK + sh.DIRTY_MARK)
+
+    def test_untracked_outputs_do_not_make_a_pushed_tree_dirty(self):
+        clone = self._clone()
+        self._push(clone)
+        (clone / "records").mkdir()
+        (clone / "records" / "20261208-120000-abc1234-ac.csv").write_text("corner\n")
+        self.assertEqual(sh.git_sha(clone), self._short(clone))
+
+    def test_record_id_embeds_the_marked_label(self):
+        clone = self._clone()
+        (clone / "f.txt").write_text("edited\n")
+        records = clone / "records"
+        records.mkdir()
+        rid = sh.allocate_record_id(records, sh.git_sha(clone), token="beef")
+        self.assertTrue(rid.endswith(f"-{self._short(clone)}{sh.UNPUSHED_MARK}{sh.DIRTY_MARK}-beef"), rid)
+
+    def test_probe_git_cannot_answer_marks_rather_than_vouches(self):
+        clone = self._clone()
+        self._push(clone)
+        real = sh._git
+
+        def no_answer_for(*silent):
+            def _git(root, *args):
+                return None if args[0] in silent else real(root, *args)
+            return _git
+
+        for silent, mark in ((("rev-list",), sh.UNPUSHED_MARK), (("status",), sh.DIRTY_MARK)):
+            with self.subTest(probe=silent[0]), mock.patch.object(sh, "_git", no_answer_for(*silent)):
+                self.assertEqual(sh.git_sha(clone), self._short(clone) + mark)
+
+    def test_unknown_outside_a_git_repository(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(sh.git_sha(Path(d)), "unknown")
+
+
 class KltSimTests(unittest.TestCase):
     """The shared `klt sim` client, with subprocess.run stubbed (no klt needed)."""
 

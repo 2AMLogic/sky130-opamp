@@ -94,7 +94,7 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/README.md",
         "passed": true,
-        "content_hash": "sha256:7b13b4c82995876a819afbcff87d7670b6c721d8fdbe5dc71563857a67a67c79"
+        "content_hash": "sha256:bcaba3fb52a1e3dd14a16242b1c3b12023e29859699b732356267fbd7d8c2845"
       },
       {
         "check": "present",

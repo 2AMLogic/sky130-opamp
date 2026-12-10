@@ -17,7 +17,7 @@
         "role": "hygiene",
         "path": ".github/workflows/design-sources.yml",
         "passed": true,
-        "content_hash": "sha256:1bdd370591f8f4299537fea4076800f255c45c7c4a991441d9815fdcf8d6b493"
+        "content_hash": "sha256:96497cb98717bd9aa3ac2a4fd4e92abd60c759471a36f50db33e8043f0ccebb9"
       },
       {
         "check": "present",
@@ -38,7 +38,7 @@
         "role": "hygiene",
         "path": ".gitignore",
         "passed": true,
-        "content_hash": "sha256:35104127218708eb7cb6c9f86f41fb768a649af89819a6281770e78649f48604"
+        "content_hash": "sha256:6d66d00b924a72fbed4e274abc31dd425f67bc85c1f3193b8b1bb4d9ac51ac73"
       },
       {
         "check": "present",
