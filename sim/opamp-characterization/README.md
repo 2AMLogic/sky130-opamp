@@ -359,7 +359,7 @@ the host install. See "PSRR and input-referred noise" below for the results
 
 ```bash
 python3 sim/opamp-characterization/bin/pvt_sweep.py --check-env --analyses icmr,cmrr   # also reports klt + backend
-python3 sim/opamp-characterization/bin/pvt_sweep.py --analyses icmr,cmrr --timeout-s 600  # 15 points each, batch fleet
+python3 sim/opamp-characterization/bin/pvt_sweep.py --analyses icmr,cmrr --supply-mode paired --timeout-s 600  # historical 15-point slice, batch fleet
 python3 sim/opamp-characterization/bin/pvt_sweep.py --analyses icmr,cmrr --backend local --corners tt --temps 27   # single-corner debug probe only
 ```
 
@@ -380,6 +380,25 @@ their records and CSV columns are
 unchanged. The `.include` of the R+C typical files is satisfied by the
 `.lib <sky130.lib.spice> <corner>` section klt appends, which stages correctly
 on the batch backend (verified by the passing fleet record).
+
+For [DR-008](../../spec/decision-records/DR-008-cmrr-target.md) ratification
+evidence, run CMRR on the canonical DUT at every combination of TT/SS/FF/SF/FS,
+−40/27/125 °C and 1.62/1.80/1.98 V. The evidence PR in
+[#361](https://github.com/2AMLogic/sky130-opamp/issues/361) adds the two
+limit-bearing measurements to the requests before exporting the envelopes.
+
+```bash
+python3 sim/opamp-characterization/bin/pvt_sweep.py --analyses cmrr --backend batch \
+  --supply-mode cartesian --export-envelopes manifests/envelopes
+```
+
+Verify that each bias (VDD/2 and 0.956 V) has exactly one successful result for
+each of the 45 PVT tuples. At every tuple, check both `cmrr_1hz_db` and
+`cmrr_1khz_db` against the same-tuple `Adm − Acm` in the campaign CSV within
+measurement print precision. Each of the 180 values must meet the proposed
+50 dB floor and carry `limits.min: 50` and `spec_row: cmrr` in its envelope.
+Report the minimum and its frequency, process, temperature and VDD for each
+bias. A missing, failed or sub-50 dB result stops the ratification handoff.
 
 ### Fixed-input-common-mode swing diagnostic (issue #181)
 
@@ -487,16 +506,20 @@ and none is made. The spec's section 2 rows cite these worst cases as
 independent-supply figures validated by `design/bin/spec_figures_check.py`
 (matrices `s110-*` in `manifests/spec-section2-figures.json`).
 
-**Supplementary cartesian campaign (issue #110)**: record
+**Cartesian ICMR and CMRR campaign (issue #110)**: record
 [`20261011-200341-046fe81-f7ce78`](records/20261011-200341-046fe81-f7ce78.json)
 — `--supply-mode cartesian --analyses icmr,cmrr,tran_step` (the klt-native
 analyses), 180 units (icmr 45, cmrr 45 points × 2 CM bias points, tran-step
-45), **0 failed**, same DUT snapshot and PDK pin. The graded section 2
-ICMR/CMRR rows keep citing the paired DR-013 records; this record is
-independent-supply coverage evidence, not a graded figure. Its findings: the
-ICMR target window is covered at **45 / 45** points (narrowest 0.423 V @
-SF / −40 °C / 1.62 V vs 0.452 V paired; both binding edges move to
-SF / −40 °C / 1.62 V), the 0.73 V bandgap-consumer sense point is **not
+45), **0 failed**, same DUT snapshot and PDK pin. This record supplies the
+section 2 ICMR and CMRR figures and the nominal-device grading basis in
+DR-008. The paired DR-013 record
+[`20261011-141126-04489d4-b4ac6f`](records/20261011-141126-04489d4-b4ac6f.json)
+is the historical 15-point slice. The committed Cartesian CSV supplies the
+measured baseline. Issue #361 tracks the limit-bearing envelopes for ratification.
+The ICMR target window is covered at **45 / 45** points (narrowest 0.423 V @
+SF / −40 °C / 1.62 V vs 0.452 V paired). The 40 dB low edge binds at FS /
+−40 °C / 1.62 V and the high edge binds at SF / −40 °C / 1.62 V. The 0.73 V
+bandgap-consumer sense point is **not
 covered at FS / −40 °C at any of the three supplies** (low edges 0.7408 /
 0.7388 / 0.7372 V at 1.62 / 1.8 / 1.98 V; the paired grid saw only its 1.8 V
 point), and mid-rail CMRR drops to **51.37 dB @ FS / −40 °C / 1.62 V**
@@ -1551,7 +1574,7 @@ bench precision, not tuned to hide disagreement; committed records are unchanged
   ngspice 42 reproduced the fleet's ngspice 46 value at SS/125 °C
   (66.9021 dB) to the printed digits.
 
-## ICMR and CMRR (issue #53)
+## ICMR and CMRR (historical paired campaign, issue #53)
 
 > **Pre-layout**, schematic netlist, R+C typical, `VDD` tied to corner; fleet
 > runner klt 0.5.0 vs client 0.7.0 (`runner_compatibility: "mismatch"`, benches

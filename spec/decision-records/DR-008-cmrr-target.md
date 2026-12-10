@@ -81,9 +81,11 @@ over the proposed 50 dB floor.
   0.0001 dB at 1 kHz, 0.0019 dB at 10 kHz and 0.18 dB at 100 kHz (largest
   at FF / −40 °C / 1.62 V, window centre). At 1 MHz the change runs from
   −7.72 dB (FF / −40 °C / 1.62 V, window centre) to +1.24 dB (TT / −40 °C /
-  1.62 V, window centre). The record's prose says "<= 0.4 dB lower at
-  1 MHz", which its own CSV does not support. That is why this record limits
-  the target band to DC – 1 kHz and does not rely on the 1 MHz figure.
+  1.62 V, window centre). The
+  [earlier 15-point report](../../sim/opamp-characterization/records/20261009-103006-566b9a5.md)
+  claimed at most a 0.4 dB drop at 1 MHz. Its
+  [CSV](../../sim/opamp-characterization/records/20261009-103006-566b9a5-cmrr.csv)
+  shows a maximum drop of 2.39 dB. The proposal uses the DC – 1 kHz band.
 - The ICMR bench in the same record gives an independent check, because it
   uses a different loop (output held at mid-rail) and a local DC sensitivity.
   At the binding FS / −40 °C / 1.62 V point its mid-rail DC CMRR is
@@ -131,23 +133,29 @@ floor they can only move the lower tail down. A random, roughly zero-mean
 mismatch common-mode gain adds in power to the systematic one, so the
 population's lower tail can only extend below the schematic worst case. (A
 signed mismatch term on a single device can cancel the systematic gain, but
-that is not the lower-tail question a population floor asks.) The twins
-measured that cost at 16.5–18.3 dB (gf180-opamp) against this record's
-1.37 dB of margin, so 51.37 dB is a schematic figure and the margin must
-not be read as protection against mismatch. In common-mode voltage the
-margin is small too: 1.37 dB is about 8.5 mV, since the same record's
-50 dB local DC edge is 0.8027 V, 7.3 mV below the 0.810 V mid-rail point,
-with a slope of about 0.16 dB/mV from its own 40 dB and 50 dB edges.
+that is not the lower-tail question a population floor asks.) The penalty
+depends on mismatch gain relative to systematic common-mode gain. The
+51.37 dB minimum and its 1.37 dB margin describe the nominal schematic.
+At the local DC slope of about 0.16 dB/mV between the 40 dB and 50 dB
+edges, 1.37 dB corresponds to about 8.5 mV of common-mode voltage. The
+50 dB local DC edge is 0.8027 V, 7.3 mV below the 0.810 V mid-rail point.
+
+At the binding FS / −40 °C mid-rail bias, the 1 kHz CMRR is 72.41 dB at
+1.98 V, 66.65 dB at 1.80 V and 51.37 dB at 1.62 V. The average loss per
+millivolt of supply reduction increases from 0.032 dB/mV to 0.085 dB/mV
+over those two intervals. Applying the latter slope to the 1.37 dB margin
+gives about 16 mV below 1.62 V by linear extrapolation. That voltage is
+outside the specified and measured supply range.
 
 **Divergence from the twins.** gf180-opamp (DR-0006, linear 3σ over N = 300
 × 5 corners) and sg13g2-opamp (DR-0004, re-ratified after a systematic
 floor whose keys recorded "a real part's CMRR is expected worse") grade
 CMRR mismatch-inclusive. This record grades the schematic corner worst case
-only, because the sky130 mismatch Monte Carlo pass does not exist yet.
-Issue #52 carries that residual, and ratification should wait on it or name
-it as accepted. A CMRR row is a matching row, so under T1 item 6 a corner
-matrix cannot validate it; Open items concedes this. No ratified target
-changed in this pass.
+only. The CMRR-specific mismatch evidence or the operator's explicit
+acceptance of the residual belongs in the ratification handoff in
+[#361](https://github.com/2AMLogic/sky130-opamp/issues/361) and its
+ratification PR. T1 item 6 requires statistical evidence for a matching
+row.
 
 A 50 dB floor is also consistent with the
 block's own ICMR definition. ICMR is defined by a 40 dB local-CMRR edge, and
@@ -189,8 +197,8 @@ the 50 dB sensitivity band already covers the target window at every point.
   sizing meets it at every grid point. That claim rests on schematic-level
   simulation only (R+C typical, pre-layout).
 - A future resize, or a topology change through a DR superseding DR-001,
-  must re-run the issue #53 CMRR bench at both CM points and keep the
-  worst case ≥ 50 dB.
+  must re-run the issue #53 CMRR bench on the full 45-point grid at both
+  CM points and keep the worst case ≥ 50 dB at the two spot frequencies.
 - The target is derived from the measurement it is graded against, so
   meeting it is not independent evidence of good design. It records a
   floor that future changes must not cross. A reviewer should read it that
@@ -200,9 +208,15 @@ the 50 dB sensitivity band already covers the target window at every point.
 
 - **Mismatch CMRR is not covered.** Real CMRR is usually limited by
   input-pair and mirror mismatch, which the corner grid does not model. A
-  statistical CMRR figure would need the mismatch Monte Carlo pass
-  (issue #52 / gap-to-T1 item 6). This record proposes no statistical
-  basis for it.
+  statistical CMRR figure requires a CMRR-specific mismatch Monte Carlo
+  campaign and a documented statistical basis (T1 item 6). The completed
+  seeded-mismatch and offset probe in
+  [#52](https://github.com/2AMLogic/sky130-opamp/issues/52) establishes
+  prerequisites. Record the CMRR result or explicit operator acceptance of
+  a schematic-only floor in
+  [#361](https://github.com/2AMLogic/sky130-opamp/issues/361) and its
+  ratification PR. Acceptance of a schematic floor leaves T1 item 6 open
+  for CMRR.
 - **Post-layout CMRR** is not measured. A layout does exist
   (`layout/opamp_core/`), but the committed device-only PEX comparison
   [`20261030-pex-opamp_core-device-only.pex.json`](../../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)
