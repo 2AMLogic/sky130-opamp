@@ -156,6 +156,40 @@ class FixtureTests(unittest.TestCase):
         self.assertTrue(any("cannot recompute" in e for e in sf.check(self.tmp)))
 
 
+class MarkedRecordIdTests(unittest.TestCase):
+    """Issue #510: `git_sha` marks a revision that was unpushed or dirty when
+    stamped (`<rev>-unpushed[-dirty]`), so a record id carries the marks between
+    its revision and its token; the id grammar must read the whole id."""
+
+    MARKED = f"{RID}-unpushed-dirty-beef01"
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        rec = self.tmp / sf.OPAMP_RECORDS
+        rec.mkdir(parents=True)
+        (rec / f"{self.MARKED}-ac.csv").write_text(CSV)
+        (rec / f"{self.MARKED}.json").write_text("{}")
+        (self.tmp / "spec").mkdir()
+        (self.tmp / "manifests").mkdir()
+        (self.tmp / sf.SPEC).write_text(SPEC.replace(RID, self.MARKED), encoding="utf-8")
+        (self.tmp / sf.MAPPING).write_text(json.dumps(MAPPING).replace(RID, self.MARKED), encoding="utf-8")
+
+    def test_marked_id_is_read_whole(self):
+        for rid in (self.MARKED, f"{RID}-unpushed-beef01", f"{RID}-dirty-beef01", f"{RID}-beef01", RID):
+            with self.subTest(rid=rid):
+                self.assertEqual(sf.ID_RE.findall(f"record `{rid}` and {rid}-ac.csv"), [rid] * 2)
+
+    def test_marked_record_cited_as_a_figure_passes(self):
+        self.assertEqual(sf.check(self.tmp), [])
+
+    def test_marked_campaign_variant_resolves(self):
+        rec = self.tmp / sf.OPAMP_RECORDS
+        (rec / f"{self.MARKED}.json").rename(rec / f"{self.MARKED}-psrr-noise.json")
+        self.assertEqual(sf.resolve_record(self.tmp, self.MARKED),
+                         (rec / f"{self.MARKED}-psrr-noise.json", None))
+
+
 class SupplyBindingTests(unittest.TestCase):
     """Binding supply (issue #172). Fixture: power-like max with two supplies at ff/125."""
     PSPEC = SPEC.replace("| Other row |", f"| Quiescent power | superseded sizing **131.92 µW @ FF / 125 °C / 1.98 V** `{RID}` |\n| Other row |")
