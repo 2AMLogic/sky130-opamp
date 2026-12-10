@@ -55,6 +55,28 @@
           "sim/opamp-characterization/records/20261207-noise-in-band.csv",
           "sim/opamp-characterization/records/20261207-noise-tt27-rnoia-control.csv"
         ]
+      },
+      {
+        "path": "sim/opamp-characterization/bin/pvt_sweep.py",
+        "reason": "The item 5 envelopes cited in manifests/sky130-opamp.json evidence.5 were produced by this driver and its three testbench templates on the campaign worker, not on the pins above. The pins stay the shipped bench baseline (spec/decision-records/DR-021-item5-evidence-toolchain-provenance.md); each cited envelope records its executed PDK and ngspice, declared here. No equivalence of the two model libraries is demonstrated (spec/decision-records/DR-018-noise-graded-quantity.md).",
+        "pdk": {
+          "name": "sky130A",
+          "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64"
+        },
+        "tools": {
+          "ngspice": "47"
+        },
+        "evidence": [
+          "manifests/envelopes/20261113-150556-60489db-8101bf-ac.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-ac-iq.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-tt.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ff.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ss.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-sf.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-fs.klt.json"
+        ]
       }
     ]
   }
