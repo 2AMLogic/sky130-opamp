@@ -15,11 +15,21 @@ Validate also resolves every non-null artifact path against the repo root
 file, and rejects any `gds` that resolves into layout/opamp_stage1 (a partial
 layout, not the full core), including `..` and symlink aliases.
 
+When the manifest carries `area_record`, validate also requires that record's
+`gds` to be the manifest's `gds`, its `gds_sha256` to equal the SHA-256 of that
+file, and its bbox width x height (rounded to 0.01 um2) to equal both its own
+`area_um2` and the manifest's `area_um2`. A re-routed GDS therefore fails the
+check until the record is re-measured (`klt stats --format json`). The record path
+is confined to the repository root like the other artifact paths. The record's bbox
+coordinates themselves are compared with the routed cell by
+layout/opamp_core/check_area.py (KLayout), which this stdlib-only check cannot run.
+
 Snapshot semantics: the manifest describes the current checkout. It does not
 embed its own resulting commit SHA; `evaluated_at` is a disclosed historical
 stamp and is not compared.
 """
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -112,6 +122,57 @@ def check(root):
             errs.append(f"{field}: expected existing path, actual {p!r} (missing)")
         elif field == "gds" and not res.is_file():
             errs.append(f"gds: expected regular file, actual {p!r} (not a regular file)")
+    if man.get("area_record") is not None:
+        errs.extend(check_area_record(root, man))
+    return errs
+
+
+def check_area_record(root, man):
+    """Diagnostics for the area record cited by `area_record` (empty == consistent)."""
+    root = Path(root)
+    root_r = root.resolve()
+    rel = man["area_record"]
+    if not isinstance(rel, str) or not rel.strip() or "\0" in rel:
+        return [f"area_record: expected non-empty path string, actual {rel!r} (malformed)"]
+    try:
+        rec_path = (root_r / rel).resolve()
+    except (OSError, RuntimeError, ValueError) as exc:
+        return [f"area_record: expected resolvable path, actual {rel!r} ({exc})"]
+    if not rec_path.is_relative_to(root_r):
+        return [f"area_record: expected path inside repository root, actual {rel!r} (escapes root)"]
+    try:
+        rec = json.loads(rec_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [f"area_record: expected readable JSON at {rel!r} ({exc})"]
+    if not isinstance(rec, dict):
+        return [f"area_record: expected a JSON object at {rel!r}"]
+    errs = []
+    if rec.get("gds") != man.get("gds"):
+        return [f"area_record.gds: expected {man.get('gds')!r}, actual {rec.get('gds')!r}"]
+    # Hash the validated manifest GDS (the path check() already confined to the
+    # root), now that the record is known to name it.
+    gds_rel = man.get("gds")
+    if not isinstance(gds_rel, str) or not gds_rel.strip() or "\0" in gds_rel:
+        return errs + [f"area_record.gds: expected manifest gds path string, actual {gds_rel!r}"]
+    gds = (root_r / gds_rel).resolve()
+    if not gds.is_relative_to(root_r):
+        return errs + [f"area_record.gds: expected path inside repository root, actual {gds_rel!r} (escapes root)"]
+    if not gds.is_file():
+        return errs + [f"area_record.gds: expected existing file, actual {gds_rel!r} (missing)"]
+    digest = hashlib.sha256(gds.read_bytes()).hexdigest()
+    if rec.get("gds_sha256") != digest:
+        errs.append(
+            f"area_record.gds_sha256: expected {digest} (sha256 of GDS), actual "
+            f"{rec.get('gds_sha256')!r}; re-measure with klt stats and update {rel}"
+        )
+    bb = rec.get("bbox_um") or {}
+    try:
+        measured = round((bb["right"] - bb["left"]) * (bb["top"] - bb["bottom"]), 2)
+    except (KeyError, TypeError):
+        return errs + ["area_record.bbox_um: expected left/right/bottom/top numbers"]
+    for where, val in (("area_record.area_um2", rec.get("area_um2")), ("area_um2", man.get("area_um2"))):
+        if val != measured:
+            errs.append(f"{where}: expected {measured} (bbox width x height), actual {val!r}")
     return errs
 
 

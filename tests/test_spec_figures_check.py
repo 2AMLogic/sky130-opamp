@@ -763,9 +763,7 @@ class CommittedTests(unittest.TestCase):
         # Offset evidence has no canonical campaign: it must stay explicitly historical.
         self.assertTrue(all(f["scope"] == "historical" and f.get("legacy_unverified")
                             for f in m["campaign_figures"]))
-        # Deterministic current claims cite the DR-013 canonical records, the
-        # issue-#110 independent-supply (cartesian) campaign, or the issue-#282
-        # PSRR re-run -- all on the same canonical DUT snapshot.
+        # These deterministic campaigns all used the same DR-013 DUT.
         for f in m["figures"]:
             if f["scope"] == "current":
                 self.assertIn(f["record"], (

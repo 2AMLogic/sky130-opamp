@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "block": "opamp_core",
+  "gds": "layout/opamp_core/opamp_core.gds",
+  "gds_sha256": "59f900e1dcbb088a7b9da9aad761685def2208f7139a671db2f0fbe5d46bf25a",
+  "convention": "bbox: width x height of the top-cell bounding box over all layers, pin stubs included (spec/decision-records/DR-021-area-definition.md, proposed)",
+  "measured_with": "klt stats layout/opamp_core/opamp_core.gds --top opamp_core --format json (klt 0.10.1.dev984+gd37da784cce8, KLayout 0.30.14)",
+  "bbox_um": {"left": -20.0, "bottom": -32.41, "right": 141.5, "top": 28.15, "width": 161.5, "height": 60.56},
+  "area_um2": 9780.44,
+  "per_layer_merged_sum_um2": 2668.48,
+  "per_layer_merged_sum_note": "klt stats total.merged_area_um2 (2668.481325): each layer unioned separately, then summed, so geometry on overlapping layers is counted once per layer",
+  "projected_union_um2": 1205.30,
+  "projected_union_note": "Union of drawn polygons across all layers of the opamp_core subtree (1205.304425 µm²). layout/opamp_core/check_area.py recomputes both secondary areas in KLayout."
+}
