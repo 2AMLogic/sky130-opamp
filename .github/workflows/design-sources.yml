@@ -39,7 +39,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          pip install volare
+          # volare is pinned so a netlist-drift result is reproducible from the
+          # tree alone; kept in sync with PDK_VERSION (bump both together,
+          # verified against the open_pdks commit above).
+          pip install volare==0.20.6
           volare enable --pdk sky130 --pdk-root "$HOME/.volare" \
             --include-libraries sky130_fd_pr "$PDK_VERSION"
           ls "$HOME/.volare/sky130A/libs.tech/xschem" | head
