@@ -36,6 +36,8 @@ jobs:
       # installed before xschem because install-xschem's headless smoke
       # netlists design/opamp_core.sch through design/xschemrc.
       - name: Install pinned sky130 PDK
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # volare is pinned so a netlist-drift result is reproducible from the
           # tree alone; kept in sync with PDK_VERSION (bump both together,
