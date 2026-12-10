@@ -9,6 +9,7 @@ on another toolchain passes it silently (issue #488, DR-021). PDK-free.
 
 import hashlib
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -32,10 +33,16 @@ def executed_toolchain(env_path):
         return None
 
     engine = env.get("engine")
+    version = str(env.get("engine_version"))
     simulator = worker.get("simulator") or {}
     if Path(simulator.get("requested_binary") or "").name != engine:
         return None
-    return pdk.get("variant"), text, scope, digest, engine, str(env.get("engine_version"))
+    # The worker's own probe must agree with the envelope summary on identity
+    # and version; a disagreement means the executed simulator is unknown.
+    banner = re.search(r"\b([A-Za-z][\w.]*)-(\d[\w.]*)\s*:", simulator.get("version_banner") or "")
+    if not banner or (banner.group(1), banner.group(2)) != (engine, version):
+        return None
+    return pdk.get("variant"), text, scope, digest, engine, version
 
 
 def undeclared(manifest, inventory, root=REPO):
@@ -102,6 +109,7 @@ class ToolchainGuardChecks(unittest.TestCase):
     def write_envelope(
         self, path, revision, version, *, variant="sky130A",
         scope="executed", engine="ngspice", worker_engine="ngspice",
+        banner_engine=None, banner_version=None,
     ):
         stamp_text = f"open_pdks {revision}"
         pdk = {
@@ -110,7 +118,13 @@ class ToolchainGuardChecks(unittest.TestCase):
             "stamp_sha256": hashlib.sha256(stamp_text.encode()).hexdigest(),
             "stamp_scope": scope,
         }
-        worker = {"pdk": pdk, "simulator": {"requested_binary": worker_engine}}
+        banner = (
+            f"** {banner_engine or engine}-{banner_version or version} : "
+            "Circuit level simulation program"
+        )
+        worker = {"pdk": pdk, "simulator": {
+            "requested_binary": worker_engine, "version_banner": banner,
+        }}
         environment = {
             "engine": engine,
             "engine_version": version,
@@ -141,6 +155,8 @@ class ToolchainGuardChecks(unittest.TestCase):
             {"worker_engine": "other-spice"},
             {"scope": "client"},
             {"scope": None},
+            {"banner_version": "46"},
+            {"banner_engine": "xyce"},
         )
         for revision, version in ((self.PIN, "42"), (self.OFF_PIN, "47")):
             for mutation in mutations:
@@ -148,6 +164,14 @@ class ToolchainGuardChecks(unittest.TestCase):
                     self.manifest["evidence"]["5"].clear()
                     self.write_envelope(self.ENVELOPE, revision, version, **mutation)
                     self.assertEqual([item[0] for item in self.check()], [self.ENVELOPE])
+
+    def test_missing_worker_banner_is_rejected(self):
+        self.write_envelope(self.ENVELOPE, self.OFF_PIN, "47")
+        path = self.root / self.ENVELOPE
+        data = json.loads(path.read_text())
+        del data["environment"]["remote"]["worker_environment"]["simulator"]["version_banner"]
+        path.write_text(json.dumps(data))
+        self.assertEqual([item[0] for item in self.check()], [self.ENVELOPE])
 
     def test_exception_requires_declared_executed_scope(self):
         self.write_envelope(self.ENVELOPE, self.OFF_PIN, "47")
