@@ -23,8 +23,8 @@
 - **Decided by**: Loom Builder agent, issue #66 (proposal only)
 - **Related**: [`DR-003`](DR-003-target-spec-ratification.md) (left CMRR
   OPEN because no common-mode bench existed),
-  [`DR-007`](DR-007-device-resize-gbw-slew-swing.md) (the sizing that was
-  measured), issue #53 (the bench and record), issue #66 (this spec
+  [`DR-013`](DR-013-grid-legal-mos-widths.md) (the sizing that was
+  measured in the cited record; DR-007 sized the original issue #53 run), issue #53 (the bench and record), issue #66 (this spec
   reconciliation)
 
 ## Context
@@ -41,54 +41,123 @@ and 0.956 V, the centre of the ratified 0.888–1.024 V ICMR target window. The
 record does not grade CMRR because the row has no target. This record
 proposes one.
 
-Measured values, read from `20261009-103006-566b9a5-cmrr.csv` (30 points):
+Measured values, read from `20261009-103006-566b9a5-cmrr.csv` (30 points:
+5 process corners × 3 temperatures, each at its paired VDD, at two CM points):
 
 | CM point | Worst CMRR (1 Hz and 1 kHz) | Points below 60 dB | Points below 50 dB |
 |---|---|---|---|
 | 0.5·VDD (mid-rail) | **55.11 dB @ SS / −40 °C** (VDD = 1.62 V, Vcm = 0.81 V) | 2 / 15 (SS / −40 °C 55.11, SS / 27 °C 58.40) | 0 / 15 |
 | 0.956 V (target-window centre) | **69.34 dB @ FS / 125 °C** | 0 / 15 | 0 / 15 |
 
-- CMRR is flat over the proposed band. At every point the 1 Hz, 1 kHz and
-  10 kHz values agree within 0.001 dB, and 100 kHz is within 0.03 dB. At
-  1 MHz the CSV shows changes from 0.90 dB *higher* to 2.39 dB *lower* than
-  1 Hz; the largest drop is at SS / 27 °C, window centre. The record's prose
-  says "<= 0.4 dB lower at 1 MHz", which its own CSV does not support. That
-  is why this record limits the target band to DC – 1 kHz and does not
-  rely on the 1 MHz figure.
+That grid pairs each process corner with one VDD, so it is a diagonal slice
+of the spec's independent 1.62–1.98 V supply range, not a cover of it. The
+committed record
+[`20261011-200341-046fe81-f7ce78`](../../sim/opamp-characterization/records/20261011-200341-046fe81-f7ce78.json)
+(`-cmrr.csv`) runs the same two CM points over the full cartesian grid,
+5 process × 3 temperature × {1.62, 1.8, 1.98} V = 45 points per CM point,
+on a DUT whose sha256 (`e954d17d…`) matches `design/netlist/opamp_core.spice`
+at this record's head. Re-read from that CSV (worst of the 1 Hz and 1 kHz
+values):
+
+| CM point | Worst CMRR, 45-point grid | Points below 60 dB | Points below 50 dB |
+|---|---|---|---|
+| 0.5·VDD (mid-rail) | **51.37 dB @ FS / −40 °C / VDD = 1.62 V** | 6 / 45 | 0 / 45 |
+| 0.956 V (target-window centre) | **62.17 dB @ SF / −40 °C / VDD = 1.62 V** | 0 / 45 | 0 / 45 |
+
+At −40 °C, 1.62 V and mid-rail, the 1 kHz differential/common-mode gains
+are 66.94/11.83 dB at SS and 63.11/11.74 dB at FS. The differential gain
+falls by 3.83 dB and the common-mode gain falls by only 0.09 dB, so FS
+binds on the full grid. Within FS at −40 °C, the common-mode gain rises
+from −8.64 dB at 1.98 V to 11.74 dB at 1.62 V. Reduced headroom in the
+NMOS tail source (`XM5`) could explain that supply dependence. The cited
+record has no `XM5` operating-point data to confirm the hypothesis.
+**The 45-point figures are the ones this record grades against.** The
+15-point table preserves the earlier diagonal-slice values. The worst
+case on the full grid is 51.37 dB, leaving 1.37 dB of schematic margin
+over the proposed 50 dB floor.
+
+- CMRR is flat over the proposed band. Subtracting each point's 1 Hz value
+  from its other columns over all 90 rows of the 45-point CSV gives at most
+  0.0001 dB at 1 kHz, 0.0019 dB at 10 kHz and 0.18 dB at 100 kHz (largest
+  at FF / −40 °C / 1.62 V, window centre). At 1 MHz the change runs from
+  −7.72 dB (FF / −40 °C / 1.62 V, window centre) to +1.24 dB (TT / −40 °C /
+  1.62 V, window centre). The
+  [earlier 15-point report](../../sim/opamp-characterization/records/20261009-103006-566b9a5.md)
+  claimed at most a 0.4 dB drop at 1 MHz. Its
+  [CSV](../../sim/opamp-characterization/records/20261009-103006-566b9a5-cmrr.csv)
+  shows a maximum drop of 2.39 dB. The proposal uses the DC – 1 kHz band.
 - The ICMR bench in the same record gives an independent check, because it
   uses a different loop (output held at mid-rail) and a local DC sensitivity.
-  Its mid-rail DC CMRR at SS / −40 °C is 54.94 dB, 0.17 dB below the AC
-  bench's figure at the same point.
+  At the binding FS / −40 °C / 1.62 V point its mid-rail DC CMRR is
+  51.44 dB against the AC bench's 51.37 dB, a 0.07 dB difference. (The
+  0.17 dB figure sometimes quoted is the SS / −40 °C value on the earlier
+  15-point slice, not the binding point.)
 - The same record's 50 dB ICMR sensitivity columns show that local DC CMRR
-  is at least 50 dB over the whole 0.888–1.024 V target window at all 15
-  points. The highest 50 dB low edge is 0.8009 V and the lowest 50 dB high
-  edge is 1.1311 V.
-- The worst mid-rail point is at a common-mode voltage *outside* the
-  ratified ICMR window. At SS, VDD/2 = 0.81 V, which is below the 0.888 V
-  window edge. This is why mid-rail CMRR is weakest there.
+  is at least 50 dB over the whole 0.888–1.024 V target window at all 45
+  points. The highest 50 dB low edge is 0.8027 V (FS / −40 °C / 1.62 V)
+  and the lowest 50 dB high edge is 1.0497 V (SF / −40 °C / 1.62 V).
+- The mid-rail point (VDD/2 = 0.81 V at VDD = 1.62 V) is below the 0.888 V
+  low edge of the ratified ICMR *target window*, but that window is a
+  sizing-estimate target, not the measured range. At the binding FS /
+  −40 °C / 1.62 V point, mid-rail is inside the measured ICMR (above the
+  0.7408 V and 0.8027 V edges). Mid-rail CMRR is weakest because it is the
+  point nearest the 50 dB low edge, not because it is outside the range.
 
 ## Decision
 
 Proposed `spec/target-spec.md` §2 CMRR row:
 
 - **Target: CMRR ≥ 50 dB, DC – 1 kHz `[P]`.** It is graded as the worst
-  case over the full 15-point PVT grid at **both** recorded common-mode
-  points (0.5·VDD and the 0.956 V window centre). The spot frequencies are
-  1 Hz and 1 kHz, and 1 kHz is the comparison frequency named in the bench
-  README. Measured worst case: 55.11 dB (mid-rail, SS / −40 °C), which
-  leaves 5.1 dB of margin. At the window centre the worst case is 69.34 dB
-  (FS / 125 °C).
-- **Stretch: ≥ 60 dB `[P]`.** The current sizing does not meet it at
-  mid-rail SS / −40 °C (55.11 dB) or SS / 27 °C (58.40 dB). It is met at
-  the other 28 of 30 points, including every window-centre point.
+  case over the full 45-point process × temperature × supply grid at
+  **both** recorded common-mode points (0.5·VDD and the 0.956 V window
+  centre). The spot frequencies are 1 Hz and 1 kHz, and 1 kHz is the
+  comparison frequency named in the bench README. Measured worst case:
+  51.37 dB (mid-rail, FS / −40 °C / 1.62 V), which leaves 1.37 dB of
+  margin. At the window centre the worst case is 62.17 dB
+  (SF / −40 °C / 1.62 V). On the earlier 15-point diagonal slice the figures
+  were 55.11 dB (SS / −40 °C, 5.1 dB margin) and 69.34 dB (FS / 125 °C).
+- **Stretch: ≥ 60 dB `[P]`.** The current sizing does not meet it at 6 of
+  the 45 mid-rail points (FS / −40 °C 51.37 dB, FS / 27 °C 54.73 dB,
+  SS / −40 °C 55.11 dB, FS / 125 °C 56.81 dB, SS / 27 °C 58.40 dB,
+  TT / −40 °C 59.71 dB, all at 1.62 V). It is met at the other 39 of 45
+  mid-rail points and at every window-centre point.
 - **Statistical basis: deterministic corner worst case.** This is
   nominal-device CMRR only. Mismatch-driven CMRR, which is usually the
   dominant term in silicon, is not covered. See Open items.
 
 The 50 dB figure is set below the measured worst case rather than at it,
 for two reasons. First, the two independent methods disagree by about
-0.2 dB at the binding point. Second, the post-layout and mismatch effects
-listed below can only lower CMRR. A 50 dB floor is also consistent with the
+0.07 dB at the binding point. Second, the post-layout and mismatch effects
+listed below are not covered by the schematic grid, and for a worst-case
+floor they can only move the lower tail down. A random, roughly zero-mean
+mismatch common-mode gain adds in power to the systematic one, so the
+population's lower tail can only extend below the schematic worst case. (A
+signed mismatch term on a single device can cancel the systematic gain, but
+that is not the lower-tail question a population floor asks.) The penalty
+depends on mismatch gain relative to systematic common-mode gain. The
+51.37 dB minimum and its 1.37 dB margin describe the nominal schematic.
+At the local DC slope of about 0.16 dB/mV between the 40 dB and 50 dB
+edges, 1.37 dB corresponds to about 8.5 mV of common-mode voltage. The
+50 dB local DC edge is 0.8027 V, 7.3 mV below the 0.810 V mid-rail point.
+
+At the binding FS / −40 °C mid-rail bias, the 1 kHz CMRR is 72.41 dB at
+1.98 V, 66.65 dB at 1.80 V and 51.37 dB at 1.62 V. The average loss per
+millivolt of supply reduction increases from 0.032 dB/mV to 0.085 dB/mV
+over those two intervals. Applying the latter slope to the 1.37 dB margin
+gives about 16 mV below 1.62 V by linear extrapolation. That voltage is
+outside the specified and measured supply range.
+
+**Divergence from the twins.** gf180-opamp (DR-0006, linear 3σ over N = 300
+× 5 corners) and sg13g2-opamp (DR-0004, re-ratified after a systematic
+floor whose keys recorded "a real part's CMRR is expected worse") grade
+CMRR mismatch-inclusive. This record grades the schematic corner worst case
+only. The CMRR-specific mismatch evidence or the operator's explicit
+acceptance of the residual belongs in the ratification handoff in
+[#361](https://github.com/2AMLogic/sky130-opamp/issues/361) and its
+ratification PR. T1 item 6 requires statistical evidence for a matching
+row.
+
+A 50 dB floor is also consistent with the
 block's own ICMR definition. ICMR is defined by a 40 dB local-CMRR edge, and
 the 50 dB sensitivity band already covers the target window at every point.
 
@@ -97,15 +166,18 @@ the 50 dB sensitivity band already covers the target window at every point.
 - **Leave the row `[TBD]`.** Not chosen. The bench exists and has a full
   grid, so `[TBD]` would understate the evidence that the T1 item 5 grader
   reads.
-- **Target at the measured worst case (≈ 55 dB).** Not chosen. It leaves
-  essentially no margin (0.11 dB at 55 dB), and the ICMR-bench cross-check
-  already reads 0.17 dB lower at the same point.
+- **Target at the measured worst case (51.37 dB, 45-point grid).** Not
+  chosen. It leaves essentially no margin (0.00 dB by construction), and
+  the two benches already differ by 0.07 dB at the binding point
+  (51.44 dB local DC vs 51.37 dB AC). The 50 dB target leaves 1.37 dB on
+  the 45-point grid.
 - **≥ 60 dB as the target.** Not chosen as the target. It is a common
   textbook figure for a two-stage Miller OTA and is kept as the stretch.
-  As a target it would be unmet at 2 of 30 points under the current
-  sizing. Choosing it would be a design-driving decision (it would need a
-  first-stage tail-impedance change), not a reconciliation. It remains
-  open to the ratifying operator if a consumer needs it.
+  As a target it would be unmet at 6 of 45 mid-rail points under the
+  current sizing (2 of 15 on the earlier diagonal slice). Choosing it
+  would be a design-driving decision (it would need a first-stage
+  tail-impedance change), not a reconciliation. It remains open to the
+  ratifying operator if a consumer needs it.
 - **Grade only at the window centre (≥ 65 dB).** Not chosen. It would hide
   the weaker mid-rail behaviour, and mid-rail is the bias point most users
   assume. Grading at both points is the conservative choice.
@@ -121,12 +193,12 @@ the 50 dB sensitivity band already covers the target window at every point.
 
 ## Consequences
 
-- Once this record is ratified, the CMRR row binds. The current DR-007
+- Once this record is ratified, the CMRR row binds. The current DR-013
   sizing meets it at every grid point. That claim rests on schematic-level
   simulation only (R+C typical, pre-layout).
 - A future resize, or a topology change through a DR superseding DR-001,
-  must re-run the issue #53 CMRR bench at both CM points and keep the
-  worst case ≥ 50 dB.
+  must re-run the issue #53 CMRR bench on the full 45-point grid at both
+  CM points and keep the worst case ≥ 50 dB at the two spot frequencies.
 - The target is derived from the measurement it is graded against, so
   meeting it is not independent evidence of good design. It records a
   floor that future changes must not cross. A reviewer should read it that
@@ -136,10 +208,31 @@ the 50 dB sensitivity band already covers the target window at every point.
 
 - **Mismatch CMRR is not covered.** Real CMRR is usually limited by
   input-pair and mirror mismatch, which the corner grid does not model. A
-  statistical CMRR figure would need the mismatch Monte Carlo pass
-  (issue #52 / gap-to-T1 item 6). This record proposes no statistical
-  basis for it.
-- **Post-layout CMRR** is not measured, because no layout exists.
+  statistical CMRR figure requires a CMRR-specific mismatch Monte Carlo
+  campaign and a documented statistical basis (T1 item 6). The completed
+  seeded-mismatch and offset probe in
+  [#52](https://github.com/2AMLogic/sky130-opamp/issues/52) establishes
+  prerequisites. Record the CMRR result or explicit operator acceptance of
+  a schematic-only floor in
+  [#361](https://github.com/2AMLogic/sky130-opamp/issues/361) and its
+  ratification PR. Acceptance of a schematic floor leaves T1 item 6 open
+  for CMRR.
+- **Post-layout CMRR** is not measured. A layout does exist
+  (`layout/opamp_core/`), but the committed device-only PEX comparison
+  [`20261030-pex-opamp_core-device-only.pex.json`](../../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)
+  has no CMRR row. It covers 15 paired PVT corners in 150
+  comparisons over ten quantities (`gain_dc_db`, `gbw_hz`,
+  `phase_margin_deg`, `pq_w`, `sr_rise_v_per_us`, `sr_fall_v_per_us`,
+  `vpp_v`, `icmr_low_v`, `icmr_high_v`, `icmr_width_v`). Three of those
+  (`icmr_low_v`, `icmr_high_v`, `icmr_width_v`) are defined by the 40 dB
+  local-DC-CMRR criterion, so the record carries post-layout
+  common-mode-rejection evidence of that indirect kind; whether it counts
+  as post-layout CMRR is a ratification-time judgement, and this record
+  does not count it. Caveat: that record carries a non-null
+  `model_mismatch` (reference `sky130_fd_pr__res_high_po_1p41`, extracted
+  `sky130_fd_pr__res_high_po`, the Miller nulling resistor), which its own
+  `detail` says can make `delta[]` rows compare unrelated devices, so the
+  150 comparisons are not clean parasitic-only deltas.
 - **No consumer imposes a CMRR row.** Neither sky130-ldo nor sky130-bandgap
   does (see the Consumers section of `spec/target-spec.md`), so the 50 dB
   figure is not consumer-driven.
