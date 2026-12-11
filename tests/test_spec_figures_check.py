@@ -787,12 +787,22 @@ class CommittedTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp, True)
         for old in ("62.49", "82.19"):
             with self.subTest(drifted=old):
+                # Fixture built from symlinks to the committed tree, with only the
+                # spec text substituted: nothing is copied, so the temp dir may sit
+                # inside the checkout without the fixture recursing into itself.
                 root = tmp / old
-                shutil.copytree(_paths.REPO, root, ignore=shutil.ignore_patterns(".git", ".loom", "node_modules"))
+                (root / "spec").mkdir(parents=True)
+                for entry in _paths.REPO.iterdir():
+                    if entry.name != "spec":
+                        (root / entry.name).symlink_to(entry)
+                for entry in (_paths.REPO / "spec").iterdir():
+                    if entry.name != "target-spec.md":
+                        (root / "spec" / entry.name).symlink_to(entry)
                 (root / "spec" / "target-spec.md").write_text(
-                    text.replace(f"**62.49–82.19 µV rms**", f"**{'62.50' if old == '62.49' else '62.49'}–"
+                    text.replace("**62.49–82.19 µV rms**", f"**{'62.50' if old == '62.49' else '62.49'}–"
                                  f"{'82.19' if old == '62.49' else '82.20'} µV rms**"), encoding="utf-8")
-                self.assertTrue(sf.check(root))
+                errs = sf.check(root)
+                self.assertTrue(any("noise" in e.lower() for e in errs), errs)
 
 
 if __name__ == "__main__":
