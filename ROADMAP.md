@@ -29,8 +29,12 @@ met**, tier `null`. The tracker is #3; its body predates most of this, and
 What the two unmet items actually rest on:
 
 - **Item 5.** Six of the eight ratified performance rows are graded by the
-  tool at every corner. Two fail. **Slew rate is a design miss**: fall edge
-  11.04 V/µs against 20 V/µs at SS / −40 °C. **Quiescent power** fails only
+  tool at every corner. Two fail. **Both slew-rate edges miss the 20.0 V/µs floor**
+  at SS / −40 °C / 1.62 V in the [2026-11-13 paired-grid envelope](manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json).
+  Rise measures 19.8773 V/µs (margin −0.1227 V/µs) and fall measures 11.04 V/µs.
+  Rise meets the floor at 14/15 paired points and
+  [40/45 independent-supply points](sim/opamp-characterization/records/20261011-194651-046fe81-86146b-tran-sr.csv).
+  **Quiescent power** fails only
   under a zero-tolerance reading of an "≈" row (66.63 µA against 65.0 µA),
   which is a spec question, not a design verdict (#277). Six more rows are
   declared gaps: output swing (not expressible in `klt sim`,
