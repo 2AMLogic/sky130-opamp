@@ -1186,10 +1186,11 @@ lower device currents at a fixed `gm/ID` bias point, expected and benign).
   As of the November re-run (#282), §2 reports both window minima and the
   PSRR row stays OPEN. The separate DC proposal and comparison to the 0.1 Hz
   readings are in [DR-019](../../spec/decision-records/DR-019-psrr-target.md).
-  The noise band is the spec row's proposed **100 Hz – 1 MHz** `[P]`; the
+  The noise band is the spec row's DR-003-ratified **100 Hz – 1 MHz**; the
   row states no integrated-noise limit, so only the thermal-floor estimate
-  (≈ 30 nV/√Hz) is a comparison point, and no 1/f corner or integrated figure
-  is in the spec.
+  (≈ 30 nV/√Hz) is a comparison point. The spec row also discloses the
+  November campaign's total integrated figure over that band (62.49–82.19 µV
+  rms, a measurement, not a verdict); no 1/f corner is in the spec.
 
 ### Result: PSRR (full 15-corner grid, batch fleet)
 
