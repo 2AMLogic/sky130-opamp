@@ -55,6 +55,29 @@
           "sim/opamp-characterization/records/20261207-noise-in-band.csv",
           "sim/opamp-characterization/records/20261207-noise-tt27-rnoia-control.csv"
         ]
+      },
+      {
+        "path": "sim/opamp-characterization/bin/pvt_sweep.py",
+        "reason": "The item 5 envelopes cited in manifests/sky130-opamp.json evidence.5 were produced by this driver (templates opamp_ac.klt.spice.tmpl, opamp_tran_sr.klt.spice.tmpl and opamp_icmr.spice.tmpl) on a campaign worker running open_pdks f6eeac7d and ngspice 47. Item 9 pins the shipped bench baseline. This exception declares each cited envelope's worker-reported PDK variant and revision, executed stamp scope, and ngspice version. stamp_sha256 hashes only the worker revision stamp text. The client-scope models_lib_sha256 describes the submitting host library. The executed model file contents remain unverified. The gain, GBW, phase margin, slew rate, ICMR and quiescent power verdicts carry this caveat in manifests/sky130-opamp.json under the conditional citation in DR-021.",
+        "pdk": {
+          "name": "sky130A",
+          "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_scope": "executed"
+        },
+        "tools": {
+          "ngspice": "47"
+        },
+        "evidence": [
+          "manifests/envelopes/20261113-150556-60489db-8101bf-ac.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-ac-iq.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-tt.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ff.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ss.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-sf.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-fs.klt.json"
+        ]
       }
     ]
   }

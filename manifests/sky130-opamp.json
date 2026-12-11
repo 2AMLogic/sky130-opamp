@@ -88,7 +88,7 @@
     },
     "9": {
       "file": "manifests/envelopes/item9.attest.json",
-      "content_hash": "sha256:5d1325083cd973dc5e708608df1ae250ea4e9fb1a9fe235f6d2943233abe78f8"
+      "content_hash": "sha256:1f156b32df03a1ea01449ff924af6780749951eeda13924374daa8e91762c785"
     },
     "10": {
       "file": "manifests/envelopes/item10.attest.json",
@@ -108,26 +108,32 @@
   "spec_rows": {
     "5": [
       {
-        "id": "open_loop_dc_gain"
+        "id": "open_loop_dc_gain",
+        "toolchain_caveat": "evidence executed on open_pdks f6eeac7d / ngspice 47 (worker-executed stamp 4ca10280…), not the item 9 pin c6d73a35 / ngspice 42; equivalence of the two model libraries is not demonstrated and the verdict stands only until item 5 is re-run on the pins or the libraries are shown to agree (DR-021, DR-018)"
       },
       {
-        "id": "gbw_cl2pf"
+        "id": "gbw_cl2pf",
+        "toolchain_caveat": "evidence executed on open_pdks f6eeac7d / ngspice 47 (worker-executed stamp 4ca10280…), not the item 9 pin c6d73a35 / ngspice 42; equivalence of the two model libraries is not demonstrated and the verdict stands only until item 5 is re-run on the pins or the libraries are shown to agree (DR-021, DR-018)"
       },
       {
-        "id": "phase_margin"
+        "id": "phase_margin",
+        "toolchain_caveat": "evidence executed on open_pdks f6eeac7d / ngspice 47 (worker-executed stamp 4ca10280…), not the item 9 pin c6d73a35 / ngspice 42; equivalence of the two model libraries is not demonstrated and the verdict stands only until item 5 is re-run on the pins or the libraries are shown to agree (DR-021, DR-018)"
       },
       {
-        "id": "slew_rate"
+        "id": "slew_rate",
+        "toolchain_caveat": "evidence executed on open_pdks f6eeac7d / ngspice 47 (worker-executed stamp 4ca10280…), not the item 9 pin c6d73a35 / ngspice 42; equivalence of the two model libraries is not demonstrated and the verdict stands only until item 5 is re-run on the pins or the libraries are shown to agree (DR-021, DR-018)"
       },
       {
-        "id": "input_common_mode_range"
+        "id": "input_common_mode_range",
+        "toolchain_caveat": "evidence executed on open_pdks f6eeac7d / ngspice 47 (worker-executed stamp 4ca10280…), not the item 9 pin c6d73a35 / ngspice 42; equivalence of the two model libraries is not demonstrated and the verdict stands only until item 5 is re-run on the pins or the libraries are shown to agree (DR-021, DR-018)"
       },
       {
-        "id": "quiescent_power"
+        "id": "quiescent_power",
+        "toolchain_caveat": "evidence executed on open_pdks f6eeac7d / ngspice 47 (worker-executed stamp 4ca10280…), not the item 9 pin c6d73a35 / ngspice 42; equivalence of the two model libraries is not demonstrated and the verdict stands only until item 5 is re-run on the pins or the libraries are shown to agree (DR-021, DR-018)"
       },
       {
         "id": "output_swing",
-        "gap": "the ratified grading rule is a contiguous-run slope-band reduction over a swept waveform (largest run around mid-supply where d(vout)/d(vin) stays in [0.8, 1.2]); no klt sim measurement form expresses it, so the row is measured on the full 15-point grid by this campaign's dc-swing envelope and CSV but graded by neither. Tool gap filed as 2AMLogic/klayout-tools#5518; tracker #3"
+        "gap": "the ratified grading rule is a contiguous-run slope-band reduction over a swept waveform (largest run around mid-supply where d(vout)/d(vin) stays in [0.8, 1.2]); no klt sim measurement form expresses it, so the row is measured on the full 15-point grid by the November campaign's dc-swing envelope and CSV (open_pdks f6eeac7d, ngspice 47) but graded by neither. The envelope is outside evidence.5 because the grading rule cannot consume it (DR-021). Tool gap filed as 2AMLogic/klayout-tools#5518; tracker #3"
       },
       {
         "id": "input_referred_noise",
