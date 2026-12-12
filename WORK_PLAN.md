@@ -5,18 +5,13 @@ The generated sections below report Loom labels as of the snapshot time. The Ope
 At the 2026-12-04 04:40 UTC snapshot, the label count was zero. Two Judge-approved PRs still required operator ratification. The operator retained the hold on [#304 (consumer verdicts and measured area)](https://github.com/2AMLogic/sky130-opamp/pull/304#issuecomment-7400785955) and on [#355 (sampled noise, listed as approved under issue #274)](https://github.com/2AMLogic/sky130-opamp/pull/355#issuecomment-7400970238).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-09T20:12:24Z (snapshot; compare against live labels)_
+_Generated: 2026-12-11T01:56:55Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#304**: spec: re-evaluate Consumers verdicts on DR-013 evidence, record measured opamp_core extent *(held: champion ratification hold)*
 - **#477**: docs: qualify the resize fall-slew claim as 12 of 15 paired points *(held: champion ratification hold)*
-- **#494**: fix: pass GITHUB_TOKEN to volare in the netlist-drift PDK step *(held: champion critical-file hold)*
-- **#499**: docs: regrade DR-008 CMRR and clarify post-layout evidence *(held: champion ratification hold)*
-- **#502**: docs: add the integrated input-noise figure to the noise spec row *(held: champion ratification hold)*
-- **#508**: docs: point DR-014 item-10 checks at item10.json and check_ci.py *(held: champion ratification hold)*
-- **#509**: chore(loom): resync installed Loom to v0.20.112 *(held: champion merge-risk hold)*
+- **#516**: feat(spec-figures): map integrated noise range to the November noise CSV *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -51,12 +46,11 @@ Issues currently being built (`loom:building`).
 
 - **#268**: main red a third time: item-10 attestation drifted on the 1263 resync's .gitignore — drop Loom-managed files from the inventory (klt#4839)
 - **#284**: Record the measured opamp_core area in the spec and refresh the Consumers verdicts to current evidence
-- **#345**: DR-014 describes item-10 checks as the tests.yml gates after the move to check_ci.py
 - **#474**: Correct the all-corners falling-slew improvement claim for the DR-002 resize
-- **#493**: CI flake: Install pinned sky130 PDK hits GitHub rate limit in netlist-drift
+- **#488**: T1 item 9's pin block names a PDK revision and ngspice version no cited item-5 envelope was produced with
 - **#497**: Regrade slew rate on an in-ICMR step across both PVT grids
 - **#498**: DR-008 still says "no layout exists" — stale since layout/opamp_core landed
-- **#501**: Add a buyer-comparable total integrated noise figure beside the row-5 noise gap
+- **#506**: Map the integrated input-noise range in spec_figures_check
 
 ## PRs Awaiting Review
 
@@ -68,13 +62,8 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#304**: spec: re-evaluate Consumers verdicts on DR-013 evidence, record measured opamp_core extent — closes #284 *(held: champion ratification hold)*
 - **#477**: docs: qualify the resize fall-slew claim as 12 of 15 paired points — closes #474 *(held: champion ratification hold)*
-- **#494**: fix: pass GITHUB_TOKEN to volare in the netlist-drift PDK step — closes #493 *(held: champion critical-file hold)*
-- **#499**: docs: regrade DR-008 CMRR and clarify post-layout evidence — closes #498 *(held: champion ratification hold)*
-- **#502**: docs: add the integrated input-noise figure to the noise spec row — closes #501 *(held: champion ratification hold)*
-- **#508**: docs: point DR-014 item-10 checks at item10.json and check_ci.py — closes #345 *(held: champion ratification hold)*
-- **#509**: chore(loom): resync installed Loom to v0.20.112 *(held: champion merge-risk hold)*
+- **#516**: feat(spec-figures): map integrated noise range to the November noise CSV — closes #506 *(held: champion ratification hold)*
 
 ## Proposed
 
@@ -85,15 +74,14 @@ Issues carrying `loom:curated`.
 - **#196**: Measure paired offset drift before prototyping foreground trim *(curated)* *(held)*
 - **#268**: main red a third time: item-10 attestation drifted on the 1263 resync's .gitignore — drop Loom-managed files from the inventory (klt#4839) *(curated)*
 - **#284**: Record the measured opamp_core area in the spec and refresh the Consumers verdicts to current evidence *(curated)*
-- **#345**: DR-014 describes item-10 checks as the tests.yml gates after the move to check_ci.py *(curated)*
 - **#358**: T1 item 5: grade the output-swing row with klt sim's slope_band form now that klayout-tools#5518 is closed *(curated)* *(held)*
 - **#360**: Design iteration: screen a power-neutral class-AB output candidate for the output-current-limited fall slew *(curated)* *(held)*
 - **#361**: T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR *(curated)* *(held)*
 - **#474**: Correct the all-corners falling-slew improvement claim for the DR-002 resize *(curated)*
-- **#493**: CI flake: Install pinned sky130 PDK hits GitHub rate limit in netlist-drift *(curated)*
+- **#488**: T1 item 9's pin block names a PDK revision and ngspice version no cited item-5 envelope was produced with *(curated)*
 - **#497**: Regrade slew rate on an in-ICMR step across both PVT grids *(curated)*
 - **#498**: DR-008 still says "no layout exists" — stale since layout/opamp_core landed *(curated)*
-- **#501**: Add a buyer-comparable total integrated noise figure beside the row-5 noise gap *(curated)*
+- **#506**: Map the integrated input-noise range in spec_figures_check *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -107,15 +95,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 7 |
+| Operator merge-risk holds | 2 |
 | Very important | 1 |
 | Important | 4 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 8 |
-| Held, no other bucket | 8 |
+| In Progress (`loom:building`) | 7 |
+| Held, no other bucket | 5 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 7 |
-| Curated | 14 |
+| Approved PRs awaiting merge | 2 |
+| Curated | 13 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
