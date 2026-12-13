@@ -2876,5 +2876,128 @@ class DiagnosticSiblingModuleTests(unittest.TestCase):
             self.assertEqual(pvt.fixcm_settings()["solver_settings"], {"policy": "TEST"})
 
 
+class AcIqReconciliationTests(unittest.TestCase):
+    REC_ID = "20261113-150556-60489db-8101bf"
+
+    def test_committed_ac_iq_envelope_replays_csv_bench_and_signoff(self):
+        env_path = REPO / "manifests" / "envelopes" / f"{self.REC_ID}-ac-iq.klt.json"
+        env = json.loads(env_path.read_text())
+        rec = json.loads((RECORDS / f"{self.REC_ID}.json").read_text())
+        snap = EXP / "netlist-snapshots" / self.REC_ID
+        signoff = json.loads((REPO / "manifests" / "sky130-opamp.signoff.json").read_text())
+
+        self.assertEqual((snap / "ac-iq-body.spice").read_text(), (snap / "ac-body.spice").read_text())
+        body = (snap / "ac-iq-body.spice").read_text()
+        self.assertIn("Cload out 0 2p", body)
+        self.assertIn("Vss vss 0 dc 0", body)
+        self.assertIn("Iref vdd ibias dc 5u", body)
+        self.assertEqual((rec["matrix"]["cl_f"], rec["matrix"]["ibias_a"]), ("2p", "5u"))
+
+        req = json.loads((snap / "ac-iq-request.json").read_text())
+        req_meas = {m["name"]: m for m in req["measurements"]}
+        self.assertEqual(req_meas["iq_a"]["limits"], {"max": pvt.SPEC_IQ_MAX_A})
+        self.assertEqual(req_meas["iq_a"]["spec_row"], "quiescent_power")
+        self.assertNotIn("limits", req_meas["pq_w"])
+
+        ac_by_key = {}
+        with (RECORDS / f"{self.REC_ID}-ac.csv").open(newline="") as f:
+            for row in csv.DictReader(f):
+                key = (row["corner"], float(row["temp_c"]), float(row["vdd_v"]))
+                self.assertNotIn(key, ac_by_key, f"duplicate AC CSV corner {key}")
+                ac_by_key[key] = row
+        iq_by_key = {}
+        for unit in env["corners"]:
+            key = (unit["process"], float(unit["temperature_c"]), float(unit["supply_v"]["vdd"]))
+            self.assertNotIn(key, iq_by_key, f"duplicate AC-Iq envelope corner {key}")
+            iq_by_key[key] = unit
+        self.assertEqual(len(ac_by_key), 15)
+        self.assertEqual(set(iq_by_key), set(ac_by_key))
+
+        passed, failed = [], []
+        by_cid = {}
+        for key, unit in iq_by_key.items():
+            ms = {m["name"]: m for m in unit["measurements"]}
+            row = ac_by_key[key]
+            i_vdd = ms["i_vdd_a"]["value"]
+            vdd = ms["vdd_v"]["value"]
+            iq_env = ms["iq_a"]["value"]
+            pq_env = ms["pq_w"]["value"]
+            self.assertLess(i_vdd, 0.0)
+            self.assertAlmostEqual(-i_vdd, iq_env, places=12)
+            self.assertAlmostEqual(-i_vdd, float(row["iq_a"]), places=12)
+            self.assertAlmostEqual(-i_vdd * vdd, float(row["pq_w"]), places=12)
+            self.assertLessEqual(abs(pq_env - float(row["pq_w"])) / float(row["pq_w"]), pvt.KLT_VS_PYTHON_REL_TOL)
+            expected_status = "pass" if iq_env <= pvt.SPEC_IQ_MAX_A else "fail"
+            self.assertEqual(unit["status"], expected_status)
+            self.assertEqual(ms["iq_a"]["status"], expected_status)
+            (passed if expected_status == "pass" else failed).append(unit["corner_id"])
+            by_cid[unit["corner_id"]] = (iq_env, float(row["pq_w"]), expected_status)
+
+        self.assertEqual((len(passed), len(failed)), (2, 13))
+        self.assertEqual(env["metrics"]["sim__corner__failed_count"], len(failed))
+        self.assertEqual((env["status"], env["passed"], env["failed"]), ("fail", 2, 13))
+        self.assertEqual(by_cid["ss/1.620V/-40C"][2], "pass")
+        self.assertAlmostEqual(by_cid["ss/1.620V/-40C"][0], 6.42433e-5, places=10)
+        self.assertEqual(by_cid["tt/1.800V/27C"][2], "fail")
+        self.assertAlmostEqual(by_cid["tt/1.800V/27C"][0], 6.57449e-5, places=10)
+        self.assertEqual(by_cid["ss/1.620V/125C"][2], "fail")
+        self.assertLess(by_cid["ss/1.620V/125C"][1], 117.0e-6)
+        self.assertEqual(by_cid["ff/1.980V/125C"][2], "fail")
+        self.assertAlmostEqual(by_cid["ff/1.980V/125C"][0], 6.66284e-5, places=10)
+        self.assertAlmostEqual(by_cid["ff/1.980V/125C"][1], 131.924232e-6, places=10)
+
+        item5 = next(it for it in signoff["items"] if it["id"] == 5)
+        citation = env_path.relative_to(REPO).as_posix()
+        ac_iq_cit = next(c for c in item5["citations_graded"] if c["citation"] == citation)
+        self.assertEqual((ac_iq_cit["status"], ac_iq_cit["reason"], ac_iq_cit["rows"]),
+                         ("unmet", "check_failed", ["quiescent_power"]))
+        self.assertIn(ac_iq_cit["citation"], item5["detail"]["failed_citations"])
+        self.assertIn("quiescent_power", item5["detail"]["failed_rows"])
+
+    def test_missing_ac_iq_companion_fails_without_zero_current_row(self):
+        ac_unit = {
+            "values": {"gain_dc_db": 65.8, "gbw_hz": 2.25e7, "phase_at_gbw_rad": math.radians(-114.6)},
+            "status": "pass",
+            "runtime_s": 1.0,
+        }
+        for bad_iq in (
+            None,
+            {"values": {}, "status": "pass", "runtime_s": 1.0},
+            {"values": {"i_vdd_a": float("nan")}, "status": "pass", "runtime_s": 1.0},
+        ):
+            with self.subTest(bad_iq=bad_iq), self.assertRaises(sh.HarnessError):
+                pvt.ac_row("tt", 27.0, ac_unit, 1.8, bad_iq)
+
+        def fake_klt(req_path, _out_dir, _bk):
+            req = json.loads(Path(req_path).read_text())
+            is_iq = req["netlist"].startswith("ac-iq")
+            units = []
+            for corner, temp, vdd in (("ss", -40.0, 1.62), ("tt", 27.0, 1.8)):
+                if is_iq and corner == "tt":
+                    continue
+                meas = ([{"name": "i_vdd_a", "value": -6.42433e-5}] if is_iq else [
+                    {"name": "gain_dc_db", "value": 66.0},
+                    {"name": "gbw_hz", "value": 2.2e7},
+                    {"name": "phase_at_gbw_rad", "value": math.radians(-114.0)},
+                ])
+                units.append({
+                    "process": corner, "temperature_c": temp, "supply_v": {"vdd": vdd},
+                    "status": "pass", "runtime_s": 1.0, "diagnostics": [], "measurements": meas,
+                })
+            return {"status": "pass", "corner_count": len(units), "corners": units,
+                    "environment": {"remote": {"job_id": "test"}}}
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(pvt, "run_klt_sim", fake_klt):
+            dd = Path(d)
+            (dd / "snap").mkdir()
+            (dd / "logs").mkdir()
+            results, errors, jobs = {"ac": []}, [], []
+            pvt.run_klt_analyses(["ac"], FakeKltPdk(), ["ss", "tt"], [-40.0, 27.0], "batch",
+                                 dd / "req", dd / "logs", dd / "snap", results, errors, jobs, [])
+        self.assertEqual([(r["corner"], r["temp_c"]) for r in results["ac"]], [("ss", -40.0)])
+        self.assertGreater(results["ac"][0]["iq_a"], 0.0)
+        self.assertTrue(any("missing Iq companion unit" in e and "tt-27C" in e for e in errors))
+
+
 if __name__ == "__main__":
     unittest.main()
