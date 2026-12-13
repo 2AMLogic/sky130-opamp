@@ -2899,16 +2899,24 @@ class AcIqReconciliationTests(unittest.TestCase):
         self.assertEqual(req_meas["iq_a"]["spec_row"], "quiescent_power")
         self.assertNotIn("limits", req_meas["pq_w"])
 
+        ac_by_key = {}
         with (RECORDS / f"{self.REC_ID}-ac.csv").open(newline="") as f:
-            ac_by_key = {(r["corner"], float(r["temp_c"]), float(r["vdd_v"])): r for r in csv.DictReader(f)}
+            for row in csv.DictReader(f):
+                key = (row["corner"], float(row["temp_c"]), float(row["vdd_v"]))
+                self.assertNotIn(key, ac_by_key, f"duplicate AC CSV corner {key}")
+                ac_by_key[key] = row
+        iq_by_key = {}
+        for unit in env["corners"]:
+            key = (unit["process"], float(unit["temperature_c"]), float(unit["supply_v"]["vdd"]))
+            self.assertNotIn(key, iq_by_key, f"duplicate AC-Iq envelope corner {key}")
+            iq_by_key[key] = unit
         self.assertEqual(len(ac_by_key), 15)
-        self.assertEqual(len(env["corners"]), 15)
+        self.assertEqual(set(iq_by_key), set(ac_by_key))
 
         passed, failed = [], []
         by_cid = {}
-        for unit in env["corners"]:
+        for key, unit in iq_by_key.items():
             ms = {m["name"]: m for m in unit["measurements"]}
-            key = (unit["process"], float(unit["temperature_c"]), float(unit["supply_v"]["vdd"]))
             row = ac_by_key[key]
             i_vdd = ms["i_vdd_a"]["value"]
             vdd = ms["vdd_v"]["value"]
@@ -2926,6 +2934,7 @@ class AcIqReconciliationTests(unittest.TestCase):
             by_cid[unit["corner_id"]] = (iq_env, float(row["pq_w"]), expected_status)
 
         self.assertEqual((len(passed), len(failed)), (2, 13))
+        self.assertEqual(env["metrics"]["sim__corner__failed_count"], len(failed))
         self.assertEqual((env["status"], env["passed"], env["failed"]), ("fail", 2, 13))
         self.assertEqual(by_cid["ss/1.620V/-40C"][2], "pass")
         self.assertAlmostEqual(by_cid["ss/1.620V/-40C"][0], 6.42433e-5, places=10)
@@ -2938,13 +2947,12 @@ class AcIqReconciliationTests(unittest.TestCase):
         self.assertAlmostEqual(by_cid["ff/1.980V/125C"][1], 131.924232e-6, places=10)
 
         item5 = next(it for it in signoff["items"] if it["id"] == 5)
-        ac_iq_cit = next(c for c in item5["citations_graded"] if c["citation"].endswith("-ac-iq.klt.json"))
+        citation = env_path.relative_to(REPO).as_posix()
+        ac_iq_cit = next(c for c in item5["citations_graded"] if c["citation"] == citation)
         self.assertEqual((ac_iq_cit["status"], ac_iq_cit["reason"], ac_iq_cit["rows"]),
                          ("unmet", "check_failed", ["quiescent_power"]))
         self.assertIn(ac_iq_cit["citation"], item5["detail"]["failed_citations"])
         self.assertIn("quiescent_power", item5["detail"]["failed_rows"])
-        blockers = {b["metric"]: b["value"] for b in item5["detail"]["critical_metric_blockers"]}
-        self.assertEqual(blockers["sim__corner__failed_count"], len(failed))
 
     def test_missing_ac_iq_companion_fails_without_zero_current_row(self):
         ac_unit = {

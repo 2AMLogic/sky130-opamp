@@ -7,7 +7,7 @@
 
 ## Verdict summary
 
-No accounting defect was found in extraction, polarity, rail inclusion, companion join, power conversion, or T1 item 5 signoff reading. All 15 points of the committed `ac-iq` envelope reproduce `20261113-150556-60489db-8101bf-ac.csv` and `manifests/sky130-opamp.signoff.json` exactly.
+No accounting defect was found in extraction, polarity, rail inclusion, companion join, power conversion, or T1 item 5 signoff reading. Across all 15 corners, the replayed current and power agree with `20261113-150556-60489db-8101bf-ac.csv` to the recorded precision. The 13 current-limit failures reproduce the `unmet` grade for the campaign’s `quiescent_power` citation in `manifests/sky130-opamp.signoff.json`.
 
 The 13/15 `ac-iq` failures arise where genuine circuit bias current (`65.1484–66.6284 µA`, `+0.23%` to `+2.51%` above the ideal `65.0 µA` 1:2:10 mirror sum due to `Vds` mismatch on the 10:1 `XM7` output mirror) meets the harness's zero-tolerance `SPEC_IQ_MAX_A = 65.0 µA` ceiling.
 
@@ -83,6 +83,6 @@ Single-corner DC operating-point probes on the committed `20261113-150556-60489d
      --tiers-doc manifests/design-evidence-tiers.md \
      --format json
    ```
-   Observed on `93bbf33aa30b`: exit code `3`, output byte-identical to `manifests/sky130-opamp.signoff.json`. Item 5 grades `manifests/envelopes/20261113-150556-60489db-8101bf-ac-iq.klt.json` as `status: "unmet"`, `reason: "check_failed"` on row `quiescent_power`, lists it in `detail.failed_citations`, lists `quiescent_power` in `detail.failed_rows`, and surfaces `sim__corner__failed_count = 13` in `detail.critical_metric_blockers`.
+   On `93bbf33aa30b`, the reader exited with code `3` and produced output byte-identical to `manifests/sky130-opamp.signoff.json`. Item 5 grades `manifests/envelopes/20261113-150556-60489db-8101bf-ac-iq.klt.json` as `unmet` for `quiescent_power` with reason `check_failed`. The envelope’s `metrics.sim__corner__failed_count` is 13. The item-level `detail.critical_metric_blockers` also reports 13 in this manifest order because AC-Iq is the first failing citation.
 3. **Worst-case `ff / 125 °C / 1.98 V` single-corner SPICE probe**:
    Include `sim/opamp-characterization/netlist-snapshots/20261113-150556-60489db-8101bf/ac-iq-body.spice` (with sibling `opamp_core.spice`) after `.lib "<sky130A>/libs.tech/ngspice/sky130.lib.spice" ff` and `.temp 125`, run `alter Vdd = 1.98`, `dc Vinp 0 1m 1m`, and measure `i(vdd)` / `i(vss)` at `0` (reproduces `i(vdd) = -6.66284e-05 A`, `Pq = 1.31924e-04 W`).
