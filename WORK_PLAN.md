@@ -5,12 +5,12 @@ The generated sections below report Loom labels as of the snapshot time. The Ope
 At the 2026-12-04 04:40 UTC snapshot, the label count was zero. Two Judge-approved PRs still required operator ratification. The operator retained the hold on [#304 (consumer verdicts and measured area)](https://github.com/2AMLogic/sky130-opamp/pull/304#issuecomment-7400785955) and on [#355 (sampled noise, listed as approved under issue #274)](https://github.com/2AMLogic/sky130-opamp/pull/355#issuecomment-7400970238).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-13T05:15:24Z (snapshot; compare against live labels)_
+_Generated: 2026-12-16T20:28:50Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#525**: chore(loom): resync installed Loom to v0.20.144 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -48,21 +48,18 @@ Issues currently being built (`loom:building`).
 - **#488**: T1 item 9's pin block names a PDK revision and ngspice version no cited item-5 envelope was produced with
 - **#497**: Regrade slew rate on an in-ICMR step across both PVT grids
 - **#498**: DR-008 still says "no layout exists" — stale since layout/opamp_core landed
-- **#506**: Map the integrated input-noise range in spec_figures_check
-- **#521**: T1 item 5 — reconcile the AC bias-current failures with the quiescent-power reduction
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#522**: docs(sim): record ac-iq bias-current reconciliation and replay tests
+_None._
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#516**: feat(spec-figures): map integrated noise range to the November noise CSV — closes #506
-- **#520**: chore(loom): resync installed Loom to v0.20.125
+- **#525**: chore(loom): resync installed Loom to v0.20.144 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -79,8 +76,6 @@ Issues carrying `loom:curated`.
 - **#488**: T1 item 9's pin block names a PDK revision and ngspice version no cited item-5 envelope was produced with *(curated)*
 - **#497**: Regrade slew rate on an in-ICMR step across both PVT grids *(curated)*
 - **#498**: DR-008 still says "no layout exists" — stale since layout/opamp_core landed *(curated)*
-- **#506**: Map the integrated input-noise range in spec_figures_check *(curated)*
-- **#521**: T1 item 5 — reconcile the AC bias-current failures with the quiescent-power reduction *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -94,15 +89,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 1 |
 | Important | 4 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 7 |
+| In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 5 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 2 |
-| Curated | 13 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 11 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
