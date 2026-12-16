@@ -5,12 +5,12 @@ The generated sections below report Loom labels as of the snapshot time. The Ope
 At the 2026-12-04 04:40 UTC snapshot, the label count was zero. Two Judge-approved PRs still required operator ratification. The operator retained the hold on [#304 (consumer verdicts and measured area)](https://github.com/2AMLogic/sky130-opamp/pull/304#issuecomment-7400785955) and on [#355 (sampled noise, listed as approved under issue #274)](https://github.com/2AMLogic/sky130-opamp/pull/355#issuecomment-7400970238).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-16T20:28:50Z (snapshot; compare against live labels)_
+_Generated: 2026-12-16T23:27:14Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#525**: chore(loom): resync installed Loom to v0.20.144 *(held: champion merge-risk hold)*
+_None._
 
 ## Very Important
 
@@ -59,7 +59,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#525**: chore(loom): resync installed Loom to v0.20.144 *(held: champion merge-risk hold)*
+_None._
 
 ## Proposed
 
@@ -89,14 +89,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 1 |
 | Important | 4 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 5 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 11 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
