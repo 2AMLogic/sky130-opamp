@@ -9,6 +9,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-17
+
+- **PR #531**: refactor: write PVT klt responses and job entries in one function
+- **Issue #530** (closed): Write PVT response envelopes and job records through one function
+
 ### 2026-12-16
 
 - **PR #525**: chore(loom): resync installed Loom to v0.20.144
