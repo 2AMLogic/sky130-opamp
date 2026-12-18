@@ -147,15 +147,25 @@ over those two intervals. Applying the latter slope to the 1.37 dB margin
 gives about 16 mV below 1.62 V by linear extrapolation. That voltage is
 outside the specified and measured supply range.
 
-**Divergence from the twins.** gf180-opamp (DR-0006, linear 3σ over N = 300
-× 5 corners) and sg13g2-opamp (DR-0004, re-ratified after a systematic
-floor whose keys recorded "a real part's CMRR is expected worse") grade
-CMRR mismatch-inclusive. This record grades the schematic corner worst case
-only. The CMRR-specific mismatch evidence or the operator's explicit
-acceptance of the residual belongs in the ratification handoff in
-[#361](https://github.com/2AMLogic/sky130-opamp/issues/361) and its
-ratification PR. T1 item 6 requires statistical evidence for a matching
-row.
+**Mismatch-inclusive margin.** The nominal 1.37 dB over the proposed
+50 dB floor is smaller than the measured DC mismatch penalties in both
+twins. [GF180 DR-0006](https://github.com/2AMLogic/gf180-opamp/blob/5849b49d/spec/decision-records/0006-cmrr-psrr-bounds.md)
+measured a 16.5–18.3 dB penalty using linear-domain 3σ with 300 samples
+per process corner at 27 °C / 3.30 V. [SG13G2 DR-0004](https://github.com/2AMLogic/sg13g2-opamp/blob/aaa753cf/spec/decision-records/0004-cmrr-mismatch-inclusive-ratification.md)
+measured a 1.77–25.48 dB penalty with 300 samples per PVT point and
+re-ratified its floor to ≥ 26.68 dB. A penalty of even 1.77 dB would leave
+−0.40 dB of margin. The SKY130 mismatch-inclusive margin is still unknown.
+
+The nominal minimum binds at FS / −40 °C / 1.62 V, mid-rail, where the
+1 kHz common-mode gain is +11.74 dB, near the top of the grid's
+−34.48 to +11.83 dB range. The voltage and supply margins above describe
+that bias. An added mismatch term can have a larger relative effect where
+the systematic common-mode gain is small, as at FF / −40 °C / 1.62 V,
+window centre (−34.48 dB common-mode gain, 97.79 dB nominal CMRR at 1 kHz).
+The mismatch-inclusive minimum may bind at a different tuple. In
+[#361](https://github.com/2AMLogic/sky130-opamp/issues/361), report
+per-point Acm at both frequencies and biases, the mismatch-inclusive
+statistic and binding tuple, and its margin against 50 dB.
 
 A 50 dB floor is also consistent with the
 block's own ICMR definition. ICMR is defined by a 40 dB local-CMRR edge, and
@@ -193,6 +203,13 @@ the 50 dB sensitivity band already covers the target window at every point.
 
 ## Consequences
 
+- **Bandgap input-range miss carried forward.** In the cited 45-point
+  ICMR sweep at the 40 dB criterion, the bandgap's 0.73 V sense point is
+  outside the measured range at FS / −40 °C at all three supplies
+  (3 of 45 points). The largest miss is 10.8 mV at 1.62 V, where the low
+  edge is 0.7408 V. rjwalters accepted carrying this miss forward on
+  2026-12-18 in [the operator ruling](https://github.com/2AMLogic/sky130-opamp/pull/499#issuecomment-7855101829)
+  (round `decide-20261218T201909Z`, question `r3-f9`).
 - Once this record is ratified, the CMRR row binds. The current DR-013
   sizing meets it at every grid point. That claim rests on schematic-level
   simulation only (R+C typical, pre-layout).

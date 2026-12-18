@@ -1,3 +1,4 @@
+import csv
 import json
 import shutil
 import tempfile
@@ -755,6 +756,25 @@ class RecordResolutionTests(FixtureTests):
 class CommittedTests(unittest.TestCase):
     def test_committed_spec_agrees_with_records(self):
         self.assertEqual(sf.check(_paths.REPO), [])
+
+    def test_cmrr_1hz_only_regression_changes_minimum_and_binding(self):
+        mapping = json.loads((_paths.REPO / sf.MAPPING).read_text(encoding="utf-8"))
+        for bias in ("mid", "window"):
+            with self.subTest(bias=bias):
+                fig, = (f for f in mapping["figures"]
+                        if f["csv"] == "cmrr" and f["where"]["cm_point"] == bias)
+                record = _paths.RECORDS / f"{fig['record']}-cmrr.csv"
+                with record.open(newline="", encoding="utf-8") as f:
+                    rows = list(csv.DictReader(f))
+                point, = (row for row in rows if row["cm_point"] == bias
+                          and row["corner"] == "tt" and float(row["temp_c"]) == 27
+                          and float(row["vdd_v"]) == 1.8)
+                point["cmrr_1hz_db"] = "49"
+                point["acm_1hz_db"] = str(float(point["adm_1hz_db"]) - 49)
+                minimum, tied, count = sf.worst(fig, rows)
+                self.assertEqual(count, 45)
+                self.assertEqual(minimum, 49)
+                self.assertEqual(tied, [point])
 
     def test_committed_scopes_are_explicit(self):
         m = json.loads((_paths.REPO / sf.MAPPING).read_text(encoding="utf-8"))
