@@ -80,6 +80,17 @@ class Item5ToolchainProvenance(unittest.TestCase):
     def test_every_cited_envelope_is_pinned_or_declared(self):
         self.assertEqual(undeclared(self.manifest, self.inventory), [])
 
+    def test_item5_signoff_discloses_each_toolchain_caveat(self):
+        report = json.loads((REPO / "manifests/sky130-opamp.signoff.json").read_text())
+        item5 = next(item for item in report["items"] if item["id"] == 5)
+        gaps = item5["detail"]["declared_gaps"]
+        disclosure = next(gap["gap"] for gap in gaps if gap["id"] == "item5_pinned_reproduction")
+        for row in self.manifest["spec_rows"]["5"]:
+            if "toolchain_caveat" in row:
+                with self.subTest(row=row["id"]):
+                    self.assertIn(row["id"], disclosure)
+                    self.assertIn(row["toolchain_caveat"], disclosure)
+
 class ToolchainGuardChecks(unittest.TestCase):
     PIN = "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
     OFF_PIN = "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
