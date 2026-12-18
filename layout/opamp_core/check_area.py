@@ -1,20 +1,31 @@
-"""Check the bbox and secondary areas in area.json against the routed GDS using KLayout."""
+"""Check the bbox and secondary areas in the published integrator area record against the routed GDS using KLayout."""
 
+import argparse
 import json
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 import klayout.db as db
 
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "design" / "bin"))
+from integrator_check import BuildError, MANIFEST, load_area_record
+
 
 def main():
-    directory = Path(__file__).resolve().parent
-    record = json.loads((directory / "area.json").read_text())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=REPO)
+    root = parser.parse_args().root
+    try:
+        manifest = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
+        record = load_area_record(root, manifest)
+    except (OSError, ValueError, BuildError) as exc:
+        sys.exit(str(exc))
+    label = manifest["area_record"]
     layout = db.Layout()
-    layout.read(str(directory.parents[1] / record["gds"]))
-    top = layout.cell(record["block"])
-    if top is None:
-        sys.exit(f"Missing GDS cell {record['block']}")
+    layout.read(str(root / manifest["gds"]))
+    top = layout.cell(manifest["top_cell"])
 
     projected = db.Region()
     layer_sum = 0
@@ -25,12 +36,9 @@ def main():
 
     matched = True
 
-    # Primary footprint: the top-cell bounding box over all layers (DR-021).
-    # integrator_check.py trusts the coordinates recorded in area.json, so they
-    # are compared with the routed cell here; a reroute that moves an edge fails
-    # until the record is re-measured.
+    # Compare integer database units scaled to µm. Only areas are rounded.
     box = top.bbox()
-    dbu = layout.dbu
+    dbu = Decimal(str(layout.dbu))
     bbox = {
         "left": box.left * dbu,
         "bottom": box.bottom * dbu,
@@ -41,12 +49,11 @@ def main():
     }
     recorded_bbox = record.get("bbox_um") or {}
     for field, value in bbox.items():
-        value = round(value, 2)
-        print(f"bbox_um.{field}: GDS {value:.2f} µm, area.json {recorded_bbox.get(field)} µm")
+        print(f"bbox_um.{field}: GDS {value} µm, {label} {recorded_bbox.get(field)} µm")
         if value != recorded_bbox.get(field):
             matched = False
     bbox_area = round(box.width() * box.height() * dbu**2, 2)
-    print(f"area_um2: GDS bbox {bbox_area:.2f} µm², area.json {record['area_um2']} µm²")
+    print(f"area_um2: GDS bbox {bbox_area:.2f} µm², {label} {record['area_um2']} µm²")
     if bbox_area != record["area_um2"]:
         matched = False
 
@@ -56,7 +63,7 @@ def main():
     }
     for field, area in measured.items():
         area_um2 = round(area * dbu**2, 2)
-        print(f"{field}: GDS {area_um2:.2f} µm², area.json {record[field]} µm²")
+        print(f"{field}: GDS {area_um2:.2f} µm², {label} {record[field]} µm²")
         if area_um2 != record[field]:
             matched = False
     return 0 if matched else 1

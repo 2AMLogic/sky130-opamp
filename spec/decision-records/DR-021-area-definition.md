@@ -22,10 +22,12 @@ The measurement is committed as [`layout/opamp_core/area.json`](../../layout/opa
 with the GDS SHA-256, the bounding box, and two secondary figures that the
 spec quotes for context: the sum of per-layer merged areas (2668.48 µm²) and the
 projected union of all layers (1205.30 µm²). `design/bin/integrator_check.py
-validate` fails when the GDS hash, the record's bounding-box area, or
+validate` fails when the published top cell, the GDS hash, the record's bounding-box area, or
 `manifests/integrator.json` `area_um2` disagree, so a re-routed layout cannot
 keep a stale footprint. The signoff job also runs the [KLayout geometry
-check](../../layout/opamp_core/check_area.py) against both secondary areas.
+check](../../layout/opamp_core/check_area.py) on the same record. It compares
+bounding-box coordinates at GDS database-unit precision and checks the final
+areas to 0.01 µm².
 
 ## Alternatives considered
 

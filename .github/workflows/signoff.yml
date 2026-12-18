@@ -39,7 +39,9 @@ jobs:
         run: pip install klayout-tools==0.8.0
 
       - name: Check bbox and secondary area measurements against the routed GDS
-        run: python3 layout/opamp_core/check_area.py
+        run: |
+          python3 layout/opamp_core/check_area.py
+          python3 layout/opamp_core/test_check_area.py
 
       # Generic ("kind": "generic") evidence envelopes are hand-written, and
       # `klt signoff` grades their freshness against the hash the envelope

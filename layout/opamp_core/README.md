@@ -41,7 +41,9 @@ for that edge and therefore understates the final routed extent.
 
 With the KLayout Python bindings installed, run
 `python3 layout/opamp_core/check_area.py` from the repository root to check
-the secondary figures in [area.json](area.json). Merging polygons within
+the published top cell, its bounding box at database-unit precision, and both
+secondary areas in the [manifest’s](../../manifests/integrator.json) selected
+[measurement record](area.json). Merging polygons within
 each layer and summing yields 2668.48 µm². Merging again across layers counts
 each covered location once and yields 1205.30 µm².
 
