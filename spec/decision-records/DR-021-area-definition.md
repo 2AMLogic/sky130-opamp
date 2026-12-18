@@ -6,9 +6,9 @@
 
 ## Context
 
-The Area row and the Area-budget cells of the Consumers section quote a single
-figure, 9780.44 µm². Its definition was a prose choice and nothing re-derived it
-from the GDS. The sibling `sg13g2-opamp` proposes the same convention in its
+The integrator manifest previously used the compose report’s bounding box.
+The routed GDS includes pin stubs beyond that box. Its measured extent is
+9780.44 µm². The sibling `sg13g2-opamp` proposes the same convention in its
 `0007-area-definition` record, with a committed measurement and a hash-keyed
 check.
 
@@ -35,7 +35,7 @@ check](../../layout/opamp_core/check_area.py) against both secondary areas.
 
 ## Spec lines affected
 
-§2 Area row (the figure and its reporting convention, target stays `[TBD]`); the two Area-budget cells in the Consumers section quote the same figure. No target changes.
+The §2 Area row records the measured extent. DR-003 leaves its target open.
 
 ## Consequences
 
@@ -44,7 +44,7 @@ Each re-route changes the GDS hash and fails the check until `area.json` and
 and the projected union to the record’s precision of 0.01 µm². The convention
 penalises pin stubs, which is deliberate for a footprint that consumers must reserve.
 
-**Caveat carried from the precedent.** The twin `sg13g2-opamp` `0007-area-definition` states its bounding box is "not necessarily a legal placement boundary, a pad-ring footprint, a keepout budget, or an area target. Integrators must still add spacing, guard rings, routing channels and ring/keepout allowances." The same applies here: the bbox is a reporting convention, not a keepout budget. Percentages of a consumer's area ceiling quoted from it (9.78% of the whole-LDO and 12.23% of the whole-bandgap ceiling) are therefore lower bounds, and "a footprint that consumers must reserve" means the minimum extent, not the full allowance.
+**Caveat carried from the precedent.** The twin `sg13g2-opamp` `0007-area-definition` states its bounding box is "not necessarily a legal placement boundary, a pad-ring footprint, a keepout budget, or an area target. Integrators must still add spacing, guard rings, routing channels and ring/keepout allowances." The same applies here: the bbox is a reporting convention, not a keepout budget.
 
 ## Open items
 
