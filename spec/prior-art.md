@@ -12,12 +12,11 @@ run, and no decision record is needed.
   the figure is listed as "not reported".
 - **Scope**: a first pass (issue #76), not an exhaustive survey. Add more
   entries later in the same format.
-- **This block's figures** come only from the committed PVT records under
-  [`sim/opamp-characterization/`](../sim/opamp-characterization/README.md),
-  cited by record id. The current sizing is the DR-007 resize, record
-  `20261001-074923-c317ff9`. All of this block's evidence is **pre-layout**
-  (schematic netlist, R+C typical, `CL = 2 pF`, `VDD` tied to corner:
-  tt/sf/fs 1.80 V, ss 1.62 V, ff 1.98 V, at −40 / 27 / 125 °C).
+- **This block's reference figures** in the original October 9 survey used
+  the DR-007 schematic at 2 pF with typical R+C. The 15-point grid paired
+  VDD with process (TT/SF/FS 1.80 V, SS 1.62 V, FF 1.98 V) at −40, 27 and
+  125 °C. The DR-013 updates below cite their own schematic or extracted
+  records. [Characterization records](../sim/opamp-characterization/README.md)
 
 ## 1. Sources surveyed
 
@@ -100,20 +99,29 @@ unless another record is named):
 | Open-loop DC gain (1 Hz) | 65.82 dB | 61.64 dB @ FS / 125 °C | ≥ 60 dB, met everywhere |
 | GBW into 2 pF | 22.51 MHz | 17.92 MHz @ SS / 125 °C | ≈ 16 MHz, met everywhere |
 | Phase margin into 2 pF | 65.43° | 63.94° @ SF / 27 °C | ≥ 60°, met everywhere |
-| Slew rate, rise (unity buffer, 2 pF) | 20.59 V/µs | 19.88 V/µs @ SS / −40 °C | ≈ 20 V/µs, met |
+| Slew rate, rise (unity buffer, 2 pF) | 20.59 V/µs | 19.88 V/µs @ SS / −40 °C | DR-007 assessed rise as “met.” The item-5 harness grades each edge against 20 V/µs. The 19.88 V/µs paired minimum and the 19.79 V/µs independent-supply minimum both fail. [DR-016, proposed tolerance](decision-records/DR-016-slew-rate-tolerance.md) |
 | Slew rate, **fall** (unity buffer, 2 pF) | 14.64 V/µs | **11.03 V/µs @ SS / −40 °C** | ≈ 20 V/µs, **partially closed (about 55 % of target at the worst point)** |
 | Output swing (unity-buffer linear range) | 1.431 Vpp (79.5 % of VDD) | **0.948 Vpp (58.5 % of 1.62 V) @ SS / −40 °C** | ≈ 1.39 Vpp estimate, **unmet at the worst corner** |
-| Quiescent current / power | 65.74 µA / 118.34 µW | 131.92 µW @ FF / 125 °C / 1.98 V | ≈ 128.7 µW, confirmed |
-| PSRR+ (DC–1 kHz window minimum), record `20261009-073254-e06f2fc` | 67.72 dB | 63.57 dB @ FS / 125 °C | no own target (`[TBD]`) |
-| PSRR− (DC–1 kHz window minimum), record `20261009-073254-e06f2fc` | 75.17 dB | **54.90 dB @ SS / −40 °C** | no own target (`[TBD]`) |
-| CMRR @ 1 kHz, CM = 0.5·VDD, record `20261009-103006-566b9a5` | 71.15 dB | 55.11 dB @ SS / −40 °C | `[TBD]` |
-| Input-referred noise @ 1 kHz, record `20261009-073753-e06f2fc` (**single corner only, not PVT evidence**) | 541 nV/√Hz | not measured (the 15-corner noise grid has no record) | no limit in spec |
+| Quiescent current / power | 65.74 µA / 118.34 µW | 131.92 µW @ FF / 125 °C / 1.98 V | 131.92 µW at 1.98 V corresponds to 66.63 µA, above the item-5 harness ceiling of 65 µA. The 45-point maximum is 66.68 µA. [DR-017, proposed tolerance](decision-records/DR-017-quiescent-power-tolerance.md) |
+| PSRR+ (DC–1 kHz window minimum), record `20261009-073254-e06f2fc` | 67.72 dB | 63.57 dB @ FS / 125 °C | OPEN. DR-019 proposes ≥70 dB DC on VDD. The DR-013 minimum at the 0.1 Hz DC proxy is 63.60 dB. [DR-019](decision-records/DR-019-psrr-target.md) |
+| PSRR− (DC–1 kHz window minimum), record `20261009-073254-e06f2fc` | 75.17 dB | **54.90 dB @ SS / −40 °C** | OPEN. DR-019 proposes ≥70 dB DC on VSS. The DR-013 minimum at the 0.1 Hz DC proxy is 54.90 dB. [DR-019](decision-records/DR-019-psrr-target.md) |
+| CMRR @ 1 kHz, CM = 0.5·VDD, record `20261009-103006-566b9a5` | 71.15 dB | 55.11 dB @ SS / −40 °C | OPEN. DR-008 proposes ≥50 dB over DC–1 kHz at both 0.5·VDD and 0.956 V. [DR-008](decision-records/DR-008-cmrr-target.md) |
+| DR-013 total input noise density at 1 kHz | 541.18 nV/√Hz | 611.47 nV/√Hz @ FS / 125 °C | Includes flicker noise. The ≈ 30 nV/√Hz thermal-floor target remains unverified. |
+| DR-013 total input noise integrated over 100 Hz–1 MHz | 70.11 µV RMS | 82.19 µV RMS @ SS / 125 °C | No integrated RMS limit specified. |
+
+The [15-point DR-013 noise sweep](../sim/opamp-characterization/records/20261030-050623-0fa5c15-950b9f-noise.csv)
+also reports the minimum total density sampled from 100 kHz to 10 MHz.
+At TT / 27 °C it is 35.75 nV/√Hz at 5.623 MHz, beyond the 1 MHz band edge.
+Within 100 Hz–1 MHz the TT minimum is 42.42 nV/√Hz at 1 MHz.
+The total includes flicker noise and depends on the closed-loop gain at each
+frequency. Integrated noise ranged from 62.49 µV RMS at SF / −40 °C to
+82.19 µV RMS at SS / 125 °C.
 
 Comparison per source:
 
 | Source | Row | Source figure (conditions) | This block | Verdict |
 |---|---|---|---|---|
-| S1 | all AC / slew / Iq / swing rows | 3.3 V rail, ≤ 100 fF and 100 MΩ load, post-layout, min/typ/max over ss/tt/ff × −40/27/110 °C | 1.8 V, 2 pF, schematic, 15-point grid | **not comparable**: different supply class, a load 20× lighter, a different PM convention, and a summary statistic that is not a named point. Qualitatively, S1 leads on **evidence maturity**: it has layout, DRC/LVS and post-layout characterisation over corners, and this block does not have layout yet |
+| S1 | all AC / slew / Iq / swing rows | 3.3 V rail, ≤ 100 fF and 100 MΩ load, post-layout, min/typ/max over ss/tt/ff × −40/27/110 °C | 1.8 V, 2 pF, schematic, 15-point grid | **not comparable**: different supply class, a load 20× lighter, a different PM convention, and a summary statistic that is not a named point. Both blocks have post-layout simulations. S1 passes independent Magic DRC and netgen LVS. Magic reports two resistor-head errors on this block and netgen reports a pin mismatch (§3). |
 | S1 | swing | Vol 0.000 V / Voh 3.300 V into 100 MΩ (rail-to-rail driver) | 79.5 % of VDD at TT / 27 °C, 58.5 % at worst | **not comparable** (different rail, load and definition). This block's swing is plainly narrower than a rail-to-rail claim, which matches the "unmet" row in `target-spec.md` §2 |
 | S2 | — | spec limits only, no results | — | **not comparable**: nothing measured to compare |
 | S3 | DC gain | 60 dB, single point, corner and temperature not stated (committed deck: tt, no `.temp`, possibly ±1.8 V) | 65.82 dB (TT / 27 °C) | **partially comparable**: low-frequency gain does not depend on the capacitive load, but the supply is ambiguous. This block reports more gain at its typical point and also has a 15-point worst case (61.64 dB), which the source lacks |
@@ -136,32 +144,68 @@ Comparison per source:
   block is **at parity** with S5 and above S3's reported 60 dB. That is not a
   performance claim: a 4–6 dB difference in DC gain says nothing about which
   design is better overall.
-- **This block is not ahead on headline performance.** Its fall slew rate
-  (11.03 V/µs worst) and output swing (0.948 Vpp, 58.5 % worst) do not meet
-  their own targets. PSRR− drops to 54.90 dB at SS / −40 °C. The 15-corner
-  noise grid is not recorded. There is no layout yet, whereas S1 has full
-  post-layout characterisation.
+- Falling slew and output swing miss their respective ≈20 V/µs and ≈1.39 Vpp
+  targets. Their minima are 11.03 V/µs and 0.948 Vpp on the 15-point grid,
+  and 9.13 V/µs and 0.897 Vpp on the [45-point DR-013 schematic grid](../sim/opamp-characterization/records/20261011-194651-046fe81-86146b.json).
+- Over 100 kHz–10 MHz the sampled total noise minima span 28.19–47.25 nV/√Hz
+  and exceed 30 nV/√Hz at 11/15 points. Over 100 Hz–1 MHz the minima span
+  35.69–53.21 nV/√Hz and exceed that reference at 15/15 points. The thermal
+  floor remains unverified.
+- DR-019 proposes ≥70 dB DC PSRR on each rail.
+  The DR-013 DC minima (0.1 Hz proxy) are 63.60 dB on VDD and 54.90 dB on VSS.
+  Over DC–1 kHz the corresponding minima are 63.57 dB and 54.90 dB.
+  [DR-019 proposal](decision-records/DR-019-psrr-target.md) · [Supply-AC sweep](../sim/opamp-characterization/records/20261114-032827-96d9fbc-288af8-psrr-noise.json)
+- At the 2 pF load used for the ≥60° phase-margin target, the extracted
+  circuit's minimum GBW across 15 paired PVT points is 17.46 MHz at
+  SS / 125 °C / 1.62 V (PEX toolchain in §3, open_pdks `f6eeac7d`). [Extracted comparison](../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)
+- The routed core's bounding box including pin stubs is 9780.44 µm²,
+  about 5.04× S1's reported 1940.782 µm² (36.820 µm × 52.710 µm). This
+  compares bounding rectangles for different architectures. S1's report
+  leaves its pin-stub treatment unspecified. On this core, merging polygons
+  within each layer and summing their areas gives 2668.48 µm² because overlap
+  counts once per layer. Projecting all layers onto one plane and merging
+  them gives 1205.30 µm². The routed bounding box is the provisional
+  convention for consumer budgets. [Core footprint](../layout/opamp_core/README.md) · [S1 dimensions](https://github.com/RTimothyEdwards/sky130_ef_ip__opamp/blob/e3ae288bad8407e96cf14d6169d6bf7c10c5eb7d/docs/sky130_ef_ip__opamp_rcx.md#L25-L27)
 
 ## 3. Position
 
 The differentiator is the **evidence chain**, not headline performance:
 
-- **Every recorded figure has a PVT grid behind it.** All six `[P]` rows were
+- **The schematic performance comparisons use a PVT grid.** All six `[P]` rows were
   measured at 15 points (5 corners × 3 temperatures, corner-paired `VDD`),
   and the worst case is reported next to the typical point. Of the sources
   surveyed, only S1 (CACE, 3 corners × 3 temperatures) reports corner results
   as numbers. S4 shows ff/ss results as plots only.
-- **Append-only, citable records.** Each figure traces to a record id with
-  its CSV, the rendered decks (`netlist-snapshots/<id>/`), raw ngspice logs,
-  the PDK pin (open_pdks `c6d73a35f524070e85faff4a6a9eef49553ebc2b`) and the
-  tool versions. Superseded sizings stay on file as baselines instead of being
-  overwritten.
+- **Append-only, citable records.** The DR-007 and DR-013 schematic grids
+  pin sky130A open_pdks `c6d73a35f524070e85faff4a6a9eef49553ebc2b`.
+  Their record IDs identify the CSVs, rendered decks and simulator logs.
+  Superseded sizings remain available as baselines.
 - **Contradictions are recorded, not hidden.** Hand estimates that simulation
   contradicted (GBW on the DR-002 sizing, fall slew, swing) are written up as
   findings. No target in `target-spec.md` was relaxed to make a result pass.
-- **What this block does not yet have.** It has no layout, DRC/LVS or
-  post-layout evidence, which S1 already shows. Until that exists, the
-  evidence chain is complete only up to schematic level.
+- **Layout verification.** Klt `0.7.0+g4cbdfa769875` with open_pdks
+  `c6d73a35` reports zero DRC violations and an LVS match.
+  Independent Magic `drc(full)` reports `drc_total` 2 for the inherited
+  poly-resistor contact-head rule. Netgen matches the circuits but reports
+  `pins_matched: false` because Magic exports four internal labels as ports.
+  [Core signoff results](../layout/opamp_core/README.md) · [Resistor-head finding](../layout/opamp_comp/README.md)
+- **Post-layout simulation.** The PEX run used sky130A open_pdks
+  `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, KLayout Tools
+  `0.8.1.dev849+gf05774458ae2`, KLayout 0.30.12 and an unreleased
+  sky130 deck (`deck.released: false`). It records 150 completed comparisons
+  across 15 paired PVT points for ten quantities (DC gain, GBW, phase margin,
+  quiescent power, rising and falling slew, output swing, and ICMR low edge,
+  high edge and width). A row marked `pass` means the driver returned both
+  schematic and extracted values. The report lists their percentage difference
+  without applying a tolerance. At SF / −40 °C / 1.8 V, for example, the ICMR
+  width fell from 0.7065 V to 0.5857 V (−17.098%). The two netlists use
+  different models for the Miller zero resistor (`res_high_po_1p41` in the
+  schematic and `res_high_po` in the extraction). The device-only result
+  separates the effect of
+  device representation from that of lumped interconnect RC. Falling slew and
+  output swing still miss their design targets. The schematic noise sweep in
+  §2 leaves the thermal floor unverified.
+  [PEX comparison report](../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json) · [Device-only attribution](../manifests/README.md)
 
 ## 4. Method and limits of this survey
 

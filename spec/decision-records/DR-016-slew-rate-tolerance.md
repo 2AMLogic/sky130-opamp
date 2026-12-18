@@ -27,8 +27,9 @@ Two ratified records disagree about the same number. DR-003 ratified slew as
 **met** (worst 19.88 V/µs @ SS/−40 °C, 99.4 %)". The item-5 envelope
 `manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json` grades
 the same rise number against `limits: {min: 20.0}` and reports `fail`
-(margin −0.1227 V/µs); `spec/target-spec.md:180` repeats DR-007's "rise met
-everywhere". Nothing ratified states the precision an "≈" row is graded at.
+(margin −0.1227 V/µs). Section 2 now reports both schematic edge misses
+under the 20 V/µs harness minimum. The ratified records leave the grading
+precision of “≈” open.
 
 Operator ruling (2026-11-18, `/fleet:decide` round 20261118-r16, q152, issue
 #289): each "≈" row gets its own stated tolerance in its own record; the
@@ -36,6 +37,12 @@ band is stated as two explicit sides (3 % default magnitude, a side may be
 zero); sides are chosen from what the row protects, not from which band the
 committed data clears; this record settles the DR-003 / DR-007 precedence by
 superseding; the fall edge is a design miss under any band.
+
+The [sg13g2-opamp direction record 0009](https://github.com/2AMLogic/sg13g2-opamp/blob/36da820c267af1138f9e07ecea7bb179714ca506/spec/decision-records/0009-literal-limits-design-margin-direction.md)
+retains literal limits and directs a design-margin plan under that project's
+operator ruling. Here DR-003 specifies an approximate slew and DR-007 calls
+19.88 V/µs met. The SKY130 ruling above calls for a row-specific proposal
+to resolve that ambiguity. The harness still uses 20 V/µs for each edge.
 
 Measured values (committed envelope above, worst case, SS / 1.62 V /
 −40 °C; shared by the 15-point paired grid):
@@ -70,22 +77,44 @@ Why these sides (what the row protects, independent of the data):
   zero by construction, not a tolerance on overshoot: the row has no
   ceiling.
 
-Grading under the proposed band (floor 19.4 V/µs): **rise passes** (19.88,
+On the standard schematic step (0.3·VDD → 0.7·VDD, which lies outside the measured input common-mode range at all 15 paired points), grading under the proposed band (floor 19.4 V/µs): **rise passes** (19.88,
 +0.48 V/µs margin; 19.79 on the 45-point grid, also passes); **fall fails**
 (11.04, 9.13 on the 45-point grid; 8.36 V/µs short of the floor on the
 paired grid).
 
+On the same step the [paired PEX record](../../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)
+puts the extracted-RC minima at 20.05 V/µs rising and 9.97 V/µs falling,
+both at SS / −40 °C / 1.62 V. All 15 extracted falling edges miss the proposed
+floor. The in-range step was run on the full 15-point paired grid with the
+same canonical DR-013 netlist (record
+`20261011-201913-046fe81-7c5771-tran-sr-icmr.csv`; 15/15 usable steps; the
+one-corner `20261011-201453-046fe81-c857e5-tran-sr-icmr.csv` run was the
+method probe). On that stimulus the schematic edges grade as follows:
+
+| In-range edge | Range (V/µs) | Below harness 20 V/µs | Below proposed 19.4 V/µs |
+|---|---:|---:|---:|
+| Rise | 18.394–20.517 | 9/15 | 4/15 |
+| Fall | 13.803–15.347 | 15/15 | 15/15 |
+
+Rise misses the proposed floor at SS at all three temperatures (1.62 V) and
+at FS / 125 °C / 1.80 V. The "rise passes" grading above therefore holds only
+on the out-of-range standard step. In-range coverage of the independent-supply
+grid remains open in [#497](https://github.com/2AMLogic/sky130-opamp/issues/497).
+
 **Precedence (supersession).** On ratification this record supersedes
 DR-003's slew clause *only as to the unstated precision*: the grading
-follows **DR-007's verdict** — the rise edge is *met* — because under the
+follows **DR-007's verdict** — the rise edge is *met* (standard step) — because under the
 `+0 % / −3 %` band DR-003's "both edges must meet it" and DR-007's "rise
-met" agree (both edges are still required to meet the row; the rise edge
-does, the fall edge does not). DR-003's symmetry requirement and its
+met" agree *on the standard step* (both edges are still required to meet the
+row; on that step the rise edge does, the fall edge does not). On the in-range
+step rise misses the floor at 4/15 paired points, so DR-007's "met" does not
+carry over to that stimulus. DR-003's symmetry requirement and its
 ratified-non-compliant fall verdict stand unchanged. Neither record is
 edited in place.
 
 **The fall edge is a design miss under any band.** `slew_rate` and item 5
-stay **failed**; this record changes the account (rise met, fall missed), not
+stay **failed**; this record changes the account (standard step: rise met,
+fall missed; in-range step: rise misses at 4/15, fall misses at 15/15), not
 the verdict. No fall-edge work is decided here (see DR-012).
 
 ## Alternatives considered
@@ -106,16 +135,12 @@ the verdict. No fall-edge work is decided here (see DR-012).
 
 ## Spec lines affected
 
-- `spec/target-spec.md` §2 slew-rate row: **no change needed** under the
-  proposed band (rise is met, as the row already says; fall is already
-  stated as partially closed). On ratification the row's target cell gains
-  the band (`≈ 20 V/µs, graded +0 % / −3 %`) and a pointer to this record —
-  a to-do on ratification, not applied while *proposed*.
-- `ROADMAP.md` item 5: **no correction needed** under the proposed band (it
-  already names the fall edge as the design miss). If the operator ratifies
-  a band that leaves rise *not met* (e.g. `+0 % / −0 %`), both the
-  target-spec row's "rise met everywhere" and ROADMAP item 5 must be
-  corrected in the ratification PR.
+- `spec/target-spec.md` §2 currently grades both edges against 20 V/µs.
+  §2 now reports both stimuli: the in-range paired regrade of both edges
+  (rise 4/15, fall 15/15 below the proposed floor) and the standard step.
+  Before ratification, #497 still owes the in-range independent-supply
+  coverage. The ratification PR must state the chosen floor, stimulus and
+  resulting grade for each edge in §2 and `ROADMAP.md` item 5.
 - DR-003 and DR-007: header "Superseded by" pointer only, added at
   ratification per existing convention; not edited here.
 
@@ -123,8 +148,9 @@ the verdict. No fall-edge work is decided here (see DR-012).
 
 - The committed envelope's `limits.min` is 20.0; it is **not** changed and
   no sim is re-run here (`sim/` is append-only). On ratification a future
-  re-grade would set `min: 19.4` for both edges; the rise edge then grades
-  `pass`, the fall edge still `fail`, and `slew_rate` remains a failed row.
+  re-grade would set `min: 19.4` for both edges; on the standard step the rise
+  edge then grades `pass` (on the in-range step it fails at 4/15 paired
+  points), the fall edge still `fail`, and `slew_rate` remains a failed row.
 - Item 5 stays `check_failed`; the closing path is the fall-edge work
   (#22, DR-012), unchanged.
 - Bad consequence: a band lower than the DR-003 text weakens the rise
