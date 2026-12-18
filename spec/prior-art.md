@@ -92,8 +92,10 @@ Rules:
 - This block's worst-case value over the 15 points is listed next to it so
   that the weaker rows stay visible.
 
-This block's reference figures (all from record `20261001-074923-c317ff9`
-unless another record is named):
+The table uses the historical schematic results from `20261001-074923-c317ff9`
+where it gives no other record ID. The bench pin records the intended
+reproduction setup. The current item 5 citations declare the executed
+toolchain per envelope. [DR-021](decision-records/DR-021-item5-evidence-toolchain-provenance.md)
 
 | Row | TT / 27 °C / 1.80 V | Worst of 15 PVT points | Target status (`target-spec.md` §2) |
 |---|---|---|---|
@@ -132,6 +134,10 @@ Comparison per source:
 - **No surveyed source can be compared like for like on the load-dependent
   rows (GBW, PM, slew).** None reports figures at 1.8 V into 2 pF. Most give
   a single unnamed corner, and one (S1) gives a sweep summary.
+- The surveyed SKY130 sources provide no comparable input common-mode range.
+  The November campaign measures 0.717–1.169 V at SS / −40 °C on a 1.62 V
+  rail using a 40 dB gain threshold. Rail-to-rail input ranges from
+  commercial devices use different test conditions.
 - Where comparison is possible (open-loop DC gain at the typical point), this
   block is **at parity** with S5 and above S3's reported 60 dB. That is not a
   performance claim: a 4–6 dB difference in DC gain says nothing about which
@@ -153,9 +159,10 @@ The differentiator is the **evidence chain**, not headline performance:
   as numbers. S4 shows ff/ss results as plots only.
 - **Append-only, citable records.** Each figure traces to a record id with
   its CSV, the rendered decks (`netlist-snapshots/<id>/`), raw ngspice logs,
-  the PDK pin (open_pdks `c6d73a35f524070e85faff4a6a9eef49553ebc2b`) and the
-  tool versions. Superseded sizings stay on file as baselines instead of being
-  overwritten.
+  and the toolchain metadata available for the run. The item 9 pin (open_pdks
+  `c6d73a35`, ngspice 42) describes the shipped benches. Worker metadata supplies
+  the executed toolchain for the item 5 envelopes documented in DR-021.
+  Superseded sizings stay on file as baselines.
 - **Contradictions are recorded, not hidden.** Hand estimates that simulation
   contradicted (GBW on the DR-002 sizing, fall slew, swing) are written up as
   findings. No target in `target-spec.md` was relaxed to make a result pass.
