@@ -1589,6 +1589,26 @@ def _timed_klt_submit(req_path: Path, tag: str, log_dir: Path,
     return None, time.monotonic() - t0, exc
 
 
+def _record_klt_job(log_dir: Path, tag: str, report: dict, wall: float, backend: str, snapshot_run_dir: Path,
+                    req_path: Path, klt_jobs: list[dict], *, config: CampaignConfig) -> dict:
+    """Persist one accepted `klt sim` response envelope and append its job entry
+    to `klt_jobs`; returns the response's environment block for the caller's
+    provenance check. The one writer shared by run_klt_analyses and
+    run_tran_sr_icmr (issue #530): both passes of a campaign record the same
+    nine fields against the same response path. The entry precedes the caller's
+    grading, so a response it then rejects keeps its envelope and its entry."""
+    response_rel = write_klt_response(log_dir, tag, report, config.export_envelope_dir)
+    env = report.get("environment", {})
+    klt_jobs.append({
+        "tag": tag, "backend": backend, "status": report.get("status"),
+        "corner_count": report.get("corner_count"), "wall_s": round(wall, 1), "remote": env.get("remote"),
+        "diagnostic_counts": report.get("diagnostic_counts"),
+        "request": f"sim/opamp-characterization/netlist-snapshots/{snapshot_run_dir.name}/{req_path.name}",
+        "response": response_rel,
+    })
+    return env
+
+
 def run_tran_sr_icmr(pdk, corners, backend, req_dir, log_dir, snapshot_run_dir, results, errors, klt_jobs,
                      klt_reports, supply_mode, supplies, icmr_rows, std_rows,
                      config: CampaignConfig = CampaignConfig()) -> None:
@@ -1626,15 +1646,8 @@ def run_tran_sr_icmr(pdk, corners, backend, req_dir, log_dir, snapshot_run_dir, 
             errors.append(f"{label}: {exc}")
             print(f"{label}: FAIL {exc}", file=sys.stderr)
             continue
-        response_rel = write_klt_response(log_dir, tag, report, config.export_envelope_dir)
-        env = report.get("environment", {})
-        klt_jobs.append({
-            "tag": tag, "backend": backend, "status": report.get("status"),
-            "corner_count": report.get("corner_count"), "wall_s": round(wall, 1), "remote": env.get("remote"),
-            "diagnostic_counts": report.get("diagnostic_counts"),
-            "request": f"sim/opamp-characterization/netlist-snapshots/{snapshot_run_dir.name}/{req_path.name}",
-            "response": response_rel,
-        })
+        env = _record_klt_job(log_dir, tag, report, wall, backend, snapshot_run_dir, req_path, klt_jobs,
+                              config=config)
         if "error" in report:
             errors.append(f"{label}: klt error: {report['error'].get('message')}")
             continue
@@ -1747,16 +1760,8 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
             errors.append(f"{tag}: {exc}")
             print(f"{tag}: FAIL {exc}", file=sys.stderr)
             continue
-        response_rel = write_klt_response(log_dir, tag, report, config.export_envelope_dir)
-        env = report.get("environment", {})
-        klt_jobs.append({
-            "tag": tag, "backend": backend, "status": report.get("status"),
-            "corner_count": report.get("corner_count"), "wall_s": round(wall, 1),
-            "remote": env.get("remote"),
-            "diagnostic_counts": report.get("diagnostic_counts"),
-            "request": f"sim/opamp-characterization/netlist-snapshots/{snapshot_run_dir.name}/{req_path.name}",
-            "response": response_rel,
-        })
+        env = _record_klt_job(log_dir, tag, report, wall, backend, snapshot_run_dir, req_path, klt_jobs,
+                              config=config)
         if "error" in report:
             errors.append(f"{tag}: klt error: {report['error'].get('message')}")
             continue

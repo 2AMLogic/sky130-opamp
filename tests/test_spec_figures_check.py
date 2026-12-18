@@ -773,7 +773,36 @@ class CommittedTests(unittest.TestCase):
                     "20261011-141126-04489d4-b4ac6f",  # DR-013 paired icmr/cmrr/tran-step
                     "20261011-194651-046fe81-86146b",  # issue #110 cartesian fleet campaign
                     "20261114-032827-96d9fbc-288af8",  # issue #282 PSRR+/PSRR- re-run
+                    "20261119-030444-02cc663-b6d61e",  # issue #506 November integrated-noise campaign
                 ))
+
+    def test_integrated_noise_range_is_mapped_and_drift_fails(self):
+        m = json.loads((_paths.REPO / sf.MAPPING).read_text(encoding="utf-8"))
+        noise = {f["reduce"]: f for f in m["figures"] if f.get("key") == "vn_int_100hz_1mhz_uvrms"}
+        self.assertEqual({k: v["expected"] for k, v in noise.items()}, {"min": 62.49, "max": 82.19})
+        spec = _paths.REPO / "spec" / "target-spec.md"
+        text = spec.read_text(encoding="utf-8")
+        self.assertEqual(text.count("**62.49–82.19 µV rms**"), 1)
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        for old in ("62.49", "82.19"):
+            with self.subTest(drifted=old):
+                # Fixture built from symlinks to the committed tree, with only the
+                # spec text substituted: nothing is copied, so the temp dir may sit
+                # inside the checkout without the fixture recursing into itself.
+                root = tmp / old
+                (root / "spec").mkdir(parents=True)
+                for entry in _paths.REPO.iterdir():
+                    if entry.name != "spec":
+                        (root / entry.name).symlink_to(entry)
+                for entry in (_paths.REPO / "spec").iterdir():
+                    if entry.name != "target-spec.md":
+                        (root / "spec" / entry.name).symlink_to(entry)
+                (root / "spec" / "target-spec.md").write_text(
+                    text.replace("**62.49–82.19 µV rms**", f"**{'62.50' if old == '62.49' else '62.49'}–"
+                                 f"{'82.19' if old == '62.49' else '82.20'} µV rms**"), encoding="utf-8")
+                errs = sf.check(root)
+                self.assertTrue(any("noise" in e.lower() for e in errs), errs)
 
 
 if __name__ == "__main__":
