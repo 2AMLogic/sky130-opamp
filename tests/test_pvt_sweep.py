@@ -2800,6 +2800,219 @@ class IcmrAwareSlewTests(unittest.TestCase):
         self.assertNotIn("fleet at capacity", err)
 
 
+class KltJobRecordTests(unittest.TestCase):
+    """Issue #530: the main pass (run_klt_analyses) and the in-ICMR slew pass
+    (run_tran_sr_icmr) persist every accepted `klt sim` response and its
+    campaign job entry through one writer, so one campaign's klt_jobs share a
+    single nine-field shape and response-path rule. Simulator-free: run_klt_sim
+    is mocked and a local simulator subprocess fails the test."""
+
+    TAGS = {"tran_sr": "tran-sr", "tran_sr_icmr": "tran-sr-icmr-tt-27C-1.8V"}
+    VARYING = ("tag", "request", "response")  # what tells one pass's entry from the other's
+    REMOTE = {"provider": "aws-batch-fleet", "job_id": "klt-sim-000000000000"}
+    WARNING = {"code": "nonconvergence", "severity": "warning", "message": "gmin stepping failed"}
+    COUNTS = {"by_code": {"nonconvergence": 1}, "by_severity": {"warning": 1}, "corners_with_diagnostics": 1}
+    WALL_S = 12.3  # every mocked submit is reported as 12.34 s, rounded to the recorded 0.1 s
+
+    class Pdk(FakePdk):
+        variant = "sky130A"
+        matches_pin, root, installed_commit = True, Path("/pdk"), "abc"
+        pin = {"open_pdks_commit": "abc"}
+        own_pin = {"rc_corner": {"choice": "typical"}}
+
+    def _fleet(self, d, reports=None, edit=None):
+        """A mocked `klt sim` answering both passes' requests: one passing unit
+        per requested point (measurements by request kind, a synthetic waveform
+        for the in-ICMR slew deck), run on the fleet. Each report is kept in
+        `reports` by tag; `edit(tag, report)` may alter it (a rejected
+        response) or raise (a failed submit)."""
+        kinds = (("tran-sr-icmr-", "tran_sr_icmr"), ("icmr-", "icmr"), ("tran-sr-", "tran_sr"))
+
+        def run_klt_sim(req_path, _out_dir, _backend):
+            req = json.loads(Path(req_path).read_text())
+            name = Path(req["netlist"]).name
+            kind = next(k for prefix, k in kinds if name.startswith(prefix))
+            units = []
+            for c in req["corners"]["process"]:
+                for t in req["corners"]["temperature_c"]:
+                    for v in req["corners"]["supply_v"]["vdd"]:
+                        unit = {"process": c, "temperature_c": t, "supply_v": {"vdd": v}, "status": "pass",
+                                "runtime_s": 1.5, "diagnostics": [dict(self.WARNING)], "artifacts": {},
+                                "measurements": FleetAnalysisTests._measurements(kind, v)}
+                        if kind == "tran_sr_icmr":
+                            wave = write_wave(Path(d) / f"{name}-wave.json", follower_wave(0.7, 1.2, vdd=v))
+                            unit["artifacts"]["waveform"] = wave
+                        units.append(unit)
+            tag = name[:-len("-body.spice")]
+            report = {"status": "pass", "corner_count": len(units), "corners": units,
+                      "environment": {"remote": dict(self.REMOTE)},
+                      "diagnostic_counts": json.loads(json.dumps(self.COUNTS))}
+            if reports is not None:
+                reports[tag] = json.loads(json.dumps(report))
+            return edit(tag, report) if edit else report
+        return run_klt_sim
+
+    def _pass(self, which, d, config=None, log_dir=None, **fleet):
+        """One pass against the mocked fleet under `d`; returns (jobs, errors, rows, graded)."""
+        import contextlib
+        import io
+
+        d = Path(d)
+        d.mkdir(parents=True, exist_ok=True)
+        log_dir = log_dir or d / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        (d / "req").mkdir()
+        (d / "snap").mkdir()
+        rows, jobs, errors, graded = {which: []}, [], [], []
+        icmr_rows = [{"corner": "tt", "temp_c": 27.0, "vdd_v": 1.8, "icmr_low_v": 0.6, "icmr_high_v": 1.3}]
+        real, config = pvt._timed_klt_submit, config or pvt.CampaignConfig()
+
+        def timed(req_path, tag, log_dir, backend):
+            report, _wall, exc = real(req_path, tag, log_dir, backend)
+            return report, self.WALL_S + 0.04, exc
+
+        with mock.patch.object(pvt, "run_klt_sim", self._fleet(d, **fleet)), \
+                mock.patch.object(pvt, "_timed_klt_submit", timed), FleetAnalysisTests._armed(self), \
+                contextlib.redirect_stderr(io.StringIO()):
+            if which == "tran_sr":
+                pvt.run_klt_analyses(["tran_sr"], FakeKltPdk(), ["tt"], [27.0], "batch", d / "req", log_dir,
+                                     d / "snap", rows, errors, jobs, graded, config=config)
+            else:
+                pvt.run_tran_sr_icmr(FakeKltPdk(), ["tt"], "batch", d / "req", log_dir, d / "snap", rows,
+                                     errors, jobs, graded, "paired", None, icmr_rows, [], config=config)
+        return jobs, errors, rows[which], graded
+
+    def _entry(self, tag, response, **override):
+        """The job entry both passes must write for the mocked single-unit report."""
+        entry = {"tag": tag, "backend": "batch", "status": "pass", "corner_count": 1, "wall_s": self.WALL_S,
+                 "remote": dict(self.REMOTE), "diagnostic_counts": json.loads(json.dumps(self.COUNTS)),
+                 "request": f"sim/opamp-characterization/netlist-snapshots/snap/{tag}-request.json",
+                 "response": response}
+        entry.update(override)
+        return entry
+
+    def test_one_private_function_writes_every_response_and_job_entry(self):
+        """The response write and the job entry each have exactly one call site in
+        the runner, in the same private function, and both passes call it."""
+        import ast
+
+        def own_calls(fn):
+            def walk(node):
+                for child in ast.iter_child_nodes(node):
+                    if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                        continue
+                    yield child
+                    yield from walk(child)
+            return [n for n in walk(fn) if isinstance(n, ast.Call)]
+
+        def callee(call):
+            func = call.func
+            if isinstance(func, ast.Name):
+                return func.id, None
+            return getattr(func, "attr", None), getattr(getattr(func, "value", None), "id", None)
+
+        functions = {n.name: n for n in ast.parse((EXP / "bin" / "pvt_sweep.py").read_text()).body
+                     if isinstance(n, ast.FunctionDef)}
+        calls = {name: [callee(c) for c in own_calls(fn)] for name, fn in functions.items()}
+        writes = sorted(name for name, cs in calls.items() if ("write_klt_response", None) in cs)
+        appends = sorted(name for name, cs in calls.items() if ("append", "klt_jobs") in cs)
+        self.assertEqual(writes, ["_record_klt_job"])
+        self.assertEqual(appends, writes)
+        callers = sorted(name for name, cs in calls.items() if ("_record_klt_job", None) in cs)
+        self.assertEqual(callers, ["run_klt_analyses", "run_tran_sr_icmr"])
+
+    def test_both_passes_record_the_same_nine_fields_for_the_same_report(self):
+        reports, entries = {}, {}
+        for which, tag in self.TAGS.items():
+            with self.subTest(pass_name=which), tempfile.TemporaryDirectory() as d:
+                jobs, errors, rows, graded = self._pass(which, d, reports=reports)
+                self.assertEqual(errors, [])
+                self.assertEqual(jobs, [self._entry(tag, f"{pvt.STAGE_REL}/logs/klt-{tag}-response.json")])
+                self.assertEqual(json.loads((Path(d) / "logs" / f"klt-{tag}-response.json").read_text()),
+                                 reports[tag])
+                self.assertEqual([(r["corner"], r["temp_c"], r["vdd_v"]) for r in rows], [("tt", 27.0, 1.8)])
+                self.assertEqual([t for t, _r in graded], [tag])
+                entries[which] = jobs[0]
+        main, in_icmr = entries["tran_sr"], entries["tran_sr_icmr"]
+        self.assertEqual(list(main), list(in_icmr))
+        self.assertEqual(len(main), 9)
+        self.assertEqual({k: v for k, v in main.items() if k not in self.VARYING},
+                         {k: v for k, v in in_icmr.items() if k not in self.VARYING})
+
+    def test_an_exported_envelope_is_recorded_by_its_committed_path_in_both_passes(self):
+        record_id = "20261217-000000-abc1234-000000"
+        reports = {}
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            config = pvt.CampaignConfig(export_envelope_dir=root / "manifests" / "envelopes")
+            with mock.patch.object(pvt, "REPO_ROOT", root):
+                for which, tag in self.TAGS.items():
+                    with self.subTest(pass_name=which):
+                        log_dir = root / ".stage" / f"{pvt.ARTIFACT_BENCH}-{record_id}"
+                        jobs, errors, _rows, _graded = self._pass(which, root / which, config=config,
+                                                                  log_dir=log_dir, reports=reports)
+                        response = f"manifests/envelopes/{record_id}-{tag}.klt.json"
+                        self.assertEqual(errors, [])
+                        self.assertEqual(jobs, [self._entry(tag, response)])
+                        self.assertEqual((root / response).read_text(), json.dumps(reports[tag], indent=2) + "\n")
+                        self.assertEqual(list(log_dir.glob("klt-*-response.json")), [])  # never into both
+
+    def test_a_rejected_response_is_still_recorded_but_never_graded(self):
+        no_provenance = "batch response carries no environment.remote provenance -- refusing"
+        cases = [  # (fleet answer, job-entry override, reported error)
+            ({"status": "error", "corner_count": 0, "corners": [], "error": {"message": "ngspice exited 1"}},
+             {"status": "error", "corner_count": 0}, "klt error: ngspice exited 1"),
+            ({"environment": {}}, {"remote": None}, no_provenance),
+            (sh.HarnessError("klt sim died"), None, "klt sim died"),
+        ]
+        for which, tag in self.TAGS.items():
+            for answer, override, message in cases:
+                with self.subTest(pass_name=which, answer=message), tempfile.TemporaryDirectory() as d:
+                    def edit(tag, report, answer=answer):
+                        if isinstance(answer, BaseException):
+                            raise answer
+                        report.update(answer)
+                        return report
+                    jobs, errors, rows, graded = self._pass(which, d, edit=edit)
+                    response = f"{pvt.STAGE_REL}/logs/klt-{tag}-response.json"
+                    self.assertEqual(errors, [f"{tag}: {message}"])
+                    self.assertEqual((rows, graded), ([], []))
+                    if override is None:  # a failed submit carries no response to persist
+                        self.assertEqual((jobs, list((Path(d) / "logs").iterdir())), ([], []))
+                    else:
+                        self.assertEqual(jobs, [self._entry(tag, response, **override)])
+                        self.assertTrue((Path(d) / "logs" / f"klt-{tag}-response.json").is_file())
+
+    def test_one_campaign_records_its_main_pass_jobs_before_the_in_icmr_pass(self):
+        import contextlib
+        import io
+        from contextlib import ExitStack
+
+        argv = ["--analyses", "icmr,tran_sr_icmr", "--corners", "tt", "--temps", "27", "--backend", "batch",
+                "--export-envelopes", "manifests/envelopes"]
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "records").mkdir()
+            (root / "snaps").mkdir()
+            with ExitStack() as stack:
+                for patch in [*fake_artifact_patches(root), FleetAnalysisTests._armed(self), mock.patch.multiple(
+                        pvt, REPO_ROOT=root, RECORDS_DIR=root / "records", SNAPSHOT_DIR=root / "snaps",
+                        resolve_pdk=self.Pdk, klt_available=lambda: "/bin/klt", klt_version=lambda: "klt-test",
+                        git_sha=lambda _r: "abc1234", run_klt_sim=self._fleet(root))]:
+                    stack.enter_context(patch)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                    rc = pvt.main(argv)
+            rec = json.loads(next((root / "records").glob("*.json")).read_text())
+            responses = [(job["response"], (root / job["response"]).is_file()) for job in rec["klt_jobs"]]
+        tags = ["icmr-tt", self.TAGS["tran_sr_icmr"]]
+        self.assertEqual((rc, rec["errors"]), (0, []))
+        self.assertEqual([job["tag"] for job in rec["klt_jobs"]], tags)
+        self.assertEqual(list(rec["klt_jobs"][1]), list(rec["klt_jobs"][0]))
+        prefix = f"manifests/envelopes/{rec['record_id']}-"
+        self.assertEqual(responses, [(f"{prefix}{tag}.klt.json", True) for tag in tags])
+
+
 class DiagnosticSiblingModuleTests(unittest.TestCase):
     """Issue #432: the three opt-in diagnostics (tran_step, swing_fixcm, tran_sr_icmr)
     are private sibling modules of pvt_sweep.py whose public names the runner
@@ -2825,7 +3038,7 @@ class DiagnosticSiblingModuleTests(unittest.TestCase):
         "_pvt_tran_sr_icmr": ("ICMR_SR_GUARD_V", "ICMR_SR_CLASSES", "ICMR_SR_PROXY_NODES"),
     }
     RUNNER_OWNED = ("load_wave", "swing_fixcm_row", "buffer_edge_headroom", "tran_sr_icmr_row", "_icmr_rows_for_slew",
-                    "run_tran_sr_icmr", "run_klt_analyses", "_timed_klt_submit")
+                    "run_tran_sr_icmr", "run_klt_analyses", "_timed_klt_submit", "_record_klt_job")
 
     def _sibling(self, name):
         import sys
@@ -2874,6 +3087,129 @@ class DiagnosticSiblingModuleTests(unittest.TestCase):
         with mock.patch.object(pvt, "SOLVER_SETTINGS", {"policy": "TEST"}):
             self.assertEqual(pvt.tran_sr_icmr_settings()["solver_settings"], {"policy": "TEST"})
             self.assertEqual(pvt.fixcm_settings()["solver_settings"], {"policy": "TEST"})
+
+
+class AcIqReconciliationTests(unittest.TestCase):
+    REC_ID = "20261113-150556-60489db-8101bf"
+
+    def test_committed_ac_iq_envelope_replays_csv_bench_and_signoff(self):
+        env_path = REPO / "manifests" / "envelopes" / f"{self.REC_ID}-ac-iq.klt.json"
+        env = json.loads(env_path.read_text())
+        rec = json.loads((RECORDS / f"{self.REC_ID}.json").read_text())
+        snap = EXP / "netlist-snapshots" / self.REC_ID
+        signoff = json.loads((REPO / "manifests" / "sky130-opamp.signoff.json").read_text())
+
+        self.assertEqual((snap / "ac-iq-body.spice").read_text(), (snap / "ac-body.spice").read_text())
+        body = (snap / "ac-iq-body.spice").read_text()
+        self.assertIn("Cload out 0 2p", body)
+        self.assertIn("Vss vss 0 dc 0", body)
+        self.assertIn("Iref vdd ibias dc 5u", body)
+        self.assertEqual((rec["matrix"]["cl_f"], rec["matrix"]["ibias_a"]), ("2p", "5u"))
+
+        req = json.loads((snap / "ac-iq-request.json").read_text())
+        req_meas = {m["name"]: m for m in req["measurements"]}
+        self.assertEqual(req_meas["iq_a"]["limits"], {"max": pvt.SPEC_IQ_MAX_A})
+        self.assertEqual(req_meas["iq_a"]["spec_row"], "quiescent_power")
+        self.assertNotIn("limits", req_meas["pq_w"])
+
+        ac_by_key = {}
+        with (RECORDS / f"{self.REC_ID}-ac.csv").open(newline="") as f:
+            for row in csv.DictReader(f):
+                key = (row["corner"], float(row["temp_c"]), float(row["vdd_v"]))
+                self.assertNotIn(key, ac_by_key, f"duplicate AC CSV corner {key}")
+                ac_by_key[key] = row
+        iq_by_key = {}
+        for unit in env["corners"]:
+            key = (unit["process"], float(unit["temperature_c"]), float(unit["supply_v"]["vdd"]))
+            self.assertNotIn(key, iq_by_key, f"duplicate AC-Iq envelope corner {key}")
+            iq_by_key[key] = unit
+        self.assertEqual(len(ac_by_key), 15)
+        self.assertEqual(set(iq_by_key), set(ac_by_key))
+
+        passed, failed = [], []
+        by_cid = {}
+        for key, unit in iq_by_key.items():
+            ms = {m["name"]: m for m in unit["measurements"]}
+            row = ac_by_key[key]
+            i_vdd = ms["i_vdd_a"]["value"]
+            vdd = ms["vdd_v"]["value"]
+            iq_env = ms["iq_a"]["value"]
+            pq_env = ms["pq_w"]["value"]
+            self.assertLess(i_vdd, 0.0)
+            self.assertAlmostEqual(-i_vdd, iq_env, places=12)
+            self.assertAlmostEqual(-i_vdd, float(row["iq_a"]), places=12)
+            self.assertAlmostEqual(-i_vdd * vdd, float(row["pq_w"]), places=12)
+            self.assertLessEqual(abs(pq_env - float(row["pq_w"])) / float(row["pq_w"]), pvt.KLT_VS_PYTHON_REL_TOL)
+            expected_status = "pass" if iq_env <= pvt.SPEC_IQ_MAX_A else "fail"
+            self.assertEqual(unit["status"], expected_status)
+            self.assertEqual(ms["iq_a"]["status"], expected_status)
+            (passed if expected_status == "pass" else failed).append(unit["corner_id"])
+            by_cid[unit["corner_id"]] = (iq_env, float(row["pq_w"]), expected_status)
+
+        self.assertEqual((len(passed), len(failed)), (2, 13))
+        self.assertEqual(env["metrics"]["sim__corner__failed_count"], len(failed))
+        self.assertEqual((env["status"], env["passed"], env["failed"]), ("fail", 2, 13))
+        self.assertEqual(by_cid["ss/1.620V/-40C"][2], "pass")
+        self.assertAlmostEqual(by_cid["ss/1.620V/-40C"][0], 6.42433e-5, places=10)
+        self.assertEqual(by_cid["tt/1.800V/27C"][2], "fail")
+        self.assertAlmostEqual(by_cid["tt/1.800V/27C"][0], 6.57449e-5, places=10)
+        self.assertEqual(by_cid["ss/1.620V/125C"][2], "fail")
+        self.assertLess(by_cid["ss/1.620V/125C"][1], 117.0e-6)
+        self.assertEqual(by_cid["ff/1.980V/125C"][2], "fail")
+        self.assertAlmostEqual(by_cid["ff/1.980V/125C"][0], 6.66284e-5, places=10)
+        self.assertAlmostEqual(by_cid["ff/1.980V/125C"][1], 131.924232e-6, places=10)
+
+        item5 = next(it for it in signoff["items"] if it["id"] == 5)
+        citation = env_path.relative_to(REPO).as_posix()
+        ac_iq_cit = next(c for c in item5["citations_graded"] if c["citation"] == citation)
+        self.assertEqual((ac_iq_cit["status"], ac_iq_cit["reason"], ac_iq_cit["rows"]),
+                         ("unmet", "check_failed", ["quiescent_power"]))
+        self.assertIn(ac_iq_cit["citation"], item5["detail"]["failed_citations"])
+        self.assertIn("quiescent_power", item5["detail"]["failed_rows"])
+
+    def test_missing_ac_iq_companion_fails_without_zero_current_row(self):
+        ac_unit = {
+            "values": {"gain_dc_db": 65.8, "gbw_hz": 2.25e7, "phase_at_gbw_rad": math.radians(-114.6)},
+            "status": "pass",
+            "runtime_s": 1.0,
+        }
+        for bad_iq in (
+            None,
+            {"values": {}, "status": "pass", "runtime_s": 1.0},
+            {"values": {"i_vdd_a": float("nan")}, "status": "pass", "runtime_s": 1.0},
+        ):
+            with self.subTest(bad_iq=bad_iq), self.assertRaises(sh.HarnessError):
+                pvt.ac_row("tt", 27.0, ac_unit, 1.8, bad_iq)
+
+        def fake_klt(req_path, _out_dir, _bk):
+            req = json.loads(Path(req_path).read_text())
+            is_iq = req["netlist"].startswith("ac-iq")
+            units = []
+            for corner, temp, vdd in (("ss", -40.0, 1.62), ("tt", 27.0, 1.8)):
+                if is_iq and corner == "tt":
+                    continue
+                meas = ([{"name": "i_vdd_a", "value": -6.42433e-5}] if is_iq else [
+                    {"name": "gain_dc_db", "value": 66.0},
+                    {"name": "gbw_hz", "value": 2.2e7},
+                    {"name": "phase_at_gbw_rad", "value": math.radians(-114.0)},
+                ])
+                units.append({
+                    "process": corner, "temperature_c": temp, "supply_v": {"vdd": vdd},
+                    "status": "pass", "runtime_s": 1.0, "diagnostics": [], "measurements": meas,
+                })
+            return {"status": "pass", "corner_count": len(units), "corners": units,
+                    "environment": {"remote": {"job_id": "test"}}}
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(pvt, "run_klt_sim", fake_klt):
+            dd = Path(d)
+            (dd / "snap").mkdir()
+            (dd / "logs").mkdir()
+            results, errors, jobs = {"ac": []}, [], []
+            pvt.run_klt_analyses(["ac"], FakeKltPdk(), ["ss", "tt"], [-40.0, 27.0], "batch",
+                                 dd / "req", dd / "logs", dd / "snap", results, errors, jobs, [])
+        self.assertEqual([(r["corner"], r["temp_c"]) for r in results["ac"]], [("ss", -40.0)])
+        self.assertGreater(results["ac"][0]["iq_a"], 0.0)
+        self.assertTrue(any("missing Iq companion unit" in e and "tt-27C" in e for e in errors))
 
 
 if __name__ == "__main__":

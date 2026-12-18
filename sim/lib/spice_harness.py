@@ -156,14 +156,50 @@ def render(template_path: Path, subs: dict) -> str:
     return text
 
 
-def git_sha(repo_root: Path) -> str:
+UNPUSHED_MARK = "-unpushed"
+DIRTY_MARK = "-dirty"
+_GIT_TIMEOUT_S = 30
+
+
+def _git(repo_root: Path, *args: str) -> subprocess.CompletedProcess | None:
+    """`git -C repo_root args...`, or None when git could not answer at all."""
     try:
         return subprocess.run(
-            ["git", "-C", str(repo_root), "rev-parse", "--short", "HEAD"],
-            capture_output=True, text=True, timeout=10, check=True,
-        ).stdout.strip()
+            ["git", "-C", str(repo_root), *args],
+            capture_output=True, text=True, timeout=_GIT_TIMEOUT_S,
+        )
     except (subprocess.SubprocessError, OSError):
+        return None
+
+
+def git_sha(repo_root: Path) -> str:
+    """The revision label a record stamps: the short HEAD revision, marked.
+
+    `<rev>` alone means HEAD was an ancestor of at least one remote-tracking
+    ref and the tracked tree matched it when stamped (issue #510: committed
+    records embed revisions that resolve to no commit, because they were
+    stamped from a local HEAD that was never pushed or was rewritten later).
+    Otherwise the label carries a visible marker, in this order:
+    `UNPUSHED_MARK` when HEAD is reachable from no `refs/remotes/*`, and
+    `DIRTY_MARK` when `git status` reports a change to a tracked file, staged or
+    not, so the committed tree is not what ran. Untracked files are not dirty:
+    a campaign's own new outputs are untracked when its record is written. A
+    probe git fails to answer counts as its marker, never as clean. `"unknown"`
+    when HEAD itself does not resolve. Either marker means the revision may
+    resolve to no commit later; the surviving anchor is the record's `dut`
+    block (`dut.sha256` plus the committed `netlist-snapshots/` copy).
+    """
+    head = _git(repo_root, "rev-parse", "--short", "HEAD")
+    if head is None or head.returncode != 0:
         return "unknown"
+    label = head.stdout.strip()
+    unpushed = _git(repo_root, "rev-list", "--max-count=1", "HEAD", "--not", "--remotes")
+    if unpushed is None or unpushed.returncode != 0 or unpushed.stdout.strip():
+        label += UNPUSHED_MARK
+    dirty = _git(repo_root, "status", "--porcelain", "--untracked-files=no")
+    if dirty is None or dirty.returncode != 0 or dirty.stdout.strip():
+        label += DIRTY_MARK
+    return label
 
 
 # --------------------------------------------------------------------------

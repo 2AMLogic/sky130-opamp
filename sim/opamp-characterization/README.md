@@ -42,16 +42,62 @@ hidden or softened.
 > L=0.3 µm, NMOS mirror group gm/ID 18, Rz 2.50 kΩ) was measured by
 > re-running this bench unchanged: see record
 > [`records/20261001-074923-c317ff9`](records/20261001-074923-c317ff9.md)
-> (GBW and rise SR now met everywhere; fall SR ×6.4; swing +11% at the
-> worst corner; the fall-SR mechanism — first-stage tail starvation, not
-> `M7`'s sink magnitude — is diagnosed and measured in
-> [`DR-007`](../../spec/decision-records/DR-007-device-resize-gbw-slew-swing.md)).
+> for the paired grid. GBW clears its target at all 15 points. The lowest
+> rise SR is 19.88 V/µs and fails the 20.0 V/µs floor. At SS / −40 °C, fall SR
+> increases 6.4× and swing increases 11%. The instrumented DR-002 baseline
+> transient at that corner traces slow falling slew to first-stage tail
+> starvation.
+> [DR-007, diagnosis](../../spec/decision-records/DR-007-device-resize-gbw-slew-swing.md).
+>
 > The fall-SR "Not done" bench below remains open and is now better-specified
 > by that diagnosis.
 
 Full per-row detail, every one of the 45 measured points, and the exact
 DR-002 citations each verdict is checked against, are in "Results by row"
 below.
+
+### Erratum to the DR-007 resize record (issue #474)
+
+The [resize record](records/20261001-074923-c317ff9.md) says fall SR
+improves at every point. The three exceptions appear when its
+[`20261001-074923-c317ff9-tran-sr.csv`](records/20261001-074923-c317ff9-tran-sr.csv)
+is joined to the DR-002 baseline
+[`20260916-032327-edc9f22-tran-sr.csv`](records/20260916-032327-edc9f22-tran-sr.csv)
+on `(corner, temp_c, vdd_v)` (15 matched points, same step levels at every
+point). The claim appears in the "every grid point improves" clause of
+the Slew rate (fall) row in the "Headline worst/best corner per row" table,
+and the no-regression bullet "Slew rate, fall: improves at all 15 points
+(smallest gain +0.7 V/us at tt/-40 C, largest +9.3 at ss/-40 C)".
+Recomputing `sr_fall_v_per_us` (DR-007) minus `sr_fall_v_per_us` (DR-002)
+per point gives a signed change from **-0.5572 V/us** (ff / 125 C) to
+**+9.3011 V/us** (ss / -40 C). Twelve values increase and three decrease,
+all at ff (1.98 V): -0.4206, -0.5427 and -0.5572 V/us at -40, 27 and 125 C. The
+smallest increase is +0.2438 V/us at sf / 125 C and tt / -40 C gains +2.4969
+V/us, so the bullet's "smallest gain +0.7 V/us at tt/-40 C" is wrong as
+well. Rise SR improves at all 15 points (+1.13 to +3.30 V/us), and output
+swing Vpp improves at all 15. Worst-case fall SR improves from 1.73 to
+11.03 V/us at ss / -40 C (8.65% to 55% of target). The same three ff rows
+are lower on the current (DR-013) sizing
+([`20261011-140526-04489d4-7e5893-tran-sr.csv`](records/20261011-140526-04489d4-7e5893-tran-sr.csv):
+15.2650, 15.1773 and 14.9669 V/us). The paired grid uses 1.98 V only at FF.
+On the [DR-013 independent-supply grid](records/20261011-194651-046fe81-86146b-tran-sr.csv),
+falling slew increases with VDD at every process and temperature. This
+grid measures one sizing. Identifying the cause of the resize deltas
+requires both sizings at matched process, temperature and supply.
+
+The resize record's rise verdict treated 19.88 V/µs at SS / −40 °C as
+meeting the approximate sizing target. The current item 5 paired-grid
+envelope grades rise as `fail` against its 20.0 V/µs floor (margin
+−0.1227 V/µs). Rise passes at 14 of 15 paired points and 40 of 45
+independent-supply points.
+[Paired-grid grading envelope](../../manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json).
+
+The same 15-point join of the [DR-002 AC CSV](records/20260916-032327-edc9f22-ac.csv)
+and [DR-007 AC CSV](records/20261001-074923-c317ff9-ac.csv) corrects two
+other bullets in the record’s no-regression comparison. GBW increases at
+all 15 points, by **1.633× at FF / 125 °C to 2.512× at SS / −40 °C**.
+DC gain falls at all 15 points, by **3.52 dB at SF / 27 °C to 9.98 dB at
+FS / −40 °C**. The resized gain still exceeds 60 dB at every point.
 
 ## Cold-start invocation
 
@@ -200,7 +246,8 @@ canonical design untouched). Fleet records `20261010-234414-b96590d-ea93d0`
 (FS/125 C gain screen) and `20261010-234542-1d6c918-7dfe83` (45/45, 0 failed).
 Fall SR improves at all 15 points (worst 11.03 -> 12.03 V/us @ SS/-40 C; TT/27 C
 14.64 -> 18.63), but remains below ~20 V/us at 12 of 15 points, and quiescent
-power rises 17 % (worst 154.9 uW). Gain, GBW, rise SR and PM >= 60 deg stay met.
+power rises 17 % (worst 154.9 uW). Gain, GBW and PM still meet their bounds.
+The minimum rise SR is 19.87 V/us.
 The topology comparison against the #78 tail-clamp result is the proposed
 [DR-012](../../spec/decision-records/DR-012-output-topology-comparison.md).
 
@@ -475,11 +522,15 @@ power, SF at 1.98 V:
 | Output swing | 0.948 Vpp @ SS / −40 °C / 1.62 V | **0.897 Vpp @ SF / −40 °C / 1.62 V** | SS → SF, −5.4% |
 | Quiescent power | 131.92 µW @ FF / 125 °C / 1.98 V | 132.03 µW @ SF / 125 °C / 1.98 V | FF → SF |
 
-Verdicts: gain ≥ 60 dB, GBW ≥ 16 MHz, phase margin ≥ 60° and rise slew ≥ 99%
-of the 20 V/µs sizing example hold at **all 45 points** — no previously-met
-verdict is lost at the new supply extremes. The two rows that were already
-partially closed get **worse**, not better, there: fall slew drops from 55% to
-46% of target and swing from 58.5% to 55.4% of the 1.62 V rail. All 135 units
+Gain ≥ 60 dB, GBW ≥ 16 MHz and phase margin ≥ 60° hold at **all 45 points**.
+Worst-case rise slew reaches **98.93% of target** at FS / −40 °C / 1.62 V.
+On the paired grid, 14 of 15 rise measurements meet the current 20.0 V/µs
+floor, and the [grading envelope](../../manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json)
+reports a rise failure at SS / −40 °C. On the cartesian grid, 40 of 45 meet
+that floor and 44 of 45 reach 99% of target. [DR-016](../../spec/decision-records/DR-016-slew-rate-tolerance.md)
+proposes a 19.4 V/µs floor, which rise would meet on both grids.
+At the new supply extremes, fall slew drops from 55% to 46% of target
+and swing from 58.5% to 55.4% of the 1.62 V rail. All 135 units
 passed (no convergence or headroom failures — the record's `errors` list is
 empty), so this grid is complete coverage; a complete grid with two unmet
 rows still supports no "met across the supply range" claim for those rows,
@@ -613,6 +664,59 @@ cited report is rerun, `current` passes them with that warning, and
 `--require-verified` is the strict mode. This is complementary to the
 report-integrity re-hash in `.github/workflows/signoff.yml` and says nothing
 about spec compliance.
+
+### Commit anchor of a record id (issue #510)
+
+Every record id is `<UTC timestamp>-<git revision>-<token>`, and the record
+JSON repeats the revision as `git.sha`. That revision is the record's only
+link back to the source tree that produced it, and it is a durable link only
+if it was pushed: a stamp taken from a local HEAD that was never pushed, or
+that was rewritten before it was, resolves to no commit once the branch is
+gone. Nothing else in a record depends on it. The DUT snapshot is the
+surviving anchor: `dut.sha256` plus the committed
+`netlist-snapshots/<record_id>/opamp_core.spice` it hashes, re-verified by
+`dut_identity.py validate` (16 of the records below, all OK as of `6666f4c7`,
+2026-12-08; the four `sink-*` records carry the same `dut` block but are not
+enumerated by `validate`, so their hashes were checked directly, 4 / 4). The
+artifact manifests verify too (`sim/lib/check_artifact_manifests.py`). No
+measurement is in doubt; what these records lack is commit-level provenance.
+
+Records whose embedded revision resolves to no commit, neither in a full
+clone nor on GitHub, as of `6666f4c7` (2026-12-08):
+
+- revision `15762af`, 18 records:
+  `20261011-222545-15762af-d91a55`, `20261011-223345-15762af-bee234`,
+  `20261011-224035-15762af-1a8397`, `20261011-224157-15762af-43d291`,
+  `20261011-224426-15762af-2dc678`, `20261011-224549-15762af-8e3ebb`,
+  `20261011-225131-15762af-debb19`, `20261011-233316-15762af-e16336`,
+  `20261011-234601-15762af-f94c3c`, `20261011-234754-15762af-323841`,
+  `20261011-234918-15762af-a85078`, `20261011-235606-15762af-ad1494`,
+  `20261012-000050-15762af-59a462`, `20261012-000320-15762af-9ec5de`,
+  `20261012-000557-15762af-9cc668`, `20261012-001158-15762af-3b9642`,
+  `20261012-001421-15762af-52ee39`, `20261012-001826-15762af-46d2b6`
+- revision `7d10f60`, 2 records: `20261012-002038-7d10f60-12f3e2`,
+  `20261012-013032-7d10f60-375ebb`
+
+Two more exist only on the branch of PR #504 as of its head `570cec8e` (open
+on 2026-12-08) and join this list if it merges unchanged: revision
+`68b38da5`, records `20261207-213132-68b38da5-461b09` and
+`20261207-215917-68b38da5-1d00c3` (same surviving anchor, verified). The
+records are not rewritten (`sim/` is append-only). Regenerate the list from
+any revision; it prints `<timestamp>-<revision>` for every record whose
+revision does not resolve:
+
+    git ls-tree -r --name-only HEAD sim/opamp-characterization/records/ \
+      | sed -n 's#.*/records/\([0-9]\{8\}-[0-9]\{6\}-[0-9a-f]\{7,8\}\)-.*#\1#p' | sort -u \
+      | while read -r id; do rev="${id##*-}"; git cat-file -e "$rev^{commit}" 2>/dev/null || echo "$id (rev $rev)"; done
+
+Since issue #510 the stamp says so itself. `git_sha()` in
+`../lib/spice_harness.py` (the label every runner puts in the id and in
+`git.sha`) returns `<rev>-unpushed` when HEAD is not an ancestor of any
+remote-tracking ref, plus `-dirty` when a tracked file differs from HEAD
+(untracked files do not count: a campaign's own outputs are untracked when
+its record is written). Either marker means the revision may resolve to no
+commit later, so read such a record through its `dut` block. Commit and push
+the branch before a campaign to get an unmarked id.
 
 ## Methodology
 
@@ -1133,10 +1237,11 @@ lower device currents at a fixed `gm/ID` bias point, expected and benign).
   As of the November re-run (#282), §2 reports both window minima and the
   PSRR row stays OPEN. The separate DC proposal and comparison to the 0.1 Hz
   readings are in [DR-019](../../spec/decision-records/DR-019-psrr-target.md).
-  The noise band is the spec row's proposed **100 Hz – 1 MHz** `[P]`; the
+  The noise band is the spec row's DR-003-ratified **100 Hz – 1 MHz**; the
   row states no integrated-noise limit, so only the thermal-floor estimate
-  (≈ 30 nV/√Hz) is a comparison point, and no 1/f corner or integrated figure
-  is in the spec.
+  (≈ 30 nV/√Hz) is a comparison point. The spec row also discloses the
+  November campaign's total integrated figure over that band (62.49–82.19 µV
+  rms, a measurement, not a verdict); no 1/f corner is in the spec.
 
 ### Result: PSRR (full 15-corner grid, batch fleet)
 
