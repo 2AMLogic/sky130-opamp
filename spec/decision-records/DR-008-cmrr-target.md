@@ -76,16 +76,17 @@ record has no `XM5` operating-point data to confirm the hypothesis.
 case on the full grid is 51.37 dB, leaving 1.37 dB of schematic margin
 over the proposed 50 dB floor.
 
-- CMRR is flat over the proposed band. Subtracting each point's 1 Hz value
-  from its other columns over all 90 rows of the 45-point CSV gives at most
-  0.0001 dB at 1 kHz, 0.0019 dB at 10 kHz and 0.18 dB at 100 kHz (largest
+- Subtracting each point's 1 Hz value from its other columns over all 90
+  rows of the 45-point CSV gives a maximum absolute change of 0.0001 dB
+  at 1 kHz, 0.0019 dB at 10 kHz and 0.18 dB at 100 kHz (largest
   at FF / −40 °C / 1.62 V, window centre). At 1 MHz the change runs from
   −7.72 dB (FF / −40 °C / 1.62 V, window centre) to +1.24 dB (TT / −40 °C /
   1.62 V, window centre). The
   [earlier 15-point report](../../sim/opamp-characterization/records/20261009-103006-566b9a5.md)
   claimed at most a 0.4 dB drop at 1 MHz. Its
   [CSV](../../sim/opamp-characterization/records/20261009-103006-566b9a5-cmrr.csv)
-  shows a maximum drop of 2.39 dB. The proposal uses the DC – 1 kHz band.
+  shows a maximum drop of 2.39 dB. A continuous-band minimum would require
+  a frequency sweep at both common-mode biases.
 - The ICMR bench in the same record gives an independent check, because it
   uses a different loop (output held at mid-rail) and a local DC sensitivity.
   At the binding FS / −40 °C / 1.62 V point its mid-rail DC CMRR is
@@ -107,11 +108,11 @@ over the proposed 50 dB floor.
 
 Proposed `spec/target-spec.md` §2 CMRR row:
 
-- **Target: CMRR ≥ 50 dB, DC – 1 kHz `[P]`.** It is graded as the worst
-  case over the full 45-point process × temperature × supply grid at
-  **both** recorded common-mode points (0.5·VDD and the 0.956 V window
-  centre). The spot frequencies are 1 Hz and 1 kHz, and 1 kHz is the
-  comparison frequency named in the bench README. Measured worst case:
+- **Target: CMRR ≥ 50 dB at 1 Hz and 1 kHz `[P]`.** It is graded as the
+  worst case over both frequencies and the full 45-point process ×
+  temperature × supply grid at **both** recorded common-mode points
+  (0.5·VDD and the 0.956 V window centre). The bench README names 1 kHz
+  as its comparison frequency. Measured worst case:
   51.37 dB (mid-rail, FS / −40 °C / 1.62 V), which leaves 1.37 dB of
   margin. At the window centre the worst case is 62.17 dB
   (SF / −40 °C / 1.62 V). On the earlier 15-point diagonal slice the figures
@@ -135,10 +136,10 @@ population's lower tail can only extend below the schematic worst case. (A
 signed mismatch term on a single device can cancel the systematic gain, but
 that is not the lower-tail question a population floor asks.) The penalty
 depends on mismatch gain relative to systematic common-mode gain. The
-51.37 dB minimum and its 1.37 dB margin describe the nominal schematic.
-At the local DC slope of about 0.16 dB/mV between the 40 dB and 50 dB
-edges, 1.37 dB corresponds to about 8.5 mV of common-mode voltage. The
-50 dB local DC edge is 0.8027 V, 7.3 mV below the 0.810 V mid-rail point.
+51.37 dB AC minimum and its 1.37 dB margin describe the nominal schematic.
+At the same tuple, the local DC bench places mid-rail 7.3 mV above the
+50 dB low edge (0.8100 V − 0.8027 V). Finding the common-mode voltage
+where AC CMRR reaches 50 dB would require an AC common-mode bias sweep.
 
 At the binding FS / −40 °C mid-rail bias, the 1 kHz CMRR is 72.41 dB at
 1.98 V, 66.65 dB at 1.80 V and 51.37 dB at 1.62 V. The average loss per
@@ -158,10 +159,10 @@ re-ratified its floor to ≥ 26.68 dB. A penalty of even 1.77 dB would leave
 
 The nominal minimum binds at FS / −40 °C / 1.62 V, mid-rail, where the
 1 kHz common-mode gain is +11.74 dB, near the top of the grid's
-−34.48 to +11.83 dB range. The voltage and supply margins above describe
-that bias. An added mismatch term can have a larger relative effect where
-the systematic common-mode gain is small, as at FF / −40 °C / 1.62 V,
-window centre (−34.48 dB common-mode gain, 97.79 dB nominal CMRR at 1 kHz).
+−34.48 to +11.83 dB range. An added mismatch term can have a larger
+relative effect where the systematic common-mode gain is small, as at
+FF / −40 °C / 1.62 V, window centre (−34.48 dB common-mode gain, 97.79 dB
+nominal CMRR at 1 kHz).
 The mismatch-inclusive minimum may bind at a different tuple. In
 [#361](https://github.com/2AMLogic/sky130-opamp/issues/361), report
 per-point Acm at both frequencies and biases, the mismatch-inclusive
@@ -195,8 +196,8 @@ the 50 dB sensitivity band already covers the target window at every point.
 ## Spec lines affected
 
 - `spec/target-spec.md` §2, **CMRR** row: Target, Stretch, Binding corner
-  and Status cells. `[TBD]` / `not started` becomes `≥ 50 dB [P]` /
-  `measured; target proposed (DR-008), not ratified`.
+  and Status cells. `[TBD]` / `not started` becomes
+  `≥ 50 dB at 1 Hz and 1 kHz [P]` / `measured; target proposed (DR-008), not ratified`.
 - `spec/target-spec.md` §5, OPEN bullet: notes the bench and this proposal.
   CMRR stays OPEN.
 - No other row changes. In particular, no ratified target is relaxed.
