@@ -7,8 +7,12 @@
 ## Context
 
 The integrator manifest previously used the compose report’s bounding box.
-The routed GDS includes pin stubs beyond that box. Its measured extent is
-9780.44 µm². The sibling `sg13g2-opamp` proposes the same convention in its
+The input pin stubs end at y = 25.50 µm, the compose report’s upper edge.
+A 0.30 µm-wide top-cell route on GDS layer 69/20 has a horizontal segment
+centered at y = 28.00 µm, setting the routed GDS upper edge at 28.15 µm
+(2.65 µm beyond the compose report’s box). The measured bounding-box area
+is 9780.44 µm².
+The sibling `sg13g2-opamp` proposes the same convention in its
 `0007-area-definition` record, with a committed measurement and a hash-keyed
 check.
 
