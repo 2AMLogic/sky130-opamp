@@ -83,8 +83,10 @@ python3 layout/bin/magic-signoff.py layout/<cell>/cell.json                 # se
   Before extraction it promotes exactly the cell's `lvs.pins` labels to Magic
   ports, by name (`port <pin> make <index>`); other labels keep naming their
   nets without becoming ports (#540). `--negative-control PIN=WRONG` promotes
-  one boundary pin under a name no label has and requires netgen to report
-  non-equivalent pin lists. Its evidence goes to
+  one boundary pin under a name no label has and requires a unique topology
+  match, an explicit pin-list mismatch for the compared cells, and all required
+  Magic device types. If netgen omits its pin verdict, `pins_matched` is `null`
+  in `magic.json` and the check fails. Control evidence goes to
   `<cell>/magic-signoff/negative-control/` only.
 
 ### The LVS reference comes from the design netlist

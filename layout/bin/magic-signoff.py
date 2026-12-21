@@ -71,7 +71,16 @@ def port_tcl(pins: list[str]) -> str:
     ``port <name> make <index>`` addresses a label by name; a declared name
     with no label makes no port and raises no Magic error.
     """
-    return "".join(f"port {pin} make {index}\n" for index, pin in enumerate(pins, 1))
+    # Double-quoted Tcl words still substitute backslashes, variables and
+    # commands. Escape those characters (and the closing quote) literally.
+    escapes = str.maketrans({
+        "\\": "\\\\", '"': '\\"', "$": "\\$", "[": "\\[",
+        "\n": "\\n", "\r": "\\r",
+    })
+    return "".join(
+        f'port "{pin.translate(escapes)}" make {index}\n'
+        for index, pin in enumerate(pins, 1)
+    )
 
 
 def parse_control(text: str) -> tuple[str, str]:
@@ -85,6 +94,16 @@ def parse_control(text: str) -> tuple[str, str]:
     if pin == wrong:
         raise BuildError(f"--negative-control {pin!r} would be promoted as itself")
     return pin, wrong
+
+
+def pin_lists_matched(report: str, cell: str, reference: str) -> bool | None:
+    """Return the explicit pin verdict, or None if netgen omitted it."""
+    lines = {line.strip() for line in report.splitlines()}
+    if f"Cell pin lists for {cell} and {reference} altered to match." in lines:
+        return False
+    if "Cell pin lists are equivalent." in lines:
+        return True
+    return None
 
 
 def control_detected(summary: dict) -> bool:
@@ -168,7 +187,7 @@ def run_signoff(
         "drc_by_rule": parsed["drc_by_rule"],
         "netgen": {
             "netlists_match_uniquely": "Netlists match uniquely." in report,
-            "pins_matched": "Cell pin lists are equivalent." in report,
+            "pins_matched": pin_lists_matched(report, cell, spec["lvs"]["subckt"]),
             "result_lines": [
                 line.strip()
                 for line in report.splitlines()
@@ -217,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
         spec.get("expect", {}).get("magic_types", ["nmos", "ndiff", "psubdiff", "poly"])
     )
 
-    if args.negative_control:
+    if args.negative_control is not None:
         pin, wrong = parse_control(args.negative_control)
         if pin not in pins:
             raise BuildError(f"--negative-control pin {pin!r} is not a boundary pin")
@@ -227,17 +246,21 @@ def main(argv: list[str] | None = None) -> int:
             [wrong if p == pin else p for p in pins],
             expect_types=expect_types,
         )
+        if summary["missing_expected_types"]:
+            return 1
         pins_matched = summary["netgen"]["pins_matched"]
+        status = {True: "EQUIVALENT", False: "differ", None: "not compared"}
         print(
             f"negative control {pin} promoted as {wrong}: netgen pin lists "
-            f"{'EQUIVALENT' if pins_matched else 'differ'}"
+            f"{status[pins_matched]}"
         )
         if not control_detected(summary):
-            reason = (
-                "MATCHED -- the pin comparison is not discriminating"
-                if pins_matched
-                else "did not match the topology either"
-            )
+            if pins_matched is True:
+                reason = "MATCHED -- the pin comparison is not discriminating"
+            elif pins_matched is None:
+                reason = "has no explicit pin comparison verdict"
+            else:
+                reason = "did not match the topology either"
             print(f"error: negative control {reason}", file=sys.stderr)
             return 1
         return 0
@@ -245,11 +268,14 @@ def main(argv: list[str] | None = None) -> int:
     summary, netgen_match = run_signoff(
         spec_path, cell_dir / "magic-signoff", pins, expect_types=expect_types
     )
+    pin_status = {
+        True: "pins equivalent", False: "PIN LISTS DIFFER", None: "PIN COMPARISON MISSING",
+    }
     print(
         f"magic drc(full): {summary['drc_total']} errors; types seen: "
         f"{' '.join(summary['magic_types_seen'])}; netgen: "
         f"{'match' if netgen_match else 'NO MATCH'} "
-        f"({'pins equivalent' if summary['netgen']['pins_matched'] else 'PIN LISTS DIFFER'})"
+        f"({pin_status[summary['netgen']['pins_matched']]})"
     )
     if summary["missing_expected_types"]:
         return 1
