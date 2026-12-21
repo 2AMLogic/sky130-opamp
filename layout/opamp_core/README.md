@@ -29,10 +29,24 @@ campaign was run. `manifests/sky130-opamp.json` cites `extract.json`, `drc.json`
 | Magic 8.3.683 `drc(full)`, `sky130A.tech` | **FAIL: `drc_total` 2** (Magic `drc listall count total`; `drc listall why`: 2 boxes in 1 message), rule `poly contact extends poly resistor by < 2.16um (licon.1c + li.5)`, the inherited `opamp_comp` finding. The `opamp_comp` run also reported the contact-length rule (1 box); it is absent here. Not investigated. Non-vacuous: types seen include `nmos pmos ppolyres mimcap metal1-4` | `magic-signoff/magic.json` |
 | netgen 1.5.133 + `sky130A_setup.tcl` (Magic extraction vs the same reference) | `Circuits match uniquely.`, `Netlists match uniquely.` **but the pin lists differ**: Magic exports the labelled internal nets `d1 d2 tail cz` as ports, the reference has only the six boundary pins. netgen altered the pin lists to match; `pins_matched` is `false`, so `magic-signoff.py` exits 3 on this as well as on DRC | `magic-signoff/netgen.out` |
 
-Toolchain: klt `0.7.0+g4cbdfa769875`, KLayout 0.30.12, sky130A open_pdks
-`c6d73a35f524070e85faff4a6a9eef49553ebc2b` (`layout/pdk.json`). Bounding box
--20.0 .. 141.5 x -32.41 .. 25.5 um (includes pin stubs). Top-cell GDS SHA-256
+The layout verification used klt `0.7.0+g4cbdfa769875`, KLayout 0.30.12 and sky130A open_pdks
+`c6d73a35f524070e85faff4a6a9eef49553ebc2b` (`layout/pdk.json`). The SHA-256 of [the top-cell GDS](opamp_core.gds) is
 `59f900e1dcbb088a7b9da9aad761685def2208f7139a671db2f0fbe5d46bf25a`.
+
+Across all layers of `opamp_core` and its instances, the drawn geometry
+spans (−20.0, −32.41) to (141.5, 28.15) µm, including pin stubs. The
+measurement excludes text origins.
+The footprint is **161.5 µm × 60.56 µm = 9780.44 µm²**. Layer 69/20 reaches
+the upper Y edge. The [compose report](compose.response.json) gives 25.5 µm
+for that edge and therefore understates the final routed extent.
+
+With the KLayout Python bindings installed, run
+`python3 layout/opamp_core/check_area.py` from the repository root to check
+the published top cell, its bounding box at database-unit precision, and both
+secondary areas in the [manifest’s](../../manifests/integrator.json) selected
+[measurement record](area.json). Merging polygons within
+each layer and summing yields 2668.48 µm². Merging again across layers counts
+each covered location once and yields 1205.30 µm².
 
 ## Regenerate and check
 

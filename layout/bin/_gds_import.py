@@ -38,6 +38,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 _GDS_BGNLIB = 0x0102
 _GDS_BGNSTR = 0x0502
 _GDS_STRNAME = 0x0606
+_GDS_SNAME = 0x1206  # structure named by an SREF or AREF
 _GDS_ENDLIB = 0x0400
 
 
@@ -95,6 +96,20 @@ def gds_cell_names(path: Path) -> list[str]:
         if rectype == _GDS_STRNAME:
             names.append(data[start:end].rstrip(b"\x00").decode())
     return names
+
+
+def gds_top_cell_names(path: Path, data: bytes) -> set[str]:
+    """Top cells are defined structures that no instance references."""
+    defined = set()
+    referenced = set()
+    for rectype, start, end in _gds_records(path, data):
+        if rectype == _GDS_STRNAME:
+            defined.add(data[start:end].rstrip(b"\x00").decode())
+        elif rectype == _GDS_SNAME:
+            referenced.add(data[start:end].rstrip(b"\x00").decode())
+        elif rectype == _GDS_ENDLIB:
+            return defined - referenced
+    raise BuildError(f"{path}: missing GDS ENDLIB record")
 
 
 def validate_blocks(spec: dict, spec_dir: Path) -> dict[str, Path]:
