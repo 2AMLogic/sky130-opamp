@@ -9,6 +9,13 @@
     "drc_style": "drc(full)",
     "netgen_setup": "sky130A_setup.tcl"
   },
+  "boundary_pins": [
+    "out",
+    "d2",
+    "ibias",
+    "vdd",
+    "vss"
+  ],
   "magic_types_seen": [
     "nwell",
     "pwell",

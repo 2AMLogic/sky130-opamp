@@ -19,8 +19,19 @@ substitute: on these streams it yields an empty top cell, which then
 "passes" DRC vacuously. The script therefore also requires that Magic sees
 the expected device types before it trusts a zero count.
 
+The port boundary is the cell's declared ``lvs.pins``. Each pin label is
+promoted by name (``port <pin> make <index>``) before extraction, so the
+extracted subcircuit carries exactly the reference's pins. Every other label
+stays a label and still names its node: bare ``port makeall`` also exports the
+labelled internal nets as ports, and netgen then alters both pin lists to
+finish. A declared pin whose label is missing or mislabelled in the GDS
+becomes no port at all and reaches netgen as a pin-list mismatch;
+``--negative-control PIN=WRONG`` exercises that path.
+
 Usage:
     python3 layout/bin/magic-signoff.py layout/opamp_stage1/cell.json
+    python3 layout/bin/magic-signoff.py layout/opamp_core/cell.json \\
+        --negative-control out=oout
 """
 
 from __future__ import annotations
@@ -54,32 +65,52 @@ def signoff_clean(summary: dict, netgen_match: bool) -> bool:
     )
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("spec", type=Path)
-    parser.add_argument(
-        "--expect-types",
-        default=None,
-        help="comma-separated Magic types that must be present (anti-vacuous "
-        "guard); default: the cell.json's expect.magic_types, else "
-        "nmos,ndiff,psubdiff,poly",
-    )
-    args = parser.parse_args(argv)
-    spec_path = args.spec.resolve()
+def port_tcl(pins: list[str]) -> str:
+    """Tcl promoting exactly *pins* to Magic ports, numbered in declared order.
+
+    ``port <name> make <index>`` addresses a label by name; a declared name
+    with no label makes no port and raises no Magic error.
+    """
+    return "".join(f"port {pin} make {index}\n" for index, pin in enumerate(pins, 1))
+
+
+def parse_control(text: str) -> tuple[str, str]:
+    """``PIN=WRONG``: promote boundary pin *PIN* under the name *WRONG*."""
+    try:
+        pin, wrong = text.split("=", 1)
+    except ValueError as exc:
+        raise BuildError(f"--negative-control wants PIN=WRONG, got {text!r}") from exc
+    if not pin or not wrong:
+        raise BuildError(f"--negative-control wants PIN=WRONG, got {text!r}")
+    if pin == wrong:
+        raise BuildError(f"--negative-control {pin!r} would be promoted as itself")
+    return pin, wrong
+
+
+def control_detected(summary: dict) -> bool:
+    """True only if netgen matched the topology and flagged the pin lists."""
+    netgen = summary["netgen"]
+    return netgen["netlists_match_uniquely"] is True and netgen["pins_matched"] is False
+
+
+def run_signoff(
+    spec_path: Path, out: Path, ports: list[str], *, expect_types: str
+) -> tuple[dict, bool]:
+    """DRC, extract and compare the cell; write the evidence to *out*.
+
+    *ports* are the labels promoted to Magic ports, in port order. Returns
+    ``(summary, netgen_match)``.
+    """
     spec = json.loads(spec_path.read_text())
     cell_dir = spec_path.parent
     cell = spec["cell"]
     variant = spec["pdk"]["variant"]
-    expect_types = args.expect_types or ",".join(
-        spec.get("expect", {}).get("magic_types", ["nmos", "ndiff", "psubdiff", "poly"])
-    )
 
     pdk = run_klt(["pdk", "find", "--pdk", variant], env=dict(os.environ))
     magic_tech = Path(pdk["assets"]["magic"]) / f"{variant}.tech"
     netgen_setup = Path(pdk["assets"]["netgen"]) / f"{variant}_setup.tcl"
 
-    out = cell_dir / "magic-signoff"
-    out.mkdir(exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="magic-signoff-") as tmp:
         tmp_dir = Path(tmp)
         flatten_gds(cell_dir / f"{cell}.gds", tmp_dir)
@@ -88,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
                 cell,
                 magic_tech,
                 tmp_dir,
-                pre="port makeall\n",
+                pre=port_tcl(ports),
                 post=EXTRACT_TAIL.format(cell=cell),
             )
         )
@@ -130,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
             "drc_style": "drc(full)",
             "netgen_setup": netgen_setup.name,
         },
+        "boundary_pins": list(ports),
         "magic_types_seen": types,
         "missing_expected_types": missing,
         "drc_total": parsed["drc_total"],
@@ -144,16 +176,82 @@ def main(argv: list[str] | None = None) -> int:
             ][-6:],
         },
     }
-    write_json(out / "magic.json", summary)
-    print(
-        f"magic drc(full): {summary['drc_total']} errors; types seen: {' '.join(types)}; "
-        f"netgen: {'match' if netgen_match else 'NO MATCH'}"
-    )
     if missing:
         print(
             f"error: expected Magic types missing {missing} -- result would be vacuous",
             file=sys.stderr,
         )
+    write_json(out / "magic.json", summary)
+    return summary, netgen_match
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("spec", type=Path)
+    parser.add_argument(
+        "--expect-types",
+        default=None,
+        help="comma-separated Magic types that must be present (anti-vacuous "
+        "guard); default: the cell.json's expect.magic_types, else "
+        "nmos,ndiff,psubdiff,poly",
+    )
+    parser.add_argument(
+        "--negative-control",
+        metavar="PIN=WRONG",
+        help="promote boundary pin PIN under WRONG, a name no label has, and "
+        "require netgen to report non-equivalent pin lists (evidence under "
+        "<cell>/magic-signoff/negative-control/)",
+    )
+    args = parser.parse_args(argv)
+    spec_path = args.spec.resolve()
+    spec = json.loads(spec_path.read_text())
+    cell_dir = spec_path.parent
+    pins = spec.get("lvs", {}).get("pins")
+    if (
+        not isinstance(pins, list)
+        or not pins
+        or not all(isinstance(p, str) for p in pins)
+    ):
+        raise BuildError(f"{args.spec}: lvs.pins must be a non-empty list of pin names")
+    expect_types = args.expect_types or ",".join(
+        spec.get("expect", {}).get("magic_types", ["nmos", "ndiff", "psubdiff", "poly"])
+    )
+
+    if args.negative_control:
+        pin, wrong = parse_control(args.negative_control)
+        if pin not in pins:
+            raise BuildError(f"--negative-control pin {pin!r} is not a boundary pin")
+        summary, _ = run_signoff(
+            spec_path,
+            cell_dir / "magic-signoff" / "negative-control",
+            [wrong if p == pin else p for p in pins],
+            expect_types=expect_types,
+        )
+        pins_matched = summary["netgen"]["pins_matched"]
+        print(
+            f"negative control {pin} promoted as {wrong}: netgen pin lists "
+            f"{'EQUIVALENT' if pins_matched else 'differ'}"
+        )
+        if not control_detected(summary):
+            reason = (
+                "MATCHED -- the pin comparison is not discriminating"
+                if pins_matched
+                else "did not match the topology either"
+            )
+            print(f"error: negative control {reason}", file=sys.stderr)
+            return 1
+        return 0
+
+    summary, netgen_match = run_signoff(
+        spec_path, cell_dir / "magic-signoff", pins, expect_types=expect_types
+    )
+    print(
+        f"magic drc(full): {summary['drc_total']} errors; types seen: "
+        f"{' '.join(summary['magic_types_seen'])}; netgen: "
+        f"{'match' if netgen_match else 'NO MATCH'} "
+        f"({'pins equivalent' if summary['netgen']['pins_matched'] else 'PIN LISTS DIFFER'})"
+    )
+    if summary["missing_expected_types"]:
         return 1
     return 0 if signoff_clean(summary, netgen_match) else 3
 

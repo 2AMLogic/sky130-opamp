@@ -1,6 +1,6 @@
 * NGSPICE file created from opamp_core.ext - technology: sky130A
 
-.subckt opamp_core d2 inp out inn vss cz ibias tail vdd d1
+.subckt opamp_core vdd vss inn inp out ibias
 X0 d2 cz vss sky130_fd_pr__res_high_po_1p41 l=9.765
 X1 ibias ibias vss vss sky130_fd_pr__nfet_01v8 ad=3.2844 pd=16.48 as=3.2844 ps=16.48 w=7.82 l=1.2
 X2 d1 inn tail vss sky130_fd_pr__nfet_01v8 ad=1.2663 pd=6.87 as=1.2663 ps=6.87 w=3.015 l=1.2

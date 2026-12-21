@@ -105,8 +105,8 @@ identified there.
         `subckt-call` reference carries its own supply pins, so they take
         part in the ordinary compare) and `body_verification.status` is
         `verified` (0 devices needing a check), both as reported in
-        `lvs.json`. netgen on the Magic extraction matches circuits but with
-        differing pin lists (`magic-signoff/netgen.out`).
+        `lvs.json`. netgen on the Magic extraction matches circuits with
+        equivalent pin lists (`magic-signoff/netgen.out`).
       - **Item 11**: `vdd` and `vss` each resolve to one island with zero
         unlabelled conductor on their owned roles (`met1`, `met4`); the
         n-well tap tie (`nwell_tap_vdd`, the dedicated `tap` layer under

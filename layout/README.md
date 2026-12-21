@@ -18,8 +18,9 @@ the resistor heads, see `opamp_comp/README.md`).**
 klt DRC clean, klt LVS match against the whole `opamp_core` netlist, negative
 control mismatches, `--check` reproduces it. The PDK's Magic `drc(full)` of
 the assembled core **fails**: it inherits the unfixed `opamp_comp` resistor-head
-finding (`drc_total` 2, `licon.1c`), and netgen's pin lists differ because Magic
-exports the internal labelled nets as ports (devices and nets match uniquely);
+finding (`drc_total` 2, `licon.1c`); netgen matches the Magic extraction with
+equivalent pin lists, because `magic-signoff.py` promotes only the six declared
+`lvs.pins` to ports (#540; devices and nets match uniquely);
 see `opamp_core/README.md`. It is not foundry-DRC-clean. The assembled core
 is cited: `manifests/sky130-opamp.json` holds five `layout/opamp_core/`
 evidence citations (`extract.json`, `drc.json` and `lvs.json` for T1 items
@@ -79,6 +80,12 @@ python3 layout/bin/magic-signoff.py layout/<cell>/cell.json                 # se
 - `magic-signoff.py` checks the committed GDS with the PDK's own Magic
   `drc(full)` deck and netgen LVS. This is needed because klt's curated deck
   has no implant, `npc` or poly-endcap rules (see `opamp_stage1/README.md`).
+  Before extraction it promotes exactly the cell's `lvs.pins` labels to Magic
+  ports, by name (`port <pin> make <index>`); other labels keep naming their
+  nets without becoming ports (#540). `--negative-control PIN=WRONG` promotes
+  one boundary pin under a name no label has and requires netgen to report
+  non-equivalent pin lists. Its evidence goes to
+  `<cell>/magic-signoff/negative-control/` only.
 
 ### The LVS reference comes from the design netlist
 
