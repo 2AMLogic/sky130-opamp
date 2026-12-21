@@ -41,19 +41,16 @@ LAYOUT_KINDS = ("extract", "drc", "lvs", "pex", "erc")
 
 REMEDIATION = (
     "Every native layout citation that marks a T1 item met must carry "
-    "input_verified: true (klt re-hashed the artifact the report names and it "
-    "matched). Re-run the producing klt command on the committed layout, commit "
-    "the fresh report, update the manifest's pinned content_hash, and regenerate "
-    "manifests/sky130-opamp.signoff.json in the same PR (see manifests/README.md)."
+    "input_verified: true. Re-run the producing klt command with the current "
+    "inputs, commit the fresh report, update the manifest's pinned content_hash, "
+    "and regenerate manifests/sky130-opamp.signoff.json in the same PR "
+    "(see manifests/README.md)."
 )
 
 GLOSS = {
-    False: "klt re-hashed the artifact this report names and it no longer matches "
-    "provenance.input.content_hash; the report describes a layout revision "
-    "that is not the one on disk",
-    None: "nothing shows this report describes the layout on disk; klt re-hashed "
-    "no artifact (no recorded hash, or the named one is missing, unreadable "
-    "or untracked)",
+    False: "a report input on disk differs from its recorded hash",
+    None: "klt could not verify every report input (check for a missing hash "
+    "or a missing, unreadable or untracked input)",
 }
 NOT_AFFIRMATIVE = "only true is an affirmative input verification"
 
@@ -64,6 +61,14 @@ def _type_name(value):
 
 def _render(value):
     return "null" if value is ... else json.dumps(value, default=repr)
+
+
+def _report_source(citation):
+    for key in ("file", "command"):
+        source = citation.get(key)
+        if isinstance(source, str) and source:
+            return source
+    return "<missing file or command>"
 
 
 def _label(index, item):
@@ -167,8 +172,7 @@ def check_record(signoff, root=REPO):
             if kind not in LAYOUT_KINDS:
                 continue
             checked += 1
-            report = part.get("file")
-            report = report if isinstance(report, str) and report else "<missing file>"
+            report = _report_source(part)
             verified = part.get("input_verified", ...)
             head = (
                 f"{position}{report} [kind {kind}] input_verified={_render(verified)}"

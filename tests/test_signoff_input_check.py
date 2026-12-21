@@ -133,7 +133,26 @@ class CheckTests(Fixture):
         self.assertEqual(
             offending(fails[0]), ("layout/opamp_core/extract.json", "extract", "false")
         )
-        self.assertIn("no longer matches provenance.input.content_hash", fails[0])
+        self.assertIn("a report input on disk differs from its recorded hash", fails[0])
+
+    def test_command_sources_in_verified_and_stale_citations(self):
+        drc = cite(None, "drc", command="cat drc.json")
+        power = item11(lvs_verified=False)
+        power["citation"]["parts"][1].update(file=None, command="cat lvs.json")
+        self.signoff(record([item(3, TITLES[3], "met", drc), power]))
+
+        n, oks, fails = self.run_check()
+        self.assertEqual((n, len(oks), len(fails)), (3, 2, 1))
+        self.assertEqual(
+            oks[0], "item 3 (DRC clean): OK cat drc.json [kind drc] input_verified=true"
+        )
+        self.assertTrue(
+            fails[0].startswith(
+                "item 11 (Power delivery (structural)): part 2/2 cat lvs.json "
+                "[kind lvs] input_verified=false --"
+            ),
+            fails[0],
+        )
 
     def test_one_stale_item11_part_fails(self):
         self.signoff(record([item11(erc_verified=True, lvs_verified=False)]))
@@ -173,7 +192,7 @@ class CheckTests(Fixture):
         self.assertEqual(
             offending(fails[0]), ("layout/opamp_core/drc.json", "drc", "null")
         )
-        self.assertIn("re-hashed no artifact", fails[0])
+        self.assertIn("could not verify every report input", fails[0])
 
     def test_missing_input_verified_fails(self):
         items = fresh_items()
@@ -443,9 +462,10 @@ class CommittedRecordTests(unittest.TestCase):
             citation = item["citation"]
             for part in citation.get("parts", [citation]):
                 if part["kind"] in sic.LAYOUT_KINDS:
-                    self.assertIs(part["input_verified"], True, part["file"])
+                    source = part.get("file") or part["command"]
+                    self.assertIs(part["input_verified"], True, source)
                     expected.append(
-                        f"{part['file']} [kind {part['kind']}] input_verified=true"
+                        f"{source} [kind {part['kind']}] input_verified=true"
                     )
 
         n, oks, fails = sic.check_record(sic.DEFAULT_SIGNOFF, _paths.REPO)
