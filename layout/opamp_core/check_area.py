@@ -37,7 +37,8 @@ def main():
     matched = True
 
     # Compare integer database units scaled to µm. Only areas are rounded.
-    box = top.bbox()
+    # The recursive polygon regions include routed paths and pin stubs but omit text.
+    box = projected.bbox()
     dbu = Decimal(str(layout.dbu))
     bbox = {
         "left": box.left * dbu,

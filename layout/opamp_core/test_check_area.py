@@ -72,6 +72,11 @@ class AreaSignoffTests(unittest.TestCase):
         self.publish(9781.25)
         self.check_commands()
 
+    def test_outlying_subcell_text_does_not_extend_footprint(self):
+        self.child.shapes(self.layer).insert(db.Text("pin", db.Trans(200000, 100000)))
+        self.publish(9780.44)
+        self.check_commands()
+
     def test_geometry_checks_selected_record_even_when_area_matches(self):
         shutil.copy(self.root / self.man["area_record"], self.gds.with_name("area.json"))
         # Translate the recorded box one grid step. Its dimensions, area and

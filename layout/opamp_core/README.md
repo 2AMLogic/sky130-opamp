@@ -33,8 +33,9 @@ The layout verification used klt `0.7.0+g4cbdfa769875`, KLayout 0.30.12 and sky1
 `c6d73a35f524070e85faff4a6a9eef49553ebc2b` (`layout/pdk.json`). The SHA-256 of [the top-cell GDS](opamp_core.gds) is
 `59f900e1dcbb088a7b9da9aad761685def2208f7139a671db2f0fbe5d46bf25a`.
 
-Reading that file in KLayout, `layout.cell("opamp_core").dbbox()` gives
-(−20.0, −32.41) to (141.5, 28.15) µm across all layers, including pin stubs.
+Across all layers of `opamp_core` and its instances, the drawn geometry
+spans (−20.0, −32.41) to (141.5, 28.15) µm, including pin stubs. The
+measurement excludes text origins.
 The footprint is **161.5 µm × 60.56 µm = 9780.44 µm²**. Layer 69/20 reaches
 the upper Y edge. The [compose report](compose.response.json) gives 25.5 µm
 for that edge and therefore understates the final routed extent.

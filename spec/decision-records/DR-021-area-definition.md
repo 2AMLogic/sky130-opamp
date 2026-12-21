@@ -18,9 +18,11 @@ check.
 
 ## Decision
 
-Propose that the reported area of `opamp_core` is the **top-cell bounding-box
-area** (width × height over all layers, pin stubs included), measured from
-the committed GDS with `klt stats --top opamp_core --format json`.
+Propose that the reported area of `opamp_core` is the **width × height of
+the bounding box of drawn geometry** across all layers of the top cell and
+its instances, including routes and pin stubs. Text origins are excluded.
+Run `python3 layout/opamp_core/check_area.py` to measure this extent from
+the committed GDS.
 
 The measurement is committed as [`layout/opamp_core/area.json`](../../layout/opamp_core/area.json)
 with the GDS SHA-256, the bounding box, and two secondary figures that the
