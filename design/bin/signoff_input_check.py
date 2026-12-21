@@ -129,7 +129,8 @@ def check_record(signoff, root=REPO):
             continue
         if item.get("tier") != "T1":
             continue
-        if "id" not in item or item["id"] is None:
+        ident = item.get("id")
+        if not isinstance(ident, int) or isinstance(ident, bool):
             failures.append(f"item #{index}: T1 item is missing its integer 'id'")
             continue
         label = _label(index, item)
@@ -176,7 +177,8 @@ def check_record(signoff, root=REPO):
                 oks.append(f"{label}: OK {head}")
             else:
                 failures.append(
-                    f"{label}: {head} -- {GLOSS.get(verified, NOT_AFFIRMATIVE)}"
+                    f"{label}: {head} -- "
+                    f"{GLOSS[verified] if verified is False or verified is None else NOT_AFFIRMATIVE}"
                 )
     return checked, oks, failures
 

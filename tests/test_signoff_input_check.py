@@ -431,10 +431,34 @@ class CliTests(Fixture):
         self.assertIn(": 0", r.stdout)
 
 
+LIVE_REPORTS = {
+    "layout/opamp_core/extract.json": "extract",
+    "layout/opamp_core/drc.json": "drc",
+    "layout/opamp_core/lvs.json": "lvs",
+    "sim/opamp-characterization/records/20261027-pex-opamp_core.pex.json": "pex",
+    "layout/opamp_core/erc.json": "erc",
+}
+
+
 class CommittedRecordTests(unittest.TestCase):
     def test_committed_layout_citations_verify_their_input(self):
+        # Applicable to whatever the live record cites: a correctly recorded
+        # partial result (an unmet layout item cites nothing) must pass too.
         n, oks, fails = sic.check_record(sic.DEFAULT_SIGNOFF, _paths.REPO)
         self.assertEqual(fails, [])
+        self.assertEqual(n, len(oks))
+        for o in oks:
+            report, kind, verified = offending(f"{o} --")
+            self.assertEqual(LIVE_REPORTS.get(report), kind, o)
+            self.assertEqual(verified, "true")
+
+    def test_fixed_fixture_expects_six_citations(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / SIGNOFF
+            p.parent.mkdir(parents=True)
+            p.write_text(json.dumps(record(fresh_items())))
+            n, oks, fails = sic.check_record(SIGNOFF, Path(td))
+        self.assertEqual((n, fails), (6, []))
         self.assertEqual(
             [offending(f"{o} --")[0] for o in oks],
             [
@@ -446,24 +470,16 @@ class CommittedRecordTests(unittest.TestCase):
                 "layout/opamp_core/lvs.json",
             ],
         )
-        self.assertEqual(n, 6)
 
     def test_regenerated_record_on_swapped_gds_is_rejected(self):
-        # klt 0.8.0 on a GDS whose top-level labels were swapped differs from
-        # the committed record in exactly seven input_verified flags (items
-        # 2, 3, 4, 7 and item 11's primary + both parts), items still `met`.
-        with open(_paths.REPO / SIGNOFF) as fh:
-            d = json.load(fh)
-        flipped = []
+        # Fixed fixture of the klt 0.8.0 9/11 record: on a GDS whose top-level
+        # labels were swapped, every layout citation flips input_verified to
+        # false (items 2, 3, 4, 7 and item 11's parts), items still `met`.
+        d = record(fresh_items())
         for it in d["items"]:
-            c = it.get("citation")
-            if not isinstance(c, dict) or c.get("kind") not in sic.LAYOUT_KINDS:
-                continue
+            c = it["citation"]
             for target in [c] + c.get("parts", []):
-                self.assertIs(target["input_verified"], True)
                 target["input_verified"] = False
-                flipped.append(it["id"])
-        self.assertEqual(sorted(flipped), [2, 3, 4, 7, 11, 11, 11])
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             p = root / SIGNOFF
@@ -498,11 +514,45 @@ class CommittedRecordTests(unittest.TestCase):
             ],
         )
 
+    def test_partial_record_with_unmet_drc_passes(self):
+        items = [i for i in fresh_items() if i["id"] != 3]
+        items.append(item(3, TITLES[3], "unmet", None))
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / SIGNOFF
+            p.parent.mkdir(parents=True)
+            p.write_text(json.dumps(record(items)))
+            n, _oks, fails = sic.check_record(SIGNOFF, Path(td))
+        self.assertEqual((n, fails), (5, []))
+
+    def test_non_scalar_input_verified_is_a_diagnostic_not_a_crash(self):
+        for bad in ([], {}):
+            items = fresh_items()
+            items[0]["citation"]["input_verified"] = bad
+            with tempfile.TemporaryDirectory() as td:
+                p = Path(td) / SIGNOFF
+                p.parent.mkdir(parents=True)
+                p.write_text(json.dumps(record(items)))
+                _n, _oks, fails = sic.check_record(SIGNOFF, Path(td))
+            self.assertEqual(len(fails), 1)
+            self.assertIn(sic.NOT_AFFIRMATIVE, fails[0])
+
+    def test_string_t1_id_is_rejected(self):
+        items = [item("3", TITLES[3], "met", cite("layout/opamp_core/drc.json", "drc"))]
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / SIGNOFF
+            p.parent.mkdir(parents=True)
+            p.write_text(json.dumps(record(items)))
+            _n, _oks, fails = sic.check_record(SIGNOFF, Path(td))
+        self.assertEqual(len(fails), 1)
+        self.assertIn("integer 'id'", fails[0])
+
     def test_layout_kinds_are_the_native_layout_reports(self):
         self.assertEqual(set(sic.LAYOUT_KINDS), {"extract", "drc", "lvs", "pex", "erc"})
         with open(_paths.REPO / "manifests" / "sky130-opamp.json") as fh:
             evidence = json.load(fh)["evidence"]
         for n in ("2", "3", "4", "7", "11"):
+            if n not in evidence:
+                continue  # unmet items carry no evidence
             entries = evidence[n] if isinstance(evidence[n], list) else [evidence[n]]
             for entry in entries:
                 with open(_paths.REPO / entry["file"]) as fh:
