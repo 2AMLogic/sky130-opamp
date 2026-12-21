@@ -69,6 +69,29 @@ class PortDeclarations(unittest.TestCase):
 class PinComparison(unittest.TestCase):
     evidence = HERE.parent / "opamp_core" / "magic-signoff"
 
+    def test_swapped_pin_rows_override_equivalence_for_the_compared_pair(self):
+        # Netgen 1.5.133 reports this table when the bias GDS labels are swapped.
+        swapped = """\
+Subcircuit pins:
+Circuit 1: opamp_bias                      |Circuit 2: opamp_bias
+-------------------------------------------|-------------------------------------------
+ibias                                      |tail **Mismatch**
+vss                                        |vss
+tail                                       |ibias **Mismatch**
+---------------------------------------------------------------------------------------
+Cell pin lists are equivalent.
+"""
+        clean = (HERE.parent / "opamp_bias" / "magic-signoff" / "netgen.out").read_text()
+        clean = clean.replace("Circuit 2: opamp_bias", "Circuit 2: bias_ref")
+        reports = {"clean first": clean + swapped, "swapped first": swapped + clean}
+        for order, report in reports.items():
+            with self.subTest(order=order):
+                pins = ms.pin_lists_matched(report, "opamp_bias", "opamp_bias")
+                self.assertIs(pins, False)
+                self.assertFalse(ms.signoff_clean(_summary(pins=pins), True))
+                self.assertIs(ms.pin_lists_matched(report, "opamp_bias", "bias_ref"), True)
+                self.assertIsNone(ms.pin_lists_matched(report, "bias_ref", "opamp_bias"))
+
     def test_real_reports_distinguish_equivalent_and_mismatched_pins(self):
         normal = (self.evidence / "netgen.out").read_text()
         control = (self.evidence / "negative-control" / "netgen.out").read_text()

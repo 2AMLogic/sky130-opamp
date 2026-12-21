@@ -97,13 +97,28 @@ def parse_control(text: str) -> tuple[str, str]:
 
 
 def pin_lists_matched(report: str, cell: str, reference: str) -> bool | None:
-    """Return the explicit pin verdict, or None if netgen omitted it."""
-    lines = {line.strip() for line in report.splitlines()}
-    if f"Cell pin lists for {cell} and {reference} altered to match." in lines:
-        return False
-    if "Cell pin lists are equivalent." in lines:
-        return True
-    return None
+    """Read the requested pair's pin table, or return None for a missing verdict."""
+    header = [f"Circuit 1: {cell}", f"Circuit 2: {reference}"]
+    altered = f"Cell pin lists for {cell} and {reference} altered to match."
+    lines = iter(line.strip() for line in report.splitlines())
+    verdict = None
+    in_pin_table = False
+    for line in lines:
+        if line == altered:
+            return False
+        if line == "Subcircuit pins:":
+            columns = next(lines, "").split("|")
+            in_pin_table = [column.strip() for column in columns] == header
+        elif in_pin_table:
+            if "|" in line:
+                # Netgen can mark swapped pins here and still summarize them as equivalent.
+                if line.endswith(" **Mismatch**"):
+                    return False
+            elif line.strip("-"):
+                if line == "Cell pin lists are equivalent.":
+                    verdict = True
+                in_pin_table = False
+    return verdict
 
 
 def control_detected(summary: dict) -> bool:
