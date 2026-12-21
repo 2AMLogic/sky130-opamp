@@ -9,6 +9,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-21
+
+- **PR #304**: Layout: record the measured opamp_core extent and validate its published GDS
+- **Issue #178** (closed): Auditor Capability Request: Python interpreter for simulator-free local validation
+
 ### 2026-12-19
 
 - **Issue #367** (closed): Ratification-lane verdict comments are truncated at posting, losing findings
