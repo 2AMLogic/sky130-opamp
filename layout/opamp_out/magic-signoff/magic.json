@@ -16,6 +16,7 @@
     "vdd",
     "vss"
   ],
+  "boundary_label_errors": [],
   "magic_types_seen": [
     "nwell",
     "pwell",

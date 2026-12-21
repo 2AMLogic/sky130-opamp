@@ -9,6 +9,8 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import shutil
+import struct
 import sys
 import tempfile
 import unittest
@@ -18,6 +20,8 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from _gds_import import _gds_records, gds_top_labels
+
 _spec = importlib.util.spec_from_file_location("magic_signoff", HERE / "magic-signoff.py")
 ms = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ms)
@@ -25,9 +29,10 @@ _spec.loader.exec_module(ms)
 PINS = ["vdd", "vss", "inn", "inp", "out", "ibias"]
 
 
-def _summary(drc=0, pins=True, netlist=True, missing_types=()):
+def _summary(drc=0, pins=True, netlist=True, missing_types=(), pad_errors=()):
     return {
         "drc_total": drc,
+        "boundary_label_errors": list(pad_errors),
         "missing_expected_types": list(missing_types),
         "magic_types_seen": ["nmos"],
         "netgen": {"pins_matched": pins, "netlists_match_uniquely": netlist},
@@ -40,6 +45,9 @@ class SignoffVerdict(unittest.TestCase):
 
     def test_pin_mismatch_with_matching_topology_fails(self):
         self.assertFalse(ms.signoff_clean(_summary(pins=False), True))
+
+    def test_wrong_pad_label_with_equivalent_netgen_pins_fails(self):
+        self.assertFalse(ms.signoff_clean(_summary(pad_errors=[{"net": "tail"}]), True))
 
     def test_drc_or_netlist_failure_fails(self):
         self.assertFalse(ms.signoff_clean(_summary(drc=1), True))
@@ -123,6 +131,131 @@ class NegativeControl(unittest.TestCase):
         # a control that breaks the extraction too proves nothing about the pins
         self.assertFalse(ms.control_detected(_summary(pins=False, netlist=False)))
         self.assertFalse(ms.control_detected(_summary()))
+        self.assertFalse(ms.control_detected(_summary(pins=False, pad_errors=[{"net": "out"}])))
+
+
+class BoundaryLabels(unittest.TestCase):
+    bias = HERE.parent / "opamp_bias"
+
+    def test_all_committed_cells_have_the_declared_pad_labels(self):
+        for path in sorted(HERE.parent.glob("opamp_*/cell.json")):
+            with self.subTest(cell=path.parent.name):
+                spec = json.loads(path.read_text())
+                self.assertEqual(
+                    ms.boundary_label_errors(
+                        spec, path.parent / f"{spec['cell']}.gds",
+                        path.parent / "compose.response.json",
+                    ),
+                    [],
+                )
+
+    def test_child_labels_cannot_supply_a_mislabeled_core_pad(self):
+        core = HERE.parent / "opamp_core"
+        spec = json.loads((core / "cell.json").read_text())
+        data = (core / "opamp_core.gds").read_bytes()
+        # Change both top-cell out labels. Child-cell out labels are untouched.
+        for xy in ((85750, -26945), (141500, -31790)):
+            record = struct.pack(">HHiiHH", 12, 0x1003, *xy, 8, 0x1906)
+            original = record + b"out\x00"
+            self.assertEqual(data.count(original), 1)
+            data = data.replace(original, record + b"oout")
+
+        with tempfile.TemporaryDirectory(prefix="magic-core-pad-test-") as tmp:
+            gds = Path(tmp) / "opamp_core.gds"
+            gds.write_bytes(data)
+            errors = ms.boundary_label_errors(spec, gds, core / "compose.response.json")
+            self.assertEqual(errors, [{
+                "net": "out", "block": "pin_out", "port": "PAD",
+                "layer": 69, "texttype": 5, "x_um": 141.5, "y_um": -31.79,
+                "labels": ["oout"],
+            }])
+
+    def test_mislabeled_or_missing_bias_pad_fails_despite_duplicate_route_label(self):
+        """Change only pin_tail.PAD's TEXT in the real stream, preserving the route."""
+        with tempfile.TemporaryDirectory(prefix="magic-pad-test-") as tmp:
+            cell = Path(tmp)
+            for filename in ("cell.json", "compose.response.json", "opamp_bias.ref.spice"):
+                shutil.copyfile(self.bias / filename, cell / filename)
+            gds = cell / "opamp_bias.gds"
+            original = (self.bias / gds.name).read_bytes()
+
+            # Find the exact TEXT element for the declared tail pad, not the
+            # other tail label at (7300, -2200) on the same routing layer.
+            pad_element = None
+            in_top = False
+            text_start = None
+            for rectype, start, end in _gds_records(gds, original):
+                if rectype == 0x0606:  # STRNAME
+                    in_top = original[start:end].rstrip(b"\x00") == b"opamp_bias"
+                elif rectype == 0x0700:  # ENDSTR
+                    in_top = False
+                elif in_top:
+                    if rectype == 0x0c00:  # TEXT
+                        text_start = start - 4
+                        xy = name = None
+                    elif text_start is not None:
+                        if rectype == 0x1003:  # XY
+                            xy = original[start:end]
+                        elif rectype == 0x1906:  # STRING
+                            name = original[start:end]
+                        elif rectype == 0x1100:  # ENDEL
+                            if xy == struct.pack(">ii", 15500, -2200) and name == b"tail":
+                                pad_element = (text_start, end)
+                                break
+                            text_start = None
+            self.assertIsNotNone(pad_element)
+            start, end = pad_element
+            text = original[start:end]
+            old_string = struct.pack(">HH", 8, 0x1906) + b"tail"
+            bad_string = struct.pack(">HH", 10, 0x1906) + b"taill\x00"
+            self.assertIn(old_string, text)
+
+            report = (self.bias / "magic-signoff" / "netgen.out").read_text()
+
+            def run_tool(cmd, cwd):
+                if cmd[0] == "netgen":
+                    (cwd / "netgen.out").write_text(report)
+                return "test version"
+
+            def run_magic(cell, tech, cwd, **kwargs):
+                (cwd / "opamp_bias.magic.spice").write_text("extraction")
+                return "MAGIC_TYPES: nmos ndiff psubdiff poly\nMAGIC_DRC_TOTAL: 0\n"
+
+            with (
+                mock.patch.object(
+                    ms, "run_klt", return_value={"assets": {"magic": "/magic", "netgen": "/netgen"}}
+                ),
+                mock.patch.object(ms, "flatten_gds"),
+                mock.patch.object(ms, "run", side_effect=run_tool),
+                mock.patch.object(ms, "run_magic", side_effect=run_magic),
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(io.StringIO()) as stderr,
+            ):
+                for replacement, expected_labels, code in (
+                    (text, ["tail"], 0),
+                    (text.replace(old_string, bad_string), ["taill"], 3),
+                    (text.replace(struct.pack(">HHH", 6, 0x1602, 5),
+                                  struct.pack(">HHH", 6, 0x1602, 6)), [], 3),
+                    (b"", [], 3),
+                ):
+                    with self.subTest(labels=expected_labels):
+                        gds.write_bytes(original[:start] + replacement + original[end:])
+                        _, labels = gds_top_labels(gds, "opamp_bias")
+                        self.assertEqual(labels[(69, 5, 7300, -2200)], {"tail"})
+                        self.assertEqual(ms.main([str(cell / "cell.json")]), code)
+                        summary = json.loads((cell / "magic-signoff" / "magic.json").read_text())
+                        self.assertIs(summary["netgen"]["pins_matched"], True)
+                        self.assertEqual(summary["drc_total"], 0)
+                        errors = summary["boundary_label_errors"]
+                        if code:
+                            self.assertIn("boundary pad pin_tail.PAD expected 'tail'", stderr.getvalue())
+                            self.assertEqual(errors, [{
+                                "net": "tail", "block": "pin_tail", "port": "PAD",
+                                "layer": 69, "texttype": 5, "x_um": 15.5, "y_um": -2.2,
+                                "labels": expected_labels,
+                            }])
+                        else:
+                            self.assertEqual(errors, [])
 
 
 class MainWiring(unittest.TestCase):
@@ -224,6 +357,7 @@ class MainWiring(unittest.TestCase):
             mock.patch.object(
                 ms, "run_klt", return_value={"assets": {"magic": "/magic", "netgen": "/netgen"}}
             ),
+            mock.patch.object(ms, "boundary_label_errors", return_value=[]),
             mock.patch.object(ms, "flatten_gds"),
             mock.patch.object(ms, "run", side_effect=run_tool),
             mock.patch.object(ms, "run_magic", side_effect=run_magic) as magic,

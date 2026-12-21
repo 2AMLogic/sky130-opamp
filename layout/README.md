@@ -80,13 +80,20 @@ python3 layout/bin/magic-signoff.py layout/<cell>/cell.json                 # se
 - `magic-signoff.py` checks the committed GDS with the PDK's own Magic
   `drc(full)` deck and netgen LVS. This is needed because klt's curated deck
   has no implant, `npc` or poly-endcap rules (see `opamp_stage1/README.md`).
-  Before extraction it promotes exactly the cell's `lvs.pins` labels to Magic
-  ports, by name (`port <pin> make <index>`); other labels keep naming their
-  nets without becoming ports (#540). `--negative-control PIN=WRONG` promotes
-  one boundary pin under a name no label has and requires a unique topology
-  match, an explicit pin-list mismatch for the compared cells, and all required
-  Magic device types. If netgen omits its pin verdict, `pins_matched` is `null`
-  in `magic.json` and the check fails. Control evidence goes to
+  Before flattening it reads the original GDS top-cell TEXT elements and
+  checks every declared `pins` endpoint at its placed coordinates and layer
+  from `compose.response.json`. A missing or wrong pad label fails signoff,
+  with the expected location and actual label names in
+  `magic.json`'s `boundary_label_errors`, even if a routing or child-cell
+  label supplies the correct net name. Before extraction it promotes exactly
+  the cell's `lvs.pins` labels to Magic ports by name
+  (`port <pin> make <index>`); other labels keep naming their nets (#540).
+  `--negative-control PIN=WRONG` changes the name promoted to a port, testing
+  netgen's independent pin comparison on the original, correctly labelled GDS.
+  It requires valid pad labels, a unique topology match, an explicit pin-list
+  mismatch for the compared cells, and all required Magic device types. If
+  netgen omits its pin verdict, `pins_matched` is `null` in `magic.json`
+  and the check fails. Control evidence goes to
   `<cell>/magic-signoff/negative-control/` only.
 
 ### The LVS reference comes from the design netlist

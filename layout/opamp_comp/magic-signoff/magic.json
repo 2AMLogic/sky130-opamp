@@ -15,6 +15,7 @@
     "cz",
     "vss"
   ],
+  "boundary_label_errors": [],
   "magic_types_seen": [
     "pwell",
     "psubdiff",

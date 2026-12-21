@@ -24,9 +24,10 @@ promoted by name (``port <pin> make <index>``) before extraction, so the
 extracted subcircuit carries exactly the reference's pins. Every other label
 stays a label and still names its node: bare ``port makeall`` also exports the
 labelled internal nets as ports, and netgen then alters both pin lists to
-finish. A declared pin whose label is missing or mislabelled in the GDS
-becomes no port at all and reaches netgen as a pin-list mismatch;
-``--negative-control PIN=WRONG`` exercises that path.
+finish. Before flattening, verify the actual top-cell TEXT at every declared
+boundary pad's placed coordinates and layer. This catches a missing or wrong
+pad label even if another label on the same net supplies a port. The separate
+``--negative-control PIN=WRONG`` exercises netgen's pin-list comparison.
 
 Usage:
     python3 layout/bin/magic-signoff.py layout/opamp_stage1/cell.json
@@ -47,6 +48,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from _klt_common import BuildError, run_klt, write_json  # noqa: E402
+from _gds_import import gds_top_labels  # noqa: E402
 from _magic_common import flatten_gds, parse_magic_log, run_checked as run, run_magic  # noqa: E402
 
 EXTRACT_TAIL = """\
@@ -57,12 +59,52 @@ ext2spice -o {cell}.magic.spice
 
 
 def signoff_clean(summary: dict, netgen_match: bool) -> bool:
-    """DRC clean, devices/nets matched AND boundary pins compared equivalent."""
+    """Require clean DRC, valid pad labels, matching topology and equivalent pins."""
     return (
         summary["drc_total"] == 0
+        and not summary["boundary_label_errors"]
         and netgen_match
         and summary["netgen"]["pins_matched"] is True
     )
+
+
+def boundary_label_errors(spec: dict, gds: Path, compose: Path) -> list[dict]:
+    """Compare declared pads with actual top-cell labels before flattening.
+
+    The compose response supplies the placed endpoint coordinates and layer
+    for each declared (net, block, port); its labelled flag is not evidence
+    of the label's presence in the stream being checked.
+    """
+    declarations = spec.get("pins", [])
+    if {pin["net"] for pin in declarations} != set(spec["lvs"]["pins"]):
+        raise BuildError("cell.json: pins must cover exactly the declared lvs.pins")
+    if not compose.is_file():
+        raise BuildError(f"{compose}: missing placed boundary port coordinates")
+    ports = json.loads(compose.read_text())["ports"]
+    dbu_um, labels = gds_top_labels(gds, spec["cell"])
+    errors = []
+    for pin in declarations:
+        placed = [
+            port for port in ports
+            if all(port[key] == pin[key] for key in ("net", "block", "port"))
+        ]
+        if len(placed) != 1:
+            raise BuildError(f"{compose}: expected one placed port for {pin}")
+        port = placed[0]
+        layer = port["layer"]["layer"]
+        # Sky130 metal pin labels use TEXTTYPE 5 on the metal's GDS layer.
+        x, y = (round(port[axis] / dbu_um) for axis in ("x_um", "y_um"))
+        actual = labels.get((layer, 5, x, y), set())
+        if actual != {pin["net"]}:
+            errors.append({
+                **pin,
+                "layer": layer,
+                "texttype": 5,
+                "x_um": port["x_um"],
+                "y_um": port["y_um"],
+                "labels": sorted(actual),
+            })
+    return errors
 
 
 def port_tcl(pins: list[str]) -> str:
@@ -122,9 +164,13 @@ def pin_lists_matched(report: str, cell: str, reference: str) -> bool | None:
 
 
 def control_detected(summary: dict) -> bool:
-    """True only if netgen matched the topology and flagged the pin lists."""
+    """Require valid physical pads, matching topology and an explicit pin mismatch."""
     netgen = summary["netgen"]
-    return netgen["netlists_match_uniquely"] is True and netgen["pins_matched"] is False
+    return (
+        not summary["boundary_label_errors"]
+        and netgen["netlists_match_uniquely"] is True
+        and netgen["pins_matched"] is False
+    )
 
 
 def run_signoff(
@@ -139,6 +185,15 @@ def run_signoff(
     cell_dir = spec_path.parent
     cell = spec["cell"]
     variant = spec["pdk"]["variant"]
+    gds = cell_dir / f"{cell}.gds"
+    pad_errors = boundary_label_errors(spec, gds, cell_dir / "compose.response.json")
+    for error in pad_errors:
+        print(
+            f"error: boundary pad {error['block']}.{error['port']} "
+            f"expected {error['net']!r} at ({error['x_um']}, {error['y_um']}) um "
+            f"on {error['layer']}/{error['texttype']}; found {error['labels']}",
+            file=sys.stderr,
+        )
 
     pdk = run_klt(["pdk", "find", "--pdk", variant], env=dict(os.environ))
     magic_tech = Path(pdk["assets"]["magic"]) / f"{variant}.tech"
@@ -147,7 +202,7 @@ def run_signoff(
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="magic-signoff-") as tmp:
         tmp_dir = Path(tmp)
-        flatten_gds(cell_dir / f"{cell}.gds", tmp_dir)
+        flatten_gds(gds, tmp_dir)
         parsed = parse_magic_log(
             run_magic(
                 cell,
@@ -196,6 +251,7 @@ def run_signoff(
             "netgen_setup": netgen_setup.name,
         },
         "boundary_pins": list(ports),
+        "boundary_label_errors": pad_errors,
         "magic_types_seen": types,
         "missing_expected_types": missing,
         "drc_total": parsed["drc_total"],
@@ -261,7 +317,7 @@ def main(argv: list[str] | None = None) -> int:
             [wrong if p == pin else p for p in pins],
             expect_types=expect_types,
         )
-        if summary["missing_expected_types"]:
+        if summary["missing_expected_types"] or summary["boundary_label_errors"]:
             return 1
         pins_matched = summary["netgen"]["pins_matched"]
         status = {True: "EQUIVALENT", False: "differ", None: "not compared"}

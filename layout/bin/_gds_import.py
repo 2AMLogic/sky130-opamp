@@ -18,7 +18,7 @@ exposed still resolves there.
   (source and staged SHA-256 plus the metadata) that ``--check`` diffs. The
   source is never written.
 
-Both stream walkers share one GDSII record iterator (:func:`_gds_records`);
+The stream walkers share one GDSII record iterator (:func:`_gds_records`);
 a record shorter than its own four-byte header is a ``BuildError``.
 """
 
@@ -110,6 +110,59 @@ def gds_top_cell_names(path: Path, data: bytes) -> set[str]:
         elif rectype == _GDS_ENDLIB:
             return defined - referenced
     raise BuildError(f"{path}: missing GDS ENDLIB record")
+
+
+def gds_top_labels(
+    path: Path, cell: str
+) -> tuple[float, dict[tuple[int, int, int, int], set[str]]]:
+    """Return DBU in micrometres and TEXT names keyed by layer/type/x/y.
+
+    Only TEXT elements of the named top structure count. In particular a
+    child-cell label at the same location cannot satisfy a boundary pad.
+    Coordinates in the keys are integer GDS database units.
+    """
+    data = path.read_bytes()
+    if gds_top_cell_names(path, data) != {cell}:
+        raise BuildError(f"{path}: expected a single GDS top cell {cell!r}")
+    dbu_um = None
+    labels: dict[tuple[int, int, int, int], set[str]] = {}
+    in_top = False
+    in_text = False
+    for rectype, start, end in _gds_records(path, data):
+        payload = data[start:end]
+        if rectype == 0x0305:  # UNITS: second GDS real8 is metres per DBU
+            if len(payload) != 16:
+                raise BuildError(f"{path}: malformed GDS UNITS record")
+            sign_exponent = payload[8]
+            mantissa = int.from_bytes(payload[9:16], "big") / 2**56
+            dbu_um = mantissa * 16.0 ** ((sign_exponent & 0x7f) - 64) * 1e6
+            if sign_exponent & 0x80 or dbu_um <= 0:
+                raise BuildError(f"{path}: invalid GDS database unit")
+        elif rectype == _GDS_STRNAME:
+            in_top = payload.rstrip(b"\x00").decode() == cell
+        elif rectype == 0x0700:  # ENDSTR
+            in_top = False
+        elif in_top:
+            if rectype == 0x0c00:  # TEXT
+                in_text = True
+                layer = texttype = xy = name = None
+            elif in_text:
+                if rectype == 0x0d02:  # LAYER
+                    layer, = struct.unpack(">H", payload)
+                elif rectype == 0x1602:  # TEXTTYPE
+                    texttype, = struct.unpack(">H", payload)
+                elif rectype == 0x1003:  # XY
+                    xy = struct.unpack(">ii", payload)
+                elif rectype == 0x1906:  # STRING
+                    name = payload.rstrip(b"\x00").decode()
+                elif rectype == 0x1100:  # ENDEL
+                    if None in (layer, texttype, xy, name):
+                        raise BuildError(f"{path}: incomplete GDS TEXT element")
+                    labels.setdefault((layer, texttype, *xy), set()).add(name)
+                    in_text = False
+    if dbu_um is None:
+        raise BuildError(f"{path}: missing GDS UNITS record")
+    return dbu_um, labels
 
 
 def validate_blocks(spec: dict, spec_dir: Path) -> dict[str, Path]:
