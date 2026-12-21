@@ -11,6 +11,7 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-21
 
+- **Issue #188** (closed): Auditor: refine worktree-write-confinement for sweep checkpoint writes
 - **PR #304**: Layout: record the measured opamp_core extent and validate its published GDS
 - **Issue #178** (closed): Auditor Capability Request: Python interpreter for simulator-free local validation
 
