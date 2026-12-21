@@ -39,7 +39,7 @@ equal two-way 2.3175 um split, which would be off-grid again.
 | LVS negative control (`XM1` gate `inn` -> `inp`, scratch four-device reference) | `status: "mismatch"`, `mismatch_count: 1` (`device.unmatched`, `XM1`), devices 3/4 and nets 3/7 matched, pins 7/7 | `negative-control/` |
 | `compose-cell.py --check` | the rebuild is byte-identical: SHA-256 of `opamp_stage1.gds` and all 10 `gen/*.gds`, the generated reference text, and the verdict fields | run it |
 | Magic 8.3.683 `drc(full)`, `sky130A.tech` | **0 errors**; types seen: `nwell pwell nmos pmos ndiff pdiff ndiffc pdiffc psubdiff nsubdiff psubdiffcont nsubdiffcont poly polycont locali viali metal1-3 via1-2` | `magic-signoff/magic.json` |
-| netgen 1.5.133 + `sky130A_setup.tcl` (Magic extraction vs. the same reference) | `Netlists match uniquely.`; `Cell pin lists are equivalent.` for `inn inp tail d1 d2 vdd vss` (`port makeall` promotes the pin labels to ports before extraction) | `magic-signoff/netgen.out` |
+| netgen 1.5.133 + `sky130A_setup.tcl` (Magic extraction vs. the same reference) | `Netlists match uniquely.`; `Cell pin lists are equivalent.` for `inn inp tail d1 d2 vdd vss` (`magic-signoff.py` promotes the `lvs.pins` labels to ports by name before extraction) | `magic-signoff/netgen.out` |
 
 `cell.json` `expect.magic_types` lists `nmos pmos ndiff pdiff psubdiff
 nsubdiff nwell poly`, so `magic-signoff.py` fails if either the NMOS or the
