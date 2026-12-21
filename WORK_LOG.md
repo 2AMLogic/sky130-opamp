@@ -9,6 +9,14 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-19
+
+- **Issue #367** (closed): Ratification-lane verdict comments are truncated at posting, losing findings
+
+### 2026-12-18
+
+- **PR #528**: Bump Repo Skills 0.27.8 -> 0.29.20
+
 ### 2026-12-17
 
 - **PR #531**: refactor: write PVT klt responses and job entries in one function
@@ -284,9 +292,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - **PR #241**: feat(sim): store new evidence bytes in the artifact store, commit manifests
 - **Issue #240** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-
-### 2026-10-20
-
-- **PR #234**: chore: remove unreferenced constants and dead alias in sim scripts
-- **Issue #233** (closed): Remove unreferenced constants and dead alias in sim scripts (two look like enforced tolerances)
 
