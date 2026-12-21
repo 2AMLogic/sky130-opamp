@@ -107,8 +107,11 @@ The work in flight is to land these, not to open more.
 
 ## Next
 
-- **Grade output swing in the tool** (#358). Phase A landed in PR #363. Done
-  when a swing envelope with limits and a `spec_row` tag is cited on item 5.
+- **Grade output swing in the tool** (#358). Phase A landed in PR #363.
+  Once the hold below clears, update the klt pin from 0.8.0, enable native
+  `slope_band` grading by default, and run the paired 15-corner swing
+  campaign. Done when its graded envelope with limits and a `spec_row` tag
+  is cited on item 5.
 - **Commit a CMRR envelope carrying DR-008's proposed limits on the current
   DUT, over the 45-point grid, then open DR-008's ratification PR** (#361).
 - **Measure paired offset drift** (#196). The operator approved the PE1-first
@@ -157,8 +160,8 @@ The work in flight is to land these, not to open more.
 | #307 | its own owner action: the `README.md` correction paired with an item 10 re-attestation. PR #447 keeps `README.md` in the inventory, so merging it does not release this |
 | #497 | #488. PR #504 is parked on it for the PDK and simulator equivalence that EE finding F2 asks for, and F3 is the EE reviewer's to confirm. `loom:blocked` and `loom:operator` stay on PR #504 |
 | #488 | the operator's separate hold on PR #515 (ruling of 2026-12-19) |
-| #358 | [klayout-tools#6897](https://github.com/2AMLogic/klayout-tools/issues/6897): a released klt carrying the `slope_band` form (this repo pins 0.8.0) and a matching batch-runner image |
-| #361, #360 | a batch submit worker with the `batch-runner-submit` profile (2AMLogic/2am#9353) |
+| #358 | the recorded hold on [klayout-tools#6897](https://github.com/2AMLogic/klayout-tools/issues/6897), whose remaining acceptance work includes a clean-install batch place-and-route smoke test. The [v0.10.0 release](https://github.com/2AMLogic/klayout-tools/releases/tag/v0.10.0) carries `slope_band`, the matching runner was [provisioned on 2026-12-15](https://github.com/2AMLogic/2am/issues/9238#issuecomment-7722598034), and a [sky130A simulation passed on 2026-12-21](https://github.com/2AMLogic/2am/issues/9353#issuecomment-7908170561) with runner version 0.10.0 |
+| #361, #360 | the recorded hold on [2AMLogic/2am#9353](https://github.com/2AMLogic/2am/issues/9353): rollout verification of the `batch-runner-submit` profile and artifact-broker access. Passing simulation jobs are recorded, and checks of crew worker and role-session coverage remain open |
 | #196 | gate G0: a fresh fleet capacity observation from the operator before the PE1 probe is submitted |
 | DR-016, DR-017 | an operator ruling on the slew and quiescent-power tolerance bands (PR #533) |
 
