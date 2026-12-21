@@ -59,16 +59,22 @@ on the DR-007 widths, not the current DR-013 netlist.
 
 **Spec.** 13 of 17 rows are ratified (DR-003). Of 21 decision records, five
 are ratified (DR-003 to DR-007), DR-001 is submitted for ratification, and 15
-are `proposed`. Since the last snapshot the PSRR row gained measurements
-(worst case PSRR+ 63.57 dB, PSRR− 54.90 dB; DR-019 proposes 70 dB) and the
-area row a measured extent (161.5 µm × 60.56 µm = 9780.44 µm², pin stubs
-included, the convention DR-021 proposes). Both rows stay OPEN.
+are `proposed`. Since the last snapshot the PSRR row gained measurements:
+the minimum over 0.1 Hz–1 kHz is 63.57 dB for PSRR+ and 54.90 dB for PSRR−.
+[DR-019](spec/decision-records/DR-019-psrr-target.md) proposes a 70 dB floor
+on the DC proxy (the 0.1 Hz shelf) and none on that window. The DC proxy's
+measured minima are 63.5971 dB and 54.9009 dB. The area row gained a measured
+extent (161.5 µm × 60.56 µm = 9780.44 µm², pin stubs included, the convention
+DR-021 proposes). Both rows stay OPEN.
 
 **Layout caveat.** The PDK's Magic `drc(full)` still fails on the assembled
 core (`drc_total` 2, `licon.1c`, inherited from the `opamp_comp` resistor
 heads), so the layout is not foundry-DRC-clean. Regenerating on klt 0.8.0 was
 measured and rejected under #281
-([`layout/opamp_comp/README.md`](layout/opamp_comp/README.md)).
+([`layout/opamp_comp/README.md`](layout/opamp_comp/README.md)). The upstream
+generator fix for the head extension has merged since
+([klayout-tools#6356](https://github.com/2AMLogic/klayout-tools/pull/6356))
+and has not been run on this layout. That test is under Next.
 
 ## Now
 
@@ -78,14 +84,22 @@ The work in flight is to land these, not to open more.
 1. **Take Loom-managed files out of the item 10 hash inventory** (#268, PR
    #447). The operator ruled on 2026-12-02: drop `.gitignore` and `CLAUDE.md`
    from the content-hash inventory, amend DR-014, re-attest once. PR #447 is
-   red and needs the owner's re-attestation. This is the gate on every later
-   edit to an attested file.
-2. **Regrade slew on an in-ICMR step across both PVT grids** (#497, PR #504).
+   red and needs the owner's re-attestation. It frees those two files for
+   ordinary edits. `README.md` stays in the inventory, so #307 (under Next)
+   does not ride on it.
+2. **State the toolchain each cited item 5 envelope was produced with** (#488,
+   PR #515). Item 9 pins open_pdks `c6d73a35` and ngspice 42; the eight
+   item 5 envelopes record `f6eeac7d` and ngspice 47. The operator's
+   2026-12-19 ruling keeps PR #515 parked. That hold is separate from
+   PR #504's and is the operator's to release.
+3. **Regrade slew on an in-ICMR step across both PVT grids** (#497, PR #504).
    The graded step starts below the measured input common-mode low edge at
    all 15 paired points. DR-016 should not bind a band before this lands.
-3. **State the toolchain each cited item 5 envelope was produced with** (#488,
-   PR #515). Item 9 pins open_pdks `c6d73a35` and ngspice 42; the eight
-   item 5 envelopes record `f6eeac7d` and ngspice 47.
+   PR #504 is parked on #488, per the 2026-12-21 correction to its park
+   record: the EE reviewer's finding F2 asks for the `f6eeac7d` / ngspice 47
+   results to be shown equivalent to the item 9 pin. Finding F3 was gated on
+   #510, which closed on 2026-12-08, and whether it is resolved is the EE
+   reviewer's to confirm. This is why #488 is ordered ahead of it.
 4. **Correct DR-008's post-layout CMRR reason** (#498, PR #499).
 5. **Refresh the Consumers verdicts to current evidence** (#284, PR #533).
    The measured-area half landed in PR #304. PR #533 also holds DR-016 and
@@ -101,8 +115,21 @@ The work in flight is to land these, not to open more.
   campaign and its ceilings on 2026-12-06; B2 to B4 are still `NOT_MEASURED`.
 - **Offset Monte Carlo on the current netlist, as a `klt yield` report** cited
   on item 6. No issue is filed for this yet; it needs a ratified offset target.
-- **Root `README.md` still says the full-core layout is pending** (#307). It
-  is an attested file, so the edit waits on Now 1 and an owner's hands.
+- **Root `README.md` still says the full-core layout is pending** (#307).
+  PR #447 keeps `README.md` in the item 10 hash inventory, so this does not
+  wait on Now 1. It needs its own owner action: the README correction paired
+  with an item 10 re-attestation.
+- **Test a klt revision containing
+  [klayout-tools#6356](https://github.com/2AMLogic/klayout-tools/pull/6356)
+  on the composed `opamp_comp` block and the assembled `opamp_core`.**
+  [klayout-tools#5659](https://github.com/2AMLogic/klayout-tools/issues/5659)
+  closed on 2026-11-17 and #6356 merged on 2026-11-20 with 2.16 µm end heads.
+  Upstream's Magic run of that fix reported no errors on the standalone
+  reproducer. That is not yet a result for this layout: the committed
+  [`magic.json`](layout/opamp_core/magic-signoff/magic.json) still reports
+  `drc_total: 2`. The fix is in klt v0.10.0 and later, and this repo pins
+  0.8.0. The layout evidence is updated only after both cells have been
+  re-run. No issue is filed for this yet.
 
 ## Later
 
@@ -119,19 +146,21 @@ The work in flight is to land these, not to open more.
   DR-021) so item 5 can reach full row coverage. Each ratification is a
   separate operator-approved PR; merging a proposal is not ratifying it.
 - **Clear the Magic resistor-head failure and reassemble `opamp_core`**, then
-  re-cite items 2, 3, 4, 7 and 11.
+  re-cite items 2, 3, 4, 7 and 11. This follows the Next test of the upstream
+  head fix on both cells.
 
 ## Blocked and waiting
 
 | Issue | Waiting on |
 |---|---|
-| #268, #307 | the owner's item 10 re-attestation (PR #447) |
+| #268 | the owner's item 10 re-attestation in PR #447 |
+| #307 | its own owner action: the `README.md` correction paired with an item 10 re-attestation. PR #447 keeps `README.md` in the inventory, so merging it does not release this |
+| #497 | #488. PR #504 is parked on it for the PDK and simulator equivalence that EE finding F2 asks for, and F3 is the EE reviewer's to confirm. `loom:blocked` and `loom:operator` stay on PR #504 |
+| #488 | the operator's separate hold on PR #515 (ruling of 2026-12-19) |
 | #358 | [klayout-tools#6897](https://github.com/2AMLogic/klayout-tools/issues/6897): a released klt carrying the `slope_band` form (this repo pins 0.8.0) and a matching batch-runner image |
 | #361, #360 | a batch submit worker with the `batch-runner-submit` profile (2AMLogic/2am#9353) |
 | #196 | gate G0: a fresh fleet capacity observation from the operator before the PE1 probe is submitted |
 | DR-016, DR-017 | an operator ruling on the slew and quiescent-power tolerance bands (PR #533) |
-| Magic `licon.1c` | a generator resistor head with a 2.0 µm contact bar and 2.16 µm extension, [klayout-tools#5659](https://github.com/2AMLogic/klayout-tools/issues/5659) |
-| #188 | integration in upstream Loom, then a resync |
 
 ## Not planned
 
@@ -158,6 +187,7 @@ The work in flight is to land these, not to open more.
 4. Should the offset Monte Carlo be re-run on the current DR-013 netlist
    before DR-009's target is put up for ratification, or after an offset
    technique (DR-011) is chosen?
-5. Once #268 lands, does root `README.md` stay in the item 10 content-hash
-   inventory (every edit needs an owner re-attestation, #307), or become
-   editable by an ordinary PR?
+5. Should root `README.md` stay in the item 10 content-hash inventory, where
+   every edit needs an owner re-attestation (#307), or be taken out so an
+   ordinary PR can edit it? This is a scope decision separate from #268:
+   PR #447 removes only `.gitignore` and `CLAUDE.md`.
