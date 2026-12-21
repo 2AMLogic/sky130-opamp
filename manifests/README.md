@@ -432,6 +432,55 @@ artifact (`sha256sum`, prefixed `sha256:`), write it into the envelope's
 `provenance.input.content_hash` and the manifest's pinned `content_hash`,
 then rerun the `klt signoff` regeneration command above.
 
+A third, repo-side step — **"Reject stale layout evidence in the committed
+tier verdict"** — covers the mirror case, a *native* `klt` report.
+`klt signoff` does re-hash the input such a report names and fills the
+citation's `input_verified` from that comparison, but under the pinned 0.8.0
+the flag is **disclosure, never grading**: a report whose layout has since
+moved keeps its item `met` beside `input_verified: false`. (The pin gate is
+a different comparison: a report *re-run* on a moved input records a new
+`provenance.input.content_hash`, which the manifest's pin no longer matches,
+and that renders `unmet` / `stale_evidence`. When the artifact moves under
+an *old* report, envelope and pin still agree and `klt` sees nothing stale.)
+Measured 2026-12-21 under klt 0.8.0 at `7b358751`: with the four top-level
+`inn`/`inp` text labels swapped in a disposable GDS and only the GDS digest
+in `layout/opamp_core/area.json` refreshed (every measured area identical,
+so `check_area.py` and `integrator_check.py validate` both pass), a fresh
+`klt signoff` differs from the committed record in exactly seven
+`input_verified` flags — items 2, 3, 4, 7 and item 11's primary citation plus
+both of its parts — and still grades all five items `met` (9 of 11). The
+byte-compare above catches that first render, but its remedy ("regenerate
+the record") is the wrong one for this drift: the regenerated record passes
+the compare on stale evidence. The new step is what refuses it.
+
+The check is the stdlib-only
+[`design/bin/signoff_input_check.py`](../design/bin/signoff_input_check.py)
+(unit-tested in `tests/test_signoff_input_check.py`). It requires
+`input_verified: true` — exactly `true`: `false`, `null` and a missing key
+all fail — on every native layout citation (`extract`, `drc`, `lvs`, `pex`,
+`erc`) that marks a T1 item `met`, including every part of item 11's
+compound citation. Item 11 needs that per-part reading: its primary citation
+only mirrors the ERC part, so a stale LVS report renders the primary
+`input_verified: true` and the item `met`, with the `false` confined to
+`citation.parts[]`. Each failure names the item and the offending report
+(the part, for item 11) and aggregates in record order. An `unmet` item is
+never inspected — a correctly recorded gap is a valid partial T1 result —
+and neither are non-layout kinds (`generic` and the `--attest` envelopes
+have the steps above). Malformed input fails rather than passing vacuously
+(a non-object root, a missing or non-array `items`, a T1 item without an
+integer `id` or a string `status`, a `met` item whose `citation` or
+`citation.parts` is not an object / non-empty array, or a part without a
+string `kind`). `signoff.yml` runs it twice — on the committed record (what
+the integrator manifest's `t1_met` is derived from), and on the fresh render
+*before* the byte-compare, so a layout author is told to regenerate the
+reports rather than the record — and the local runner calls it too; no `klt`
+is needed:
+
+```console
+python3 design/bin/signoff_input_check.py     # exit 0 = every layout input verified, 1 = stale/malformed
+python3 design/bin/check_ci.py                # default gate; includes the above
+```
+
 ## Current verdict
 
 **Not-T1 — T1 items 1, 2, 3, 4, 7, 8, 9, 10 and 11 met (9 of 11)** as of this record. Every item's `reason`
@@ -503,8 +552,12 @@ full-core signoff or ratification):
 
 As evidence lands, the manifest's `evidence` map grows one item at a
 time — every citation must pin the `content_hash` of the artifact it
-cites. For a `klt`-native envelope that pin is a machine-checked
-staleness gate (the hash was computed by `klt` from the artifact at run
-time, so a moved input revision renders `unmet` / `stale_evidence`). For
-a hand-written generic envelope it is not, which is exactly what the CI
-re-hash step above exists to cover.
+cites. For a `klt`-native envelope that pin is machine-checked against the
+envelope's own `provenance.input.content_hash` (the hash was computed by
+`klt` from the artifact at run time, so a report re-run on a moved input
+renders `unmet` / `stale_evidence`); whether that envelope hash still
+matches the artifact *on disk* is disclosed beside it as `input_verified`
+and, under the pinned 0.8.0, graded by nothing — which is what the CI
+`input_verified` step above exists to enforce. For a hand-written generic
+envelope `klt` re-hashes nothing, which is exactly what the CI re-hash step
+above exists to cover.

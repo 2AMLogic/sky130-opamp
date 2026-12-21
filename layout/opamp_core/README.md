@@ -64,6 +64,14 @@ klt erc layout/opamp_core/opamp_core.gds layout/opamp_core/erc-spec.json \
   --deck sky130 --findings-only --format json > layout/opamp_core/erc.json   # klt 0.7.0 (rc 4: no antenna limits checked)
 ```
 
+After a re-route, the committed `drc.json`, `lvs.json`, `extract.json`,
+`erc.json` and the `klt pex` record describe the *previous* GDS. Under the
+pinned klt that keeps the T1 items `met` with `input_verified: false`, so
+`signoff.yml` refuses the record (`design/bin/signoff_input_check.py` names
+the item and report) until every cited report is re-run on the committed
+GDS, the manifest's pins are updated, and the signoff record is regenerated
+— see "Freshness is CI-enforced" in `manifests/README.md`.
+
 ## Floorplan and conventions
 
 - Placement is explicit: `opamp_bias` at (0, 0), `opamp_stage1` at (40, 0),
