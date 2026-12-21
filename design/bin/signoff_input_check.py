@@ -10,7 +10,9 @@ the passing grade. This checker closes that: every native layout citation
 (`extract`, `drc`, `lvs`, `pex`, `erc`) that marks a T1 item `met` must
 carry `input_verified: true` -- exactly `true`; `false` (re-hashed and
 disagreeing), `null` (nothing re-hashed) and a missing key all fail --
-including every part of item 11's compound citation (ERC and LVS).
+and its `content_hash` must match the GDS published in the integrator
+manifest. Both requirements apply to every part of item 11's compound
+citation (ERC and LVS).
 
 An `unmet` item is a valid partial T1 result and is never inspected (its
 `citation` is null); non-layout kinds (`generic`, attest, sim, yield) are
@@ -23,7 +25,7 @@ naming the item and the offending report.
 
 Used by .github/workflows/signoff.yml (the committed record, and the fresh
 render before the byte-compare) and design/bin/check_ci.py. Exit 0 = every
-cited layout input verified, 1 = any failure.
+cited layout input verified against the published GDS, 1 = any failure.
 
     python3 design/bin/signoff_input_check.py [--signoff PATH] [--root DIR]
 """
@@ -34,15 +36,19 @@ import os
 import sys
 from pathlib import Path
 
+from _common import sha256_prefixed
+
 REPO = Path(__file__).resolve().parent.parent.parent
 DEFAULT_SIGNOFF = "manifests/sky130-opamp.signoff.json"
+INTEGRATOR_MANIFEST = "manifests/integrator.json"
 
 LAYOUT_KINDS = ("extract", "drc", "lvs", "pex", "erc")
 
 REMEDIATION = (
     "Every native layout citation that marks a T1 item met must carry "
-    "input_verified: true. Re-run the producing klt command with the current "
-    "inputs, commit the fresh report, update the manifest's pinned content_hash, "
+    "input_verified: true and match the published GDS. Re-run the producing "
+    "klt command on the GDS published in manifests/integrator.json with the "
+    "current inputs, commit the fresh report, update the manifest's pinned content_hash, "
     "and regenerate manifests/sky130-opamp.signoff.json in the same PR "
     "(see manifests/README.md)."
 )
@@ -96,6 +102,20 @@ def _members(citation):
     return [(f"part {i + 1}/{len(parts)} ", p) for i, p in enumerate(parts)], None
 
 
+def _published_gds(root):
+    root = Path(root).resolve()
+    manifest = json.loads((root / INTEGRATOR_MANIFEST).read_text(encoding="utf-8"))
+    gds = manifest.get("gds") if isinstance(manifest, dict) else None
+    if not isinstance(gds, str) or not gds.strip():
+        raise ValueError("expected a non-empty 'gds' path")
+    path = (root / gds).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise ValueError(
+            f"'gds' must name a regular file inside the checkout, got {gds!r}"
+        )
+    return gds, sha256_prefixed(path)
+
+
 def check_record(signoff, root=REPO):
     """Return (checked_count, ok_lines, failures)."""
     try:
@@ -126,6 +146,7 @@ def check_record(signoff, root=REPO):
         )
 
     checked, oks, failures = 0, [], []
+    gds_path = gds_hash = gds_error = None
     for index, item in enumerate(items):
         if not isinstance(item, dict):
             failures.append(
@@ -177,13 +198,29 @@ def check_record(signoff, root=REPO):
             head = (
                 f"{position}{report} [kind {kind}] input_verified={_render(verified)}"
             )
-            if verified is True:
-                oks.append(f"{label}: OK {head}")
-            else:
+            if verified is not True:
                 failures.append(
                     f"{label}: {head} -- "
                     f"{GLOSS[verified] if verified is False or verified is None else NOT_AFFIRMATIVE}"
                 )
+                continue
+            if gds_hash is None and gds_error is None:
+                try:
+                    gds_path, gds_hash = _published_gds(root)
+                except (OSError, RuntimeError, ValueError) as exc:
+                    gds_error = (
+                        f"cannot read published GDS from {INTEGRATOR_MANIFEST}: {exc}"
+                    )
+            content_hash = part.get("content_hash")
+            if gds_error is not None:
+                failures.append(f"{label}: {head} -- {gds_error}")
+            elif content_hash != gds_hash:
+                failures.append(
+                    f"{label}: {head} -- content_hash={_render(content_hash)} "
+                    f"does not match the published GDS {gds_path!r} ({gds_hash})"
+                )
+            else:
+                oks.append(f"{label}: OK {head}")
     return checked, oks, failures
 
 
@@ -209,7 +246,9 @@ def main(argv=None):
             print(prefix + failure, file=sys.stderr)
         print(REMEDIATION, file=sys.stderr)
         return 1
-    print(f"Met native layout citations carrying input_verified: true: {checked}")
+    print(
+        f"Met native layout citations with input_verified: true and matching published GDS: {checked}"
+    )
     return 0
 
 

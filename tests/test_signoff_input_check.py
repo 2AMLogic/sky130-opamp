@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -14,6 +15,10 @@ sic = _paths.load_module(
 )
 
 SIGNOFF = "manifests/sky130-opamp.signoff.json"
+INTEGRATOR = "manifests/integrator.json"
+PUBLISHED_GDS = "layout/published/opamp_core.gds"
+PUBLISHED_BYTES = b"published core revision"
+PUBLISHED_HASH = "sha256:" + hashlib.sha256(PUBLISHED_BYTES).hexdigest()
 
 LAYOUT_CITATIONS = {
     2: ("layout/opamp_core/extract.json", "extract"),
@@ -38,7 +43,7 @@ def cite(file, kind, input_verified=True, **extra):
         "command": None,
         "kind": kind,
         "check_status": "pass",
-        "content_hash": "sha256:x",
+        "content_hash": PUBLISHED_HASH,
         "exit_status": 0,
     }
     if input_verified is not ...:
@@ -102,6 +107,8 @@ class Fixture(unittest.TestCase):
         self._td = tempfile.TemporaryDirectory()
         self.addCleanup(self._td.cleanup)
         self.root = Path(self._td.name)
+        self.write(INTEGRATOR, json.dumps({"gds": PUBLISHED_GDS}))
+        self.write(PUBLISHED_GDS, PUBLISHED_BYTES)
 
     def write(self, rel, content):
         p = self.root / rel
@@ -122,6 +129,62 @@ class CheckTests(Fixture):
         n, oks, fails = self.run_check()
         self.assertEqual((n, fails), (6, []))
         self.assertEqual(len(oks), 6)
+
+    def test_verified_reports_must_match_the_published_gds(self):
+        other = self.write(
+            "layout/alternate/opamp_core.gds", b"alternate core revision"
+        )
+        other_hash = "sha256:" + hashlib.sha256(other.read_bytes()).hexdigest()
+        drc = cite(
+            None, "drc", command="cat alternate-drc.json", content_hash=other_hash
+        )
+        for part_index in range(2):
+            with self.subTest(part=part_index + 1):
+                power = item11()
+                part = power["citation"]["parts"][part_index]
+                part["content_hash"] = other_hash
+                self.signoff(record([item(3, TITLES[3], "met", drc), power]))
+
+                n, oks, fails = self.run_check()
+                self.assertEqual((n, len(oks), len(fails)), (3, 1, 2))
+                self.assertTrue(
+                    fails[0].startswith("item 3 (DRC clean): cat alternate-drc.json")
+                )
+                self.assertIn(f"part {part_index + 1}/2 {part['file']}", fails[1])
+                for failure in fails:
+                    self.assertIn("input_verified=true", failure)
+                    self.assertIn("content_hash", failure)
+                    self.assertIn(PUBLISHED_GDS, failure)
+                    self.assertIn(PUBLISHED_HASH, failure)
+                    self.assertIn(other_hash, failure)
+
+    def test_verified_report_with_missing_or_malformed_digest_fails(self):
+        for bad in (..., None, {}, "sha256:x"):
+            with self.subTest(content_hash=bad):
+                drc = cite("drc.json", "drc", content_hash=bad)
+                if bad is ...:
+                    del drc["content_hash"]
+                self.signoff(record([item(3, TITLES[3], "met", drc)]))
+                n, oks, fails = self.run_check()
+                self.assertEqual((n, oks, len(fails)), (1, [], 1))
+                self.assertIn("drc.json", fails[0])
+                self.assertIn("content_hash", fails[0])
+
+    def test_verified_report_with_unavailable_published_gds_fails(self):
+        self.signoff(record([item(3, TITLES[3], "met", cite("drc.json", "drc"))]))
+        for manifest in (
+            "{",
+            "null",
+            "{}",
+            '{"gds": "missing.gds"}',
+            '{"gds": "../outside.gds"}',
+        ):
+            with self.subTest(manifest=manifest):
+                self.write(INTEGRATOR, manifest)
+                n, oks, fails = self.run_check()
+                self.assertEqual((n, oks, len(fails)), (1, [], 1))
+                self.assertIn(INTEGRATOR, fails[0])
+                self.assertIn("drc.json", fails[0])
 
     def test_stale_native_citation_fails_naming_item_and_report(self):
         items = fresh_items()
@@ -230,6 +293,7 @@ class CheckTests(Fixture):
         self.assertEqual(self.run_check()[::2], (6, []))
 
     def test_unmet_item_citing_stale_layout_is_not_checked(self):
+        (self.root / INTEGRATOR).unlink()
         it = item(3, TITLES[3], "unmet", None)
         it["detail"] = {
             "cited_evidence": cite("layout/opamp_core/drc.json", "drc", False)
@@ -452,9 +516,12 @@ class CliTests(Fixture):
 
 
 class CommittedRecordTests(unittest.TestCase):
-    def test_committed_layout_citations_verify_their_input(self):
+    def test_committed_layout_citations_verify_the_published_gds(self):
         with open(_paths.REPO / sic.DEFAULT_SIGNOFF) as fh:
             items = json.load(fh)["items"]
+        integrator = json.loads((_paths.REPO / INTEGRATOR).read_text())
+        gds = _paths.REPO / integrator["gds"]
+        digest = "sha256:" + hashlib.sha256(gds.read_bytes()).hexdigest()
         expected = []
         for item in items:
             if item["tier"] != "T1" or item["status"] != "met":
@@ -464,6 +531,7 @@ class CommittedRecordTests(unittest.TestCase):
                 if part["kind"] in sic.LAYOUT_KINDS:
                     source = part.get("file") or part["command"]
                     self.assertIs(part["input_verified"], True, source)
+                    self.assertEqual(part["content_hash"], digest, source)
                     expected.append(
                         f"{source} [kind {part['kind']}] input_verified=true"
                     )
@@ -475,12 +543,11 @@ class CommittedRecordTests(unittest.TestCase):
         for line, report in zip(oks, expected):
             self.assertTrue(line.endswith(report), line)
 
+
+class RecordFixtureTests(Fixture):
     def test_fixed_fixture_expects_six_citations(self):
-        with tempfile.TemporaryDirectory() as td:
-            p = Path(td) / SIGNOFF
-            p.parent.mkdir(parents=True)
-            p.write_text(json.dumps(record(fresh_items())))
-            n, oks, fails = sic.check_record(SIGNOFF, Path(td))
+        self.signoff(record(fresh_items()))
+        n, oks, fails = self.run_check()
         self.assertEqual((n, fails), (6, []))
         self.assertEqual(
             [offending(f"{o} --")[0] for o in oks],
@@ -503,12 +570,8 @@ class CommittedRecordTests(unittest.TestCase):
             c = it["citation"]
             for target in [c] + c.get("parts", []):
                 target["input_verified"] = False
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            p = root / SIGNOFF
-            p.parent.mkdir(parents=True)
-            p.write_text(json.dumps(d))
-            n, oks, fails = sic.check_record(SIGNOFF, root)
+        self.signoff(d)
+        n, oks, fails = self.run_check()
         self.assertEqual((n, oks), (6, []))
         self.assertEqual(
             [label(f) for f in fails],
@@ -540,32 +603,23 @@ class CommittedRecordTests(unittest.TestCase):
     def test_partial_record_with_unmet_drc_passes(self):
         items = [i for i in fresh_items() if i["id"] != 3]
         items.append(item(3, TITLES[3], "unmet", None))
-        with tempfile.TemporaryDirectory() as td:
-            p = Path(td) / SIGNOFF
-            p.parent.mkdir(parents=True)
-            p.write_text(json.dumps(record(items)))
-            n, _oks, fails = sic.check_record(SIGNOFF, Path(td))
+        self.signoff(record(items))
+        n, _oks, fails = self.run_check()
         self.assertEqual((n, fails), (5, []))
 
     def test_non_scalar_input_verified_is_a_diagnostic_not_a_crash(self):
         for bad in ([], {}):
             items = fresh_items()
             items[0]["citation"]["input_verified"] = bad
-            with tempfile.TemporaryDirectory() as td:
-                p = Path(td) / SIGNOFF
-                p.parent.mkdir(parents=True)
-                p.write_text(json.dumps(record(items)))
-                _n, _oks, fails = sic.check_record(SIGNOFF, Path(td))
+            self.signoff(record(items))
+            _n, _oks, fails = self.run_check()
             self.assertEqual(len(fails), 1)
             self.assertIn(sic.NOT_AFFIRMATIVE, fails[0])
 
     def test_string_t1_id_is_rejected(self):
         items = [item("3", TITLES[3], "met", cite("layout/opamp_core/drc.json", "drc"))]
-        with tempfile.TemporaryDirectory() as td:
-            p = Path(td) / SIGNOFF
-            p.parent.mkdir(parents=True)
-            p.write_text(json.dumps(record(items)))
-            _n, _oks, fails = sic.check_record(SIGNOFF, Path(td))
+        self.signoff(record(items))
+        _n, _oks, fails = self.run_check()
         self.assertEqual(len(fails), 1)
         self.assertIn("integer 'id'", fails[0])
 

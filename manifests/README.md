@@ -459,7 +459,10 @@ The check is the stdlib-only
 `input_verified: true` — exactly `true`: `false`, `null` and a missing key
 all fail — on every native layout citation (`extract`, `drc`, `lvs`, `pex`,
 `erc`) that marks a T1 item `met`, including every part of item 11's
-compound citation. Item 11 needs that per-part reading: its primary citation
+compound citation. Each citation's `content_hash` must also match the SHA-256
+of the GDS published in [`integrator.json`](integrator.json). A report can
+verify against its own input and still describe a different revision or
+a sub-block. Item 11 needs that per-part reading: its primary citation
 only mirrors the ERC part, so a stale LVS report renders the primary
 `input_verified: true` and the item `met`, with the `false` confined to
 `citation.parts[]`. Each failure names the item and the offending report
@@ -477,7 +480,7 @@ reports rather than the record — and the local runner calls it too; no `klt`
 is needed:
 
 ```console
-python3 design/bin/signoff_input_check.py     # exit 0 = every layout input verified, 1 = stale/malformed
+python3 design/bin/signoff_input_check.py     # exit 0 = every cited layout input verified against the published GDS
 python3 design/bin/check_ci.py                # default gate; includes the above
 ```
 
