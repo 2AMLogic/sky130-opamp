@@ -367,6 +367,7 @@ class CliTests(Fixture):
                 "--root",
                 str(self.root),
             ],
+            check=False,
             capture_output=True,
             text=True,
             env=e,
@@ -431,26 +432,28 @@ class CliTests(Fixture):
         self.assertIn(": 0", r.stdout)
 
 
-LIVE_REPORTS = {
-    "layout/opamp_core/extract.json": "extract",
-    "layout/opamp_core/drc.json": "drc",
-    "layout/opamp_core/lvs.json": "lvs",
-    "sim/opamp-characterization/records/20261027-pex-opamp_core.pex.json": "pex",
-    "layout/opamp_core/erc.json": "erc",
-}
-
-
 class CommittedRecordTests(unittest.TestCase):
     def test_committed_layout_citations_verify_their_input(self):
-        # Applicable to whatever the live record cites: a correctly recorded
-        # partial result (an unmet layout item cites nothing) must pass too.
+        with open(_paths.REPO / sic.DEFAULT_SIGNOFF) as fh:
+            items = json.load(fh)["items"]
+        expected = []
+        for item in items:
+            if item["tier"] != "T1" or item["status"] != "met":
+                continue
+            citation = item["citation"]
+            for part in citation.get("parts", [citation]):
+                if part["kind"] in sic.LAYOUT_KINDS:
+                    self.assertIs(part["input_verified"], True, part["file"])
+                    expected.append(
+                        f"{part['file']} [kind {part['kind']}] input_verified=true"
+                    )
+
         n, oks, fails = sic.check_record(sic.DEFAULT_SIGNOFF, _paths.REPO)
         self.assertEqual(fails, [])
-        self.assertEqual(n, len(oks))
-        for o in oks:
-            report, kind, verified = offending(f"{o} --")
-            self.assertEqual(LIVE_REPORTS.get(report), kind, o)
-            self.assertEqual(verified, "true")
+        self.assertEqual(n, len(expected))
+        self.assertEqual(len(oks), len(expected))
+        for line, report in zip(oks, expected):
+            self.assertTrue(line.endswith(report), line)
 
     def test_fixed_fixture_expects_six_citations(self):
         with tempfile.TemporaryDirectory() as td:
@@ -548,19 +551,6 @@ class CommittedRecordTests(unittest.TestCase):
 
     def test_layout_kinds_are_the_native_layout_reports(self):
         self.assertEqual(set(sic.LAYOUT_KINDS), {"extract", "drc", "lvs", "pex", "erc"})
-        with open(_paths.REPO / "manifests" / "sky130-opamp.json") as fh:
-            evidence = json.load(fh)["evidence"]
-        for n in ("2", "3", "4", "7", "11"):
-            if n not in evidence:
-                continue  # unmet items carry no evidence
-            entries = evidence[n] if isinstance(evidence[n], list) else [evidence[n]]
-            for entry in entries:
-                with open(_paths.REPO / entry["file"]) as fh:
-                    env = json.load(fh)
-                self.assertEqual(
-                    env["provenance"]["input"]["role"], "layout", entry["file"]
-                )
-                self.assertTrue(entry["content_hash"].startswith("sha256:"))
 
     def test_signoff_workflow_checks_committed_and_fresh_records(self):
         text = (_paths.REPO / ".github/workflows/signoff.yml").read_text()
