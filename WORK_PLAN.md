@@ -5,7 +5,7 @@ The generated sections below report Loom labels as of the snapshot time. The Ope
 At the 2026-12-04 04:40 UTC snapshot, the label count was zero. Two Judge-approved PRs still required operator ratification. The operator retained the hold on [#304 (consumer verdicts and measured area)](https://github.com/2AMLogic/sky130-opamp/pull/304#issuecomment-7400785955) and on [#355 (sampled noise, listed as approved under issue #274)](https://github.com/2AMLogic/sky130-opamp/pull/355#issuecomment-7400970238).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T08:22:37Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T12:09:08Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -26,7 +26,6 @@ _None._
 - **#358**: T1 item 5: grade the output-swing row with klt sim's slope_band form now that klayout-tools#5518 is closed *(held)*
 - **#360**: Design iteration: screen a power-neutral class-AB output candidate for the output-current-limited fall slew *(held)*
 - **#361**: T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR *(held)*
-- **#545**: Test the upstream resistor-head fix on opamp_comp and opamp_core
 
 ## Ready
 
@@ -48,13 +47,12 @@ Issues currently being built (`loom:building`).
 - **#488**: T1 item 9's pin block names a PDK revision and ngspice version no cited item-5 envelope was produced with
 - **#497**: Regrade slew rate on an in-ICMR step across both PVT grids
 - **#498**: DR-008 still says "no layout exists" — stale since layout/opamp_core landed
-- **#545**: Test the upstream resistor-head fix on opamp_comp and opamp_core
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#547**: docs: record klt 0.10.0 Magic-clean regeneration of both layout cells
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -76,7 +74,6 @@ Issues carrying `loom:curated`.
 - **#488**: T1 item 9's pin block names a PDK revision and ngspice version no cited item-5 envelope was produced with *(curated)*
 - **#497**: Regrade slew rate on an in-ICMR step across both PVT grids *(curated)*
 - **#498**: DR-008 still says "no layout exists" — stale since layout/opamp_core landed *(curated)*
-- **#545**: Test the upstream resistor-head fix on opamp_comp and opamp_core *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -92,13 +89,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 1 |
-| Important | 5 |
+| Important | 4 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 5 |
+| In Progress (`loom:building`) | 4 |
 | Held, no other bucket | 3 |
-| PRs awaiting review | 1 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 11 |
+| Curated | 10 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
