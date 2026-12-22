@@ -12,7 +12,9 @@ whole of `design/netlist/opamp_core.spice` (all 10 device cards) with pins
 NOT pass.** The Magic failure is the `opamp_comp` resistor-head finding
 (`opamp_comp/README.md`, "Magic DRC blocker"), inherited unchanged. It was not
 fixed here and is not waived: this layout must not be described as
-foundry-DRC-clean. No schematic, spec or sizing changed, so no new PVT
+foundry-DRC-clean. A reassembly on klt 0.10.0 measures Magic `drc(full)` clean
+(2026-12-22, "klt 0.10.0 reassembly, not adopted" below). It is not the
+committed stream, so this status is unchanged. No schematic, spec or sizing changed, so no new PVT
 campaign was run. `manifests/sky130-opamp.json` cites `extract.json`, `drc.json`, `lvs.json` and `erc.json` for T1 items 2, 3, 4 and 11 (#222).
 
 ## Result
@@ -108,3 +110,47 @@ GDS, the manifest's pins are updated, and the signoff record is regenerated
   pin-list comparison.
 - This is a layout-versus-schematic result only. No post-layout simulation
   was run.
+
+## klt 0.10.0 reassembly, not adopted (issue #545, measured 2026-12-22)
+
+Rebuilt in scratch on klt `v0.10.0` (`9152898a2cde84ba0ec2d95b1053ba3274053108`)
+with the `opamp_comp` that revision regenerates, which Magic measures clean
+(`opamp_comp/README.md`, "klt 0.10.0 evaluated", which also holds the
+environment, the baseline and the reproduction commands). `opamp_bias`,
+`opamp_stage1` and `opamp_out` are the committed GDS files: `gen/*.import.json`
+records the same `source_sha256` for them, and `ad600755...` for `comp`.
+Nothing is adopted, and the status at the top of this file is unchanged.
+
+| Check | Committed (klt 0.7.0) | klt 0.10.0 candidate |
+|---|---|---|
+| Top-cell GDS SHA-256 | `59f900e1dcbb088a7b9da9aad761685def2208f7139a671db2f0fbe5d46bf25a` | `3a250efb1adf05a55e12a9fe658aab44b8e6409d8dcc12dd19b603757b5520ea` |
+| `bbox_um` / drawn extent | -20.0 .. 141.5 x -32.41 .. 25.5 / (-20.0, -32.41) .. (141.5, 28.15) | identical |
+| Boundary ports | six, as declared | coordinates and layers identical |
+| `klt drc --deck sky130` | `clean`, 0 (84 rules) | `clean`, 0 (99 rules) |
+| `klt extract` / `klt lvs` | 35 devices, 10 nets; `match` 10/10, 10/10 | the same |
+| `compose-cell.py --check` | byte-identical (as committed) | rebuild byte-identical |
+| `XM6:g=vss` | `mismatch`, 10 | `mismatch`, 10 (nets 6/10, devices 9/10) |
+| Magic pin negative control `out=oout` | pin lists differ | pin lists differ, netlists match, exit 0 |
+| Magic 8.3.683 `drc(full)` | **FAIL: `drc_total` 2** (`licon.1c + li.5`, 2 boxes) | **`drc_total` 0**, `drc_by_rule: []` |
+| netgen | match, pins equivalent | `Circuits match uniquely.`, `Cell pin lists are equivalent.` |
+| `magic-signoff.py` exit | 3 | 0 |
+
+The Magic and netgen rows of the committed column were re-measured in the
+candidate's environment on the committed GDS; the klt rows and the two
+negative controls are the committed evidence, which was not re-run.
+
+- No port coordinate needed updating: the regenerated `opamp_comp` has the
+  same `bbox_um` and the same four placed ports, so `cell.json` was not
+  edited.
+- The flattened per-layer difference against the committed core lies inside
+  the `comp` instance (x 96.755 .. 112.655, y -11.94 .. -5.995 um) only: the
+  resistor body, heads and markers, and the `cz` via stack 2.610 um further
+  east. No vertex of the hierarchical stream is off the 0.005 um grid (8,080
+  vertices), and the drawn extent, hence the footprint, is unchanged.
+- The zero is not vacuous: `magic_types_seen` still includes `xpolycontact
+  ppolyres`, and Magic still extracts `l=9.765`. The verdict is the same
+  under `drc(fast)`, `drc(routing)`, `drc euclidean off` and the `~/.ciel`
+  tech.
+- The same caveat applies: this is a measured candidate. `klt erc`,
+  `klt pex`, `check_area.py` and `klt signoff` were not run on it, and the
+  T1 citations still describe the committed stream.
