@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-22
 
+- **PR #547**: docs: record klt 0.10.0 Magic-clean regeneration of both layout cells
+- **Issue #545** (closed): Test the upstream resistor-head fix on opamp_comp and opamp_core
 - **PR #548**: chore(loom): resync installed Loom to v0.20.164
 
 ### 2026-12-21
