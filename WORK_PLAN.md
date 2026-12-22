@@ -5,7 +5,7 @@ The generated sections below report Loom labels as of the snapshot time. The Ope
 At the 2026-12-04 04:40 UTC snapshot, the label count was zero. Two Judge-approved PRs still required operator ratification. The operator retained the hold on [#304 (consumer verdicts and measured area)](https://github.com/2AMLogic/sky130-opamp/pull/304#issuecomment-7400785955) and on [#355 (sampled noise, listed as approved under issue #274)](https://github.com/2AMLogic/sky130-opamp/pull/355#issuecomment-7400970238).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-21T22:14:20Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T08:22:37Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -32,7 +32,7 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#545**: Test the upstream resistor-head fix on opamp_comp and opamp_core
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -48,13 +48,13 @@ Issues currently being built (`loom:building`).
 - **#488**: T1 item 9's pin block names a PDK revision and ngspice version no cited item-5 envelope was produced with
 - **#497**: Regrade slew rate on an in-ICMR step across both PVT grids
 - **#498**: DR-008 still says "no layout exists" — stale since layout/opamp_core landed
-- **#540**: Use the six declared core pins for Magic extraction
+- **#545**: Test the upstream resistor-head fix on opamp_comp and opamp_core
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#544**: fix: promote only declared lvs.pins to Magic ports in signoff
+- **#547**: docs: record klt 0.10.0 Magic-clean regeneration of both layout cells
 
 ## Approved (Awaiting Merge)
 
@@ -93,7 +93,7 @@ _None._
 | Operator merge-risk holds | 0 |
 | Very important | 1 |
 | Important | 5 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 5 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 1 |

@@ -9,8 +9,19 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #548**: chore(loom): resync installed Loom to v0.20.164
+
 ### 2026-12-21
 
+- **PR #544**: fix: promote only declared lvs.pins to Magic ports in signoff
+- **PR #543**: fix: reject stale layout evidence in the regenerated signoff record
+- **PR #537**: docs: refresh the roadmap to 2026-12-21
+- **PR #539**: chore: prune 262 spent entries from the append-only allowlist
+- **Issue #540** (closed): Use the six declared core pins for Magic extraction
+- **Issue #541** (closed): Reject stale GDS evidence when regenerating the T1 verdict
+- **Issue #536** (closed): Remove the 262 spent #298 entries from sim/append-only-allowlist.txt: each is a standing edit/delete exemption for a path that no longer exists
 - **Issue #188** (closed): Auditor: refine worktree-write-confinement for sweep checkpoint writes
 - **PR #304**: Layout: record the measured opamp_core extent and validate its published GDS
 - **Issue #178** (closed): Auditor Capability Request: Python interpreter for simulator-free local validation
