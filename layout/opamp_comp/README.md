@@ -78,8 +78,8 @@ python3 layout/bin/magic-signoff.py layout/opamp_comp/cell.json                 
   draws all three itself -- but that revision is evaluated and NOT adopted
   here, for reasons measured under "Magic DRC blocker" below, so the block
   stays.
-- `Rz` x origin is 2.005 um. Magic resolves a 9.765 um body only when its
-  edges sit at a 5 nm offset from its 10 nm input scale; at x = 2.000 it
+- With the committed `Rz` at x = 2.005 um, Magic extracts the 9.765 um
+  resistor between `d2` and `cz`. At x = 2.000 um it
   extracts a generic `res_high_po w=0.705 l=10.47` with both terminals on
   `d2`. `pin_cz` is placed at x = 20.0 so the cz backbone (centred midway
   between the two pins) lands on the 0.005 um grid (klayout-tools#3079).
@@ -368,10 +368,11 @@ The recipe was not edited. Against the committed `gen/`, klt 0.10.0 draws:
   (uncovered area 0 um2), so keeping or deleting the block paints the same
   geometry. It was kept. `tap_masks` is not redundant: the generator's PSDM
   is a ring, and 32.3 um2 of that overlay is covered by nothing else.
-- `rz` stays at x = 2.005. The body's edges are then at 4.165 and 13.930 um,
-  both on the 5 nm offset that lets Magic resolve a 9.765 um body. Magic reads
-  these streams with `scaleFactor=2`, a 10 nm input grid over its 5 nm
-  internal unit, so the two edges must share one parity.
+- With `rz` at x = 2.005 um, the regenerated 66/13 body's west edge is at
+  x = 4.165 um (5 nm off Magic's 10 nm input grid) and its east edge is at
+  x = 13.930 um (on the grid). The edges are 9.765 um apart. At this
+  placement Magic reports `drc_total` 0 on the composed cell and extracts
+  the DR-010 resistor length of 9.765 um.
 - The boundary did not move: `bbox_um` and all four placed ports (coordinates
   and layers) equal the committed `compose.response.json`, so
   `opamp_core/cell.json` needed no port update. A scan of every vertex of the
@@ -386,11 +387,13 @@ with the same flatten and Magic script, is not clean at its own origin:
 `drc_total` 2, which is 2 boxes under each of two `poly.2` rules ("Distance
 between precision resistors < 0.21um", "poly spacing < 0.21um"), all four in
 a 0.205 um wide sliver at the body's east end (x 11.85 .. 12.055 um). The
-three committed rules are gone from it. The cause is the grid parity above:
-at origin 0 the body's west edge (2.160) is on Magic's 10 nm input grid and
-its east edge (11.925) is not. The same unit translated by +0.005 um in x
-gives `No errors found.`; translated by +0.010 um it gives the same 2. The
-sliver does not occur in the composed cell. Upstream's PR reported `No errors
+two `licon.1c` findings from the committed block (contact extension and
+contact length) are absent. At the unit origin, the west edge (x = 2.160 um)
+is on Magic's 10 nm input grid and the east edge (x = 11.925 um) is 5 nm
+off it. Translating the unit by +0.005 um in x puts the west edge 5 nm off
+the grid and the east edge on it, as in the passing composed placement.
+Magic reports `drc_total` 0 there. At +0.010 um the two `poly.2` messages
+return and `drc_total` is 2. Upstream's PR reported `No errors
 found.` on the standalone reproducer at origin 0. That was not reproduced
 here, with the KLayout flatten or with Magic's own `gds flatten true` read
 (top cell with no types, total 4), and the difference was not traced.
