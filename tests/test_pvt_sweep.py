@@ -379,7 +379,8 @@ class KltBenchTests(unittest.TestCase):
     def test_every_graded_row_is_tagged_exactly_once_per_request_set(self):
         tagged = {}
         for ms in (pvt.ac_measurements(), pvt.ac_iq_measurements(),
-                   pvt.tran_sr_measurements(), pvt.icmr_measurements(1.8)):
+                   pvt.tran_sr_measurements(), pvt.icmr_measurements(1.8),
+                   pvt.swing_slope_band_measurements()):
             for m in ms:
                 if "spec_row" in m:
                     tagged.setdefault(m["spec_row"], []).append(m["name"])
@@ -387,6 +388,7 @@ class KltBenchTests(unittest.TestCase):
         self.assertEqual(sorted(tagged), sorted(pvt.ITEM5_GRADED_ROWS))
         self.assertEqual(tagged["slew_rate"], ["sr_rise_v_per_us", "sr_fall_v_per_us"])
         self.assertEqual(tagged["input_common_mode_range"], ["lo_40db", "hi_40db"])
+        self.assertEqual(tagged["output_swing"], ["swing_lo_v", "swing_hi_v", "swing_vpp_v"])
         # the 30/50 dB ICMR sensitivity band is reported, never graded
         for m in pvt.icmr_measurements(1.8):
             if m["name"].endswith(("_30db", "_50db")):
@@ -397,6 +399,8 @@ class KltBenchTests(unittest.TestCase):
         self.assertEqual(set(pvt.ITEM5_GRADED_ROWS) & set(pvt.ITEM5_UNGRADED_ROWS), set())
         self.assertEqual(len(pvt.ITEM5_GRADED_ROWS) + len(pvt.ITEM5_UNGRADED_ROWS), 12)
         self.assertTrue(all(v and isinstance(v, str) for v in pvt.ITEM5_UNGRADED_ROWS.values()))
+        self.assertIn("output_swing", pvt.ITEM5_GRADED_ROWS)  # graded by the dc-swing request (issue #358)
+        self.assertNotIn("output_swing", pvt.ITEM5_UNGRADED_ROWS)
 
     def test_proposed_cmrr_does_not_displace_ratified_rows_in_campaign_coverage(self):
         measurements = [{"name": row, "spec_row": row, "status": "pass"}
@@ -412,18 +416,27 @@ class KltBenchTests(unittest.TestCase):
 
     # -- native slope_band swing emission (issue #358) -----------------------
 
-    def test_swing_slope_band_is_gated_off_by_default(self):
-        """The pinned CI client (klt 0.8.0) cannot run the slope_band form, so the
-        default dc_swing request must stay `.meas`-only (unchanged shape)."""
-        self.assertEqual([m["name"] for m in pvt.swing_measurements()], ["vout_mid_v"])
-        req, _body, _tag = klt_request("dc_swing")
-        self.assertTrue(all("slope_band" not in m for m in req["measurements"]))
-        self.assertTrue(all("spice" in m for m in req["measurements"]))
+    def test_dc_swing_request_grades_output_swing_by_default(self):
+        """Phase B of issue #358: the dc_swing request carries the ratified row
+        unconditionally -- klt >= 0.10.0, the first release with `slope_band`, is
+        pinned for CI and runs on the fleet image -- so there is no opt-in flag
+        and no campaign option left to leak into a later request."""
+        names = ["vout_mid_v", "swing_lo_v", "swing_hi_v", "swing_vpp_v"]
+        self.assertEqual([m["name"] for m in pvt.swing_measurements()], names)
+        self.assertEqual([f.name for f in dataclasses.fields(pvt.CampaignConfig)],
+                         ["dut_path", "export_envelope_dir", "runner_version_check", "timeout_s"])
+        for corners in (None, ["ss"], ["ff"]):
+            req, _body, _tag = klt_request("dc_swing", corners=corners)
+            self.assertEqual([m["name"] for m in req["measurements"]], names)
+        for m in req["measurements"][1:]:
+            self.assertNotIn("spice", m, m["name"])
+            self.assertEqual(m["spec_row"], "output_swing", m["name"])
+            self.assertIn("limits", m, m["name"])  # a spec_row tag without limits covers nothing
 
     def test_swing_slope_band_emits_the_ratified_row_natively(self):
         by = {m["name"]: m for m in pvt.swing_slope_band_measurements()}
         self.assertEqual(sorted(by), ["swing_hi_v", "swing_lo_v", "swing_vpp_v"])
-        self.assertEqual(sorted(m["name"] for m in pvt.swing_measurements(swing_slope_band=True)),
+        self.assertEqual(sorted(m["name"] for m in pvt.swing_measurements()),
                          sorted(set(by) | {"vout_mid_v"}))
         for name, m in by.items():
             self.assertNotIn("spice", m, name)  # slope_band is an exclusive form
@@ -446,8 +459,7 @@ class KltBenchTests(unittest.TestCase):
         self.assertEqual(by["swing_vpp_v"]["limits"], {"min": pvt.SPEC_SWING_VPP_MIN_V})
         # full-grid and single-corner SS/FF requests all carry the shifted node and 0.0 anchor
         for corners, exp_vdd in ((None, [1.62, 1.8, 1.98]), (["ss"], [1.62]), (["ff"], [1.98])):
-            req, body, _tag = klt_request("dc_swing", corners=corners,
-                                          config=pvt.CampaignConfig(swing_slope_band=True))
+            req, body, _tag = klt_request("dc_swing", corners=corners)
             self.assertEqual(req["corners"]["supply_v"]["vdd"], exp_vdd)
             self.assertIn("Bmid inp_mid 0 V = v(inp) - 0.5*v(vdd)", body)
             names = [m["name"] for m in req["measurements"]]
@@ -502,21 +514,13 @@ class KltBenchTests(unittest.TestCase):
             self.assertEqual(got_mid, got_vdd2, corner)
             self.assertAlmostEqual(got_mid[2], exp_span, delta=0.01, msg=corner)
 
-    def test_spec_row_grading_accounts_for_opt_in_output_swing_in_both_modes(self):
-        """spec_row_grading() keeps graded and ungraded rows disjoint and
-        evaluates all_graded_rows_present consistently in both default mode
-        (6 graded, 6 ungraded) and opt-in output_swing mode (7 graded, 5 ungraded)."""
-        g_off, u_off = pvt.item5_row_partition(False)
-        g_on, u_on = pvt.item5_row_partition(True)
-        self.assertEqual(set(g_off) & set(u_off), set())
-        self.assertEqual(set(g_on) & set(u_on), set())
-        self.assertEqual(len(g_off) + len(u_off), 12)
-        self.assertEqual(len(g_on) + len(u_on), 12)
-        self.assertIn("output_swing", u_off)
-        self.assertNotIn("output_swing", u_on)
-        self.assertIn("output_swing", g_on)
-
-        # Replay the committed campaign envelopes without and with an opt-in dc-swing report
+    def test_spec_row_grading_expects_output_swing_from_the_dc_swing_envelope(self):
+        """output_swing is a graded row (issue #358): a dc-swing response carrying
+        the three slope_band measurements puts the row in `rows` with klt's own
+        verdict and the smallest-margin binding measurement. A `.meas`-only
+        response -- every dc-swing envelope before klt 0.10.0 -- leaves the row
+        out of BOTH partitions, so `all_graded_rows_present` is False and the
+        record says the campaign did not grade the row."""
         env_dir = pvt.REPO_ROOT / "manifests" / "envelopes"
         prefix = "20261113-150556-60489db-8101bf-"
         committed = [
@@ -525,15 +529,18 @@ class KltBenchTests(unittest.TestCase):
         ]
         self.assertTrue(committed)
 
-        # Default mode: output_swing is ungraded, all 6 default graded rows present
-        default_out = pvt.spec_row_grading(committed, {})
-        self.assertNotIn("output_swing", default_out["rows"])
-        self.assertIn("output_swing", default_out["ungraded_rows"])
-        self.assertEqual(set(default_out["rows"]) & set(default_out["ungraded_rows"]), set())
-        self.assertTrue(default_out["all_graded_rows_present"])
+        old_out = pvt.spec_row_grading(committed, {})
+        self.assertNotIn("output_swing", old_out["rows"])
+        self.assertNotIn("output_swing", old_out["ungraded_rows"])
+        self.assertEqual(set(old_out["rows"]) & set(old_out["ungraded_rows"]), set())
+        # 11, not 12: the row is neither graded nor a declared gap -- it is missing
+        self.assertEqual(len(old_out["rows"]) + len(old_out["ungraded_rows"]), 11)
+        self.assertFalse(old_out["all_graded_rows_present"])
+        self.assertNotIn("swing_convention", old_out)
 
-        # Simulated dc-swing report carrying the three emitted slope_band measurements
+        # A dc-swing response carrying the three emitted slope_band measurements
         swing_meas = pvt.swing_slope_band_measurements()
+        native = dict(zip(pvt.SWING_NATIVE_COLUMNS, (0.2590, 1.1984, 0.9394)))
         sim_swing_report = {
             "corner_count": 15,
             "measurements": [
@@ -544,34 +551,114 @@ class KltBenchTests(unittest.TestCase):
                 {**swing_meas[2], "status": "fail",
                  "worst_case": {"corner_id": "ss/1.620V/-40C", "value": 0.9431, "margin": -0.4489}},
             ],
-            "corners": [],
+            "corners": [{"process": "ss", "temperature_c": -40.0, "supply_v": {"vdd": 1.62},
+                         "measurements": [{"name": n, "value": v} for n, v in native.items()]}],
         }
         with_swing = [(t, r) for t, r in committed if t != "dc-swing"] + [("dc-swing", sim_swing_report)]
+        out = pvt.spec_row_grading(with_swing, {})
+        self.assertIn("output_swing", out["rows"])
+        self.assertNotIn("output_swing", out["ungraded_rows"])
+        self.assertEqual(set(out["rows"]) & set(out["ungraded_rows"]), set())
+        self.assertEqual(len(out["rows"]) + len(out["ungraded_rows"]), 12)
+        self.assertEqual(sorted(out["rows"]), sorted(pvt.ITEM5_GRADED_ROWS))
+        self.assertTrue(out["all_graded_rows_present"])
+        swing = out["rows"]["output_swing"]
+        self.assertEqual(swing["status"], "fail")  # one failing bound fails the row
+        self.assertEqual(sorted(m["name"] for m in swing["measurements"]),
+                         sorted(pvt.SWING_NATIVE_COLUMNS))
+        # the binding measurement is the smallest-margin one, with ITS corner
+        self.assertEqual(swing["binding"],
+                         {"envelope": "dc-swing", "measurement": "swing_vpp_v",
+                          "corner_id": "ss/1.620V/-40C", "value": 0.9431, "margin": -0.4489, "unit": "V"})
+        # the native values ride the record only beside swing_row()'s CSV row:
+        # with none to join they prove nothing, with it the pair is checked
+        self.assertEqual((out["swing_convention"]["points"], out["swing_convention"]["agrees"]), (0, None))
+        csv_row = {"corner": "ss", "temp_c": -40.0, "vdd_v": 1.62,
+                   "vout_min_v": 0.2545, "vout_max_v": 1.2029, "vpp_v": 0.9484}
+        joined = pvt.spec_row_grading(with_swing, {"dc_swing": [csv_row]})["swing_convention"]
+        self.assertEqual(joined["points"], 1)
+        self.assertTrue(joined["agrees"])
 
-        # Whether or not the caller opted in (offline replay passes no flag), output_swing must not
-        # appear in both rows and ungraded_rows, and all_graded_rows_present stays True.
-        for flag in (False, True):
-            opt_out = pvt.spec_row_grading(with_swing, {}, swing_slope_band=flag)
-            self.assertIn("output_swing", opt_out["rows"])
-            self.assertNotIn("output_swing", opt_out["ungraded_rows"])
-            self.assertEqual(set(opt_out["rows"]) & set(opt_out["ungraded_rows"]), set())
-            self.assertEqual(len(opt_out["rows"]) + len(opt_out["ungraded_rows"]), 12)
-            self.assertTrue(opt_out["all_graded_rows_present"])
-            self.assertEqual(opt_out["rows"]["output_swing"]["status"], "fail")
-            self.assertEqual(opt_out["rows"]["output_swing"]["binding"]["measurement"], "swing_vpp_v")
-
-        # Flag enabled, but dc-swing report did NOT grade output_swing -> missing expected row
-        missing_out = pvt.spec_row_grading(committed, {}, swing_slope_band=True)
-        self.assertNotIn("output_swing", missing_out["rows"])
-        self.assertNotIn("output_swing", missing_out["ungraded_rows"])
-        self.assertFalse(missing_out["all_graded_rows_present"])
-
-        # Partial campaign (dc-swing only): output_swing is not duplicated in ungraded_rows,
-        # and all_graded_rows_present is False because the other 6 rows are absent
+        # Partial campaign (dc-swing only): the row is graded, the other six are absent
         partial_out = pvt.spec_row_grading([("dc-swing", sim_swing_report)], {})
-        self.assertIn("output_swing", partial_out["rows"])
-        self.assertNotIn("output_swing", partial_out["ungraded_rows"])
+        self.assertEqual(sorted(partial_out["rows"]), ["output_swing"])
+        self.assertEqual(partial_out["ungraded_rows"], pvt.ITEM5_UNGRADED_ROWS)
         self.assertFalse(partial_out["all_graded_rows_present"])
+
+        # The manifest's nine cited envelopes (two campaigns, one DUT) grade all seven rows
+        manifest = json.loads((pvt.REPO_ROOT / "manifests" / "sky130-opamp.json").read_text())
+        cited = [(Path(c["file"]).name.split("-", 4)[4][:-len(".klt.json")],
+                  json.loads((pvt.REPO_ROOT / c["file"]).read_text())) for c in manifest["evidence"]["5"]]
+        self.assertEqual(len(cited), 9)
+        cited_out = pvt.spec_row_grading(cited, {})
+        self.assertEqual(sorted(cited_out["rows"]), sorted(pvt.ITEM5_GRADED_ROWS))
+        self.assertEqual(cited_out["ungraded_rows"], pvt.ITEM5_UNGRADED_ROWS)
+        self.assertEqual(len(cited_out["rows"]) + len(cited_out["ungraded_rows"]), 12)
+        self.assertTrue(cited_out["all_graded_rows_present"])
+        self.assertEqual({r: cited_out["rows"][r]["status"] for r in cited_out["rows"]},
+                         {"open_loop_dc_gain": "pass", "gbw_cl2pf": "pass", "phase_margin": "pass",
+                          "input_common_mode_range": "pass", "slew_rate": "fail", "quiescent_power": "fail",
+                          "output_swing": "fail"})
+
+    def test_swing_convention_check_measures_steps_between_the_two_rules(self):
+        """swing_convention_check joins the runner's native swing to swing_row()'s
+        CSV row per corner and states each difference in sweep steps, against the
+        documented convention tolerance -- never at the `param=` cards'
+        print-precision floor, which both rules miss by construction."""
+        vdd = 1.62
+        step = vdd / pvt.SWING_POINTS
+
+        def unit(lo, hi, span, v=vdd):
+            return {"process": "ss", "temperature_c": -40.0, "supply_v": {"vdd": v},
+                    "measurements": [{"name": n, "value": x}
+                                     for n, x in zip(pvt.SWING_NATIVE_COLUMNS, (lo, hi, span))]}
+
+        def row(lo, hi, v=vdd):
+            return {"corner": "ss", "temp_c": -40.0, "vdd_v": v,
+                    "vout_min_v": lo, "vout_max_v": hi, "vpp_v": hi - lo}
+
+        def check(corners, rows, **kw):
+            return pvt.swing_convention_check([("dc-swing", {"corners": corners})], rows, **kw)
+
+        lo, hi = 0.2545, 1.2029
+        # the native run ends one point inside swing_row()'s at each edge
+        near = check([unit(lo + step, hi - step, hi - lo - 2 * step)], [row(lo, hi)])
+        self.assertEqual(near["tolerance_steps"], pvt.SWING_CONVENTION_TOL_STEPS)
+        self.assertEqual(near["points"], 1)
+        self.assertEqual(near["table"], [{"corner": "ss", "temp_c": -40.0, "vdd_v": vdd,
+                                          "swing_lo_v": 1.0, "swing_hi_v": -1.0, "swing_vpp_v": -2.0}])
+        self.assertEqual((near["max_edge_delta_steps"], near["at"]), (1.0, "ss/-40C"))
+        self.assertEqual((near["max_span_delta_steps"], near["span_at"]), (2.0, "ss/-40C"))
+        self.assertTrue(near["agrees"])
+        # at the tolerance (two steps an edge, four a span) still agrees ...
+        edge = check([unit(lo + 2 * step, hi - 2 * step, hi - lo - 4 * step)], [row(lo, hi)])
+        self.assertEqual((edge["max_edge_delta_steps"], edge["max_span_delta_steps"]), (2.0, 4.0))
+        self.assertTrue(edge["agrees"])
+        # ... one step past it does not
+        far = check([unit(lo + 3 * step, hi - step, hi - lo - 4 * step)], [row(lo, hi)])
+        self.assertEqual(far["max_edge_delta_steps"], 3.0)
+        self.assertFalse(far["agrees"])
+        # the worst corner of each kind is named, with the supply when it is an axis
+        mixed = check([unit(lo + step, hi - step, hi - lo - 2 * step),
+                       dict(unit(lo + 2.5 * step, hi, hi - lo - 2.5 * step, v=1.8), process="ff")],
+                      [row(lo, hi), dict(row(lo, hi, v=1.8), corner="ff")], by_supply=True)
+        self.assertEqual(mixed["points"], 2)
+        self.assertEqual((mixed["at"], mixed["span_at"]), ("ff/-40C/1.8V", "ff/-40C/1.8V"))
+        # CSV-shaped identity fields (strings) join like floats
+        self.assertEqual(check([unit(lo, hi, hi - lo)], [dict(row(lo, hi), temp_c="-40.0", vdd_v="1.62")])["points"], 1)
+        # no native values -> nothing to compare; values without a matching row -> no verdict
+        self.assertIsNone(check([{"process": "ss", "temperature_c": -40.0, "supply_v": {"vdd": vdd},
+                                  "measurements": [{"name": "vout_mid_v", "value": 0.81}]}], [row(lo, hi)]))
+        alone = check([unit(lo, hi, hi - lo)], [])
+        self.assertEqual((alone["points"], alone["agrees"]), (0, None))
+        # two native values for one point may conflict; report order is no basis for one
+        with self.assertRaises(sh.HarnessError):
+            pvt.swing_convention_check([("dc-swing", {"corners": [unit(lo, hi, hi - lo)]}),
+                                        ("dc-swing", {"corners": [unit(lo, hi, hi - lo)]})], [row(lo, hi)])
+        with self.assertRaises(sh.HarnessError):  # a nonfinite identity never reaches a key
+            check([dict(unit(lo, hi, hi - lo), temperature_c=float("nan"))], [row(lo, hi)])
+        with self.assertRaises(sh.HarnessError):
+            check([unit(lo, hi, hi - lo)], [dict(row(lo, hi), temp_c=float("inf"))])
 
     def test_slew_numerator_is_the_level_difference_not_a_vdd_literal(self):
         """0.6*span == v(l80) - v(l20) at EVERY supply, so one request spans the
@@ -1421,6 +1508,24 @@ class CartesianSupplyTests(unittest.TestCase):
         self.assertTrue(all(r["vdd_v"] == pvt.VDD_BY_CORNER[r["corner"]] for r in rows))
 
 
+def native_slope_band(vin, vout, anchor):
+    """klt's `slope_band` reduction of a sweep as the runner reports it: central-
+    difference slopes AT the solver's points, the largest in-band run containing
+    the anchor, edges = the outermost in-band points (klayout-tools
+    sim_slope_band.py)."""
+    n = len(vin)
+    slope = ([(vout[1] - vout[0]) / (vin[1] - vin[0])]
+             + [(vout[i + 1] - vout[i - 1]) / (vin[i + 1] - vin[i - 1]) for i in range(1, n - 1)]
+             + [(vout[-1] - vout[-2]) / (vin[-1] - vin[-2])])
+    mid = min(range(n), key=lambda i: abs(vin[i] - anchor))
+    lo = hi = mid
+    while lo > 0 and pvt.SWING_SLOPE_MIN <= slope[lo - 1] <= pvt.SWING_SLOPE_MAX:
+        lo -= 1
+    while hi < n - 1 and pvt.SWING_SLOPE_MIN <= slope[hi + 1] <= pvt.SWING_SLOPE_MAX:
+        hi += 1
+    return {"swing_lo_v": vout[lo], "swing_hi_v": vout[hi], "swing_vpp_v": vout[hi] - vout[lo]}
+
+
 class FleetAnalysisTests(unittest.TestCase):
     """Issue #77: ac / tran_sr / dc_swing as klt (fleet) requests. Simulator-free:
     run_klt_sim is mocked and subprocess.run is armed to fail the test."""
@@ -1449,10 +1554,13 @@ class FleetAnalysisTests(unittest.TestCase):
         iq, _b, tag = klt_request("ac_iq")
         self.assertEqual((tag, iq["analysis"]["kind"]), ("ac-iq", "dc"))
         self.assertEqual([m["name"] for m in iq["measurements"]], ["i_vdd_a", "vdd_v", "iq_a", "pq_w"])
-        # `.meas` cards only, no expr / analysis_steps (runner-version independent)
+        # `.meas` cards only, except the dc-swing slope_band entries (klt >= 0.10.0);
+        # no expr / analysis_steps anywhere
         for r in (ac, iq, klt_request("tran_sr")[0], klt_request("dc_swing")[0]):
             self.assertNotIn("analysis_steps", r)
-            self.assertTrue(all("spice" in m and "expr" not in m for m in r["measurements"]))
+            self.assertTrue(all("expr" not in m for m in r["measurements"]))
+        for r in (ac, iq, klt_request("tran_sr")[0]):
+            self.assertTrue(all("spice" in m for m in r["measurements"]))
         sr, _b, tag = klt_request("tran_sr")
         self.assertEqual((tag, sr["analysis"]), ("tran-sr", {"kind": "tran", "args": "2n 2.2u"}))
         self.assertEqual({m["name"] for m in sr["measurements"]},
@@ -1653,8 +1761,9 @@ class FleetAnalysisTests(unittest.TestCase):
             vals = {"vid_mid_v": 1e-4, "vout_mid_v": 0.5 * vdd, "iq_mid_a": -6e-5, "k_mid": 1e-3}
             for label in pvt.ICMR_CMRR_FLOORS_DB:
                 vals[f"lo_{label}"], vals[f"hi_{label}"] = 0.6, 1.3
-        else:
-            vals = {"vout_mid_v": 0.5 * vdd}
+        else:  # dc_swing: the `.meas` card and the native twin of the fake follower sweep
+            vin, vout = FleetAnalysisTests.follower_sweep(vdd)
+            vals = {"vout_mid_v": 0.5 * vdd, **native_slope_band(vin, vout, 0.5 * vdd)}
         return [{"name": k, "value": v} for k, v in vals.items()]
 
     def _armed(self):
@@ -1779,6 +1888,56 @@ class FleetAnalysisTests(unittest.TestCase):
         self.assertEqual(len(errors), 4)
         self.assertTrue(any("timeout" in e for e in errors))
         self.assertEqual(sum("missing waveform" in e for e in errors), 3)
+
+    def test_dc_swing_response_without_native_swing_is_refused(self):
+        """Every dc_swing request carries the slope_band entries that grade
+        output_swing, so a response without them graded nothing: a failed request
+        (issue #358), never a campaign that quietly skipped the row."""
+        def strip_native(kind, u):
+            if kind == "dc_swing":
+                u["measurements"] = [m for m in u["measurements"] if m["name"] == "vout_mid_v"]
+            return u
+
+        with tempfile.TemporaryDirectory() as d, self._armed():
+            results, errors, jobs, _c = self._campaign(["dc_swing"], mutate=strip_native, tmp=d)
+        self.assertEqual(results["dc_swing"], [])
+        self.assertEqual(errors, ["dc-swing: response carries no native slope_band swing, so output_swing "
+                                  "was not graded"])
+        self.assertEqual(len(jobs), 1)  # the refused response is still kept as evidence
+
+    def test_dc_swing_campaign_records_the_graded_row_and_the_convention_check(self):
+        """A dc_swing campaign's record carries output_swing as a graded row with
+        klt's own verdict, and joins every native swing to swing_row()'s CSV row
+        in sweep steps (issue #358)."""
+        def with_rollup(fake):
+            def run(req_path, out_dir, backend):
+                report = fake(req_path, out_dir, backend)
+                rollup = []  # klt's own worst cases over the fake follower sweep
+                bounds = ({"max": 0.072}, {"min": 1.464}, {"min": 1.392})
+                for name, limits, worst in zip(pvt.SWING_NATIVE_COLUMNS, bounds, (0.15, 1.42, 1.27)):
+                    bound = limits.get("max", limits.get("min"))
+                    rollup.append({"name": name, "unit": "V", "spec_row": "output_swing", "limits": limits,
+                                   "status": "fail", "worst_case": {"corner_id": "ss/1.620V/-40C", "value": worst,
+                                                                    "margin": worst - bound}})
+                report["measurements"] = rollup
+                return report
+            return run
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d) / "repo"
+            rc = self._run_fleet_main(root, ["--analyses", "dc_swing", "--backend", "batch"],
+                                      with_rollup(self._fake_klt(d)))
+            self.assertEqual(rc, 0)
+            rec = json.loads(next((root / "records").glob("*.json")).read_text())
+        grading = rec["spec_row_grading"]
+        self.assertEqual(sorted(grading["rows"]), ["output_swing"])
+        self.assertEqual(grading["ungraded_rows"], pvt.ITEM5_UNGRADED_ROWS)
+        self.assertFalse(grading["all_graded_rows_present"])  # only one of the seven rows ran
+        self.assertEqual(grading["rows"]["output_swing"]["binding"]["measurement"], "swing_vpp_v")
+        conv = grading["swing_convention"]
+        self.assertEqual((conv["points"], conv["agrees"]), (15, True))
+        self.assertLessEqual(conv["max_edge_delta_steps"], pvt.SWING_CONVENTION_TOL_STEPS)
+        self.assertEqual(sorted(e["corner"] for e in conv["table"]), sorted(list(self.CORNERS) * 3))
 
     def test_non_ok_status_without_diagnostics_is_a_failure(self):
         def mutate(kind, u):
@@ -2383,8 +2542,10 @@ class SwingFixcmTests(unittest.TestCase):
                             meas = [{"name": "vout_mid_v", "value": 0.5 * v}]
                         else:  # dc-swing: a follower clipped 0.25 V from each rail
                             vin = [v * k / pvt.SWING_POINTS for k in range(pvt.SWING_POINTS + 1)]
-                            wave = {"v(inp)": vin, "v(out)": [min(max(x, 0.25), v - 0.25) for x in vin]}
-                            meas = [{"name": "vout_mid_v", "value": 0.5 * v}]
+                            vout = [min(max(x, 0.25), v - 0.25) for x in vin]
+                            wave = {"v(inp)": vin, "v(out)": vout}
+                            meas = [{"name": n, "value": x} for n, x in
+                                    {"vout_mid_v": 0.5 * v, **native_slope_band(vin, vout, 0.5 * v)}.items()]
                         unit = {"process": c, "temperature_c": t, "supply_v": {"vdd": v}, "status": "pass",
                                 "runtime_s": 1.0, "diagnostics": [], "measurements": meas,
                                 "artifacts": {"waveform": write_wave(d / f"{kind}-{c}-{t:g}-{v:g}.json", wave)}}
@@ -2761,8 +2922,7 @@ class DefaultKltDispatchTests(unittest.TestCase):
             cand = Path(d) / "cand.spice"
             cand.write_bytes(cand_bytes)
             rc, rec, _klt, configs, snapshot = self.run_main(
-                ["--netlist", str(cand), "--timeout-s", "42", "--batch-runner-check", "enforce",
-                 "--swing-slope-band"])
+                ["--netlist", str(cand), "--timeout-s", "42", "--batch-runner-check", "enforce"])
         self.assertEqual(rc, 0)
         self.assertEqual(len(configs), 1)
         cfg = configs[0]
@@ -2770,24 +2930,23 @@ class DefaultKltDispatchTests(unittest.TestCase):
         self.assertEqual(cfg.dut_path, snapshot)  # the snapshot, never the live --netlist file
         self.assertEqual(snapshot.name, pvt.dut_identity.SNAPSHOT_NAME)
         self.assertEqual(rec["dut"]["sha256"], "sha256:" + hashlib.sha256(cand_bytes).hexdigest())
-        self.assertEqual((cfg.timeout_s, cfg.runner_version_check, cfg.swing_slope_band, cfg.export_envelope_dir),
-                         (42, "enforce", True, None))
+        self.assertEqual((cfg.timeout_s, cfg.runner_version_check, cfg.export_envelope_dir),
+                         (42, "enforce", None))
         with self.assertRaises(dataclasses.FrozenInstanceError):
             cfg.timeout_s = 1200
 
     def test_refused_or_non_default_main_leaves_nothing_behind(self):
         """The reproduced leak: a main() refused on --export-envelopes used to latch the
-        rejected path and its other options into module state, and a --swing-slope-band
-        campaign used to make every later dc_swing request carry slope_band entries."""
+        rejected path and its other options into module state."""
         with self.assertRaises(sh.HarnessError):
-            pvt.main(["--timeout-s", "42", "--batch-runner-check", "enforce", "--swing-slope-band",
+            pvt.main(["--timeout-s", "42", "--batch-runner-check", "enforce",
                       "--export-envelopes", "/tmp/outside-repo"])
-        self.assertEqual(self.run_main(["--swing-slope-band"])[0], 0)
         rc, _rec, _klt, configs, snapshot = self.run_main([])
         self.assertEqual(rc, 0)
         self.assertEqual(configs, [pvt.CampaignConfig(dut_path=snapshot)])
         swing, _body, _tag = klt_request("dc_swing")
-        self.assertEqual([m["name"] for m in swing["measurements"]], ["vout_mid_v"])
+        self.assertEqual([m["name"] for m in swing["measurements"]],
+                         ["vout_mid_v", "swing_lo_v", "swing_hi_v", "swing_vpp_v"])
         self.assertEqual((swing["options"]["timeout_s"], swing["batch"]["runner_version_check"]), (1200, "warn"))
         with tempfile.TemporaryDirectory() as d:
             rel = pvt.write_klt_response(Path(d), "ac", {"status": "pass"})
@@ -3485,6 +3644,133 @@ class AcIqReconciliationTests(unittest.TestCase):
         self.assertEqual([(r["corner"], r["temp_c"]) for r in results["ac"]], [("ss", -40.0)])
         self.assertGreater(results["ac"][0]["iq_a"], 0.0)
         self.assertTrue(any("missing Iq companion unit" in e and "tt-27C" in e for e in errors))
+
+
+class OutputSwingEnvelopeTests(unittest.TestCase):
+    """The committed output-swing evidence (issue #358): the request snapshot,
+    the cited envelope, the record and the signoff record agree."""
+
+    REC_ID = "20261223-184343-56ebede1-329804"
+    BASE_ID = "20261113-150556-60489db-8101bf"  # the campaign of record for the other six graded rows
+    LIMITS = {"swing_lo_v": {"max": pvt.SPEC_SWING_LOW_MAX_V}, "swing_hi_v": {"min": pvt.SPEC_SWING_HIGH_MIN_V},
+              "swing_vpp_v": {"min": pvt.SPEC_SWING_VPP_MIN_V}}
+
+    def setUp(self):
+        self.snap = EXP / "netlist-snapshots" / self.REC_ID
+        self.env = json.loads((REPO / "manifests" / "envelopes" / f"{self.REC_ID}-dc-swing.klt.json").read_text())
+        self.rec = json.loads((RECORDS / f"{self.REC_ID}.json").read_text())
+
+    def test_request_snapshot_grades_the_ratified_row_on_a_matching_runner(self):
+        req = json.loads((self.snap / "dc-swing-request.json").read_text())
+        self.assertEqual(req["measurements"], pvt.swing_measurements())
+        self.assertEqual(req["batch"], {"runner_version_check": "enforce", "capacity_wait_s": 600})
+        self.assertIn("Bmid inp_mid 0 V = v(inp) - 0.5*v(vdd)", (self.snap / "dc-swing-body.spice").read_text())
+        job, = self.rec["klt_jobs"]
+        remote = job["remote"]
+        self.assertEqual(job["response"], f"manifests/envelopes/{self.REC_ID}-dc-swing.klt.json")
+        self.assertEqual((remote["runner_klt_version"], remote["client_klt_version"], remote["runner_compatibility"]),
+                         ("0.10.0", "0.10.9", "match"))
+        self.assertEqual(remote["runner_request_features"],
+                         {"required": ["slope_band"], "missing": [], "status": "supported"})
+        self.assertEqual((self.rec["errors"], self.rec["matrix"]["n_failed"]), ([], 0))
+        # the harness revision is a pushed, clean commit: neither marker is appended
+        self.assertEqual(self.rec["git"]["sha"], "56ebede1")
+        base = json.loads((RECORDS / f"{self.BASE_ID}.json").read_text())
+        self.assertEqual(self.rec["dut"]["sha256"], base["dut"]["sha256"])  # one DUT for all nine citations
+
+    def test_envelope_carries_limits_and_spec_row_at_every_corner(self):
+        self.assertEqual((self.env["corner_count"], self.env["passed"], self.env["failed"], self.env["errored"]),
+                         (15, 3, 12, 0))
+        rollup = {m["name"]: m for m in self.env["measurements"]}
+        self.assertEqual(sorted(rollup), ["swing_hi_v", "swing_lo_v", "swing_vpp_v", "vout_mid_v"])
+        self.assertIsNone(rollup["vout_mid_v"]["limits"])  # the sanity card stays ungraded
+        for name, limits in self.LIMITS.items():
+            self.assertEqual((rollup[name]["limits"], rollup[name]["spec_row"], rollup[name]["status"]),
+                             (limits, "output_swing", "fail"), name)
+        worst = {name: rollup[name]["worst_case"] for name in self.LIMITS}
+        self.assertEqual(worst["swing_lo_v"], {"corner_id": "fs/1.800V/-40C", "value": 0.276276806454689,
+                                               "margin": -0.204276806454689})
+        self.assertEqual(worst["swing_hi_v"], {"corner_id": "ss/1.620V/-40C", "value": 1.202946043924207,
+                                               "margin": -0.26105395607579296})
+        # the ratified row's own binding corner: 0.943 Vpp against the 1.392 Vpp span
+        self.assertEqual(worst["swing_vpp_v"], {"corner_id": "ss/1.620V/-40C", "value": 0.9431173421308399,
+                                                "margin": -0.44888265786916004})
+        self.assertEqual(sorted(c["corner_id"] for c in self.env["corners"] if c["status"] == "pass"),
+                         ["ff/1.980V/125C", "sf/1.800V/125C", "tt/1.800V/125C"])
+        reports = {"swing_lo_v": "y_lo", "swing_hi_v": "y_hi", "swing_vpp_v": "y_span"}
+        for c in self.env["corners"]:
+            by = {m["name"]: m for m in c["measurements"]}
+            self.assertEqual(sorted(by), sorted(rollup), c["corner_id"])
+            for name, report in reports.items():
+                bound = self.LIMITS[name]
+                met = by[name]["value"] <= bound["max"] if "max" in bound else by[name]["value"] >= bound["min"]
+                self.assertEqual((by[name]["unit"], by[name]["status"]), ("V", "pass" if met else "fail"),
+                                 (c["corner_id"], name))
+                band = by[name]["slope_band"]
+                self.assertEqual((band["x"], band["y"], band["anchor"], band["report"]),
+                                 ("v(inp_mid)", "v(out)", 0.0, report), c["corner_id"])
+                self.assertEqual((band["min_slope"], band["max_slope"]), (pvt.SWING_SLOPE_MIN, pvt.SWING_SLOPE_MAX))
+                # the run ends where the slope leaves the band, never at a sweep end
+                self.assertEqual((band["edge_lo_at"], band["edge_hi_at"]), ("band", "band"), c["corner_id"])
+                self.assertAlmostEqual(by[name]["value"], band[report], places=12)
+            self.assertAlmostEqual(by["swing_vpp_v"]["value"], by["swing_hi_v"]["value"] - by["swing_lo_v"]["value"],
+                                   places=12)
+            self.assertEqual(c["status"], "pass" if all(m["status"] == "pass" for m in c["measurements"]) else "fail",
+                             c["corner_id"])
+
+    def test_csv_reproduces_the_campaign_of_record_and_the_record_joins_both_rules(self):
+        def rows(record_id):
+            with (RECORDS / f"{record_id}-dc-swing.csv").open(newline="") as f:
+                return [{k: v for k, v in r.items() if k != "elapsed_s"} for r in csv.DictReader(f)]
+        # same DUT and fleet toolchain: swing_row()'s reduction is bit-for-bit the earlier campaign's
+        self.assertEqual(rows(self.REC_ID), rows(self.BASE_ID))
+        grading = self.rec["spec_row_grading"]
+        self.assertEqual(sorted(grading["rows"]), ["output_swing"])  # a dc_swing-only campaign
+        self.assertFalse(grading["all_graded_rows_present"])
+        # the gap reasons are the harness's free text at the record's revision; the row set is what counts
+        self.assertEqual(sorted(grading["ungraded_rows"]), sorted(pvt.ITEM5_UNGRADED_ROWS))
+        row = grading["rows"]["output_swing"]
+        self.assertEqual((row["status"], row["graded_measurement_points"]), ("fail", 45))
+        self.assertEqual(row["binding"],
+                         {"envelope": "dc-swing", "measurement": "swing_vpp_v", "corner_id": "ss/1.620V/-40C",
+                          "value": 0.9431173421308399, "margin": -0.44888265786916004, "unit": "V"})
+        conv = grading["swing_convention"]
+        self.assertEqual((conv["tolerance_steps"], conv["points"], conv["agrees"]),
+                         (pvt.SWING_CONVENTION_TOL_STEPS, 15, True))
+        self.assertLessEqual(conv["max_edge_delta_steps"], pvt.SWING_CONVENTION_TOL_STEPS)
+        # the native run lies inside swing_row()'s at every corner: low edge never lower, high edge never higher
+        self.assertTrue(all(e["swing_lo_v"] >= 0 and e["swing_hi_v"] <= 0 and e["swing_vpp_v"] <= 0
+                            for e in conv["table"]))
+        replay = pvt.spec_row_grading([("dc-swing", self.env)], {"dc_swing": [
+            dict(r, temp_c=float(r["temp_c"]), vdd_v=float(r["vdd_v"]),
+                 **{k: float(r[k]) for k in ("vout_min_v", "vout_max_v", "vpp_v")}) for r in rows(self.REC_ID)]})
+        self.assertEqual(replay["swing_convention"], conv)  # the committed block is what the harness recomputes
+        self.assertEqual(replay["rows"]["output_swing"], row)
+
+    def test_manifest_and_signoff_record_grade_the_row_as_failed_not_gap(self):
+        manifest = json.loads((REPO / "manifests" / "sky130-opamp.json").read_text())
+        [cite] = [c for c in manifest["evidence"]["5"] if c.get("rows") == ["output_swing"]]
+        self.assertEqual(cite["file"], f"manifests/envelopes/{self.REC_ID}-dc-swing.klt.json")
+        self.assertEqual(cite["content_hash"], self.env["provenance"]["input"]["content_hash"])
+        self.assertEqual([r for r in manifest["spec_rows"]["5"] if r["id"] == "output_swing"],
+                         [{"id": "output_swing"}])
+        signoff = json.loads((REPO / "manifests" / "sky130-opamp.signoff.json").read_text())
+        item5 = next(it for it in signoff["items"] if it["id"] == 5)
+        self.assertEqual(item5["detail"]["failed_rows"], ["output_swing", "quiescent_power", "slew_rate"])
+        self.assertEqual([g["id"] for g in item5["detail"]["declared_gaps"]],
+                         ["input_referred_noise", "psrr", "input_referred_offset", "cmrr", "area"])
+        self.assertEqual(item5["detail"]["uncovered_rows"], [])
+        citation = next(c for c in item5["citations_graded"] if c["citation"] == cite["file"])
+        self.assertEqual((citation["rows"], citation["status"], citation["reason"]),
+                         (["output_swing"], "unmet", "check_failed"))
+        table = next(r for r in signoff["spec_rows"] if r["id"] == "output_swing")
+        self.assertEqual((table["state"], table["verdict"], table["gap"]), ("graded", "fail", None))
+        self.assertEqual(sorted(s["measurement"] for s in table["sources"]), sorted(self.LIMITS))
+        # klt's row table binds on the smallest RELATIVE margin: the low edge, not the span
+        self.assertEqual(table["worst"], {"corner_id": "fs/1.800V/-40C", "value": 0.276276806454689,
+                                          "margin": -0.204276806454689,
+                                          "relative_margin": -0.204276806454689 / pvt.SPEC_SWING_LOW_MAX_V})
+        self.assertEqual(len(item5["citations_graded"]), 9)
 
 
 if __name__ == "__main__":

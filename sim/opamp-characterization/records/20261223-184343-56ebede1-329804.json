@@ -1,0 +1,562 @@
+{
+  "record_id": "20261223-184343-56ebede1-329804",
+  "timestamp": "2026-12-23T18:55:46.723029+00:00",
+  "git": {
+    "sha": "56ebede1"
+  },
+  "dut": {
+    "source_path": "design/netlist/opamp_core.spice",
+    "snapshot_path": "sim/opamp-characterization/netlist-snapshots/20261223-184343-56ebede1-329804/opamp_core.spice",
+    "sha256": "sha256:e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+  },
+  "experiment": {
+    "slug": "opamp-characterization",
+    "title": "opamp_core PVT-corner open-loop AC / slew-rate / output-swing bench",
+    "claim": "Op-amp-level (not bare-device) closed-loop/open-loop AC and transient measurements of design/netlist/opamp_core.spice against DR-002's schematic-level sizing estimates, over the confirmed 5-corner MOS grid at -40/27/125 C."
+  },
+  "matrix": {
+    "corners": [
+      "tt",
+      "ff",
+      "ss",
+      "sf",
+      "fs"
+    ],
+    "temps_c": [
+      -40.0,
+      27.0,
+      125.0
+    ],
+    "analyses": [
+      "dc_swing"
+    ],
+    "vdd_by_corner": {
+      "tt": 1.8,
+      "ff": 1.98,
+      "ss": 1.62,
+      "sf": 1.8,
+      "fs": 1.8
+    },
+    "cl_f": "2p",
+    "ibias_a": "5u",
+    "supply_mode": "paired",
+    "supplies_v": [
+      1.62,
+      1.8,
+      1.98
+    ],
+    "expected_tuples": [
+      {
+        "corner": "tt",
+        "temp_c": -40.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "tt",
+        "temp_c": 27.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "tt",
+        "temp_c": 125.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "ff",
+        "temp_c": -40.0,
+        "vdd_v": 1.98
+      },
+      {
+        "corner": "ff",
+        "temp_c": 27.0,
+        "vdd_v": 1.98
+      },
+      {
+        "corner": "ff",
+        "temp_c": 125.0,
+        "vdd_v": 1.98
+      },
+      {
+        "corner": "ss",
+        "temp_c": -40.0,
+        "vdd_v": 1.62
+      },
+      {
+        "corner": "ss",
+        "temp_c": 27.0,
+        "vdd_v": 1.62
+      },
+      {
+        "corner": "ss",
+        "temp_c": 125.0,
+        "vdd_v": 1.62
+      },
+      {
+        "corner": "sf",
+        "temp_c": -40.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "sf",
+        "temp_c": 27.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "sf",
+        "temp_c": 125.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "fs",
+        "temp_c": -40.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "fs",
+        "temp_c": 27.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "fs",
+        "temp_c": 125.0,
+        "vdd_v": 1.8
+      }
+    ],
+    "n_expected_tuples_per_analysis": 15,
+    "n_runs": 15,
+    "n_failed": 0,
+    "execution": {
+      "klt_analyses": [
+        "dc_swing"
+      ],
+      "local_ngspice_analyses": [],
+      "fleet_flag": false,
+      "backend": "batch",
+      "solver_settings": {
+        "policy": "DR-006",
+        "option_scale": "1u",
+        "reltol": "default",
+        "abstol": "default",
+        "vntol": "default",
+        "overrides": "none"
+      }
+    },
+    "klt_backend": "batch",
+    "icmr_cmrr_floors_db": {
+      "40db": 40.0,
+      "30db": 30.0,
+      "50db": 50.0
+    },
+    "icmr_dv_v": 0.01,
+    "icmr_vstep_v": 0.005,
+    "target_icmr_v": [
+      0.888,
+      1.024
+    ],
+    "consumer_sense_v": 0.73,
+    "cmrr_cm_points": {
+      "mid": "0.5*v(vdd)",
+      "window": "0.956"
+    }
+  },
+  "pdk": {
+    "variant": "sky130A",
+    "root": "/home/ubuntu/.volare",
+    "installed_commit": "c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+    "pinned_commit": "c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+    "matches_pin": true,
+    "rc_corner": "typical"
+  },
+  "tools": {
+    "ngspice": "not invoked (klt/fleet execution)",
+    "python": "3.12.3",
+    "platform": "Linux 7.0.0-1018-aws x86_64",
+    "klt": "klt 0.10.9",
+    "klt_cmd": "uvx --from klayout-tools==0.10.9 klt"
+  },
+  "klt_jobs": [
+    {
+      "tag": "dc-swing",
+      "backend": "batch",
+      "status": "fail",
+      "corner_count": 15,
+      "wall_s": 711.6,
+      "remote": {
+        "provider": "aws-batch-fleet",
+        "job_id": "klt-sim-97e9e8848b7a",
+        "image_profile": "sim",
+        "region": "us-east-1",
+        "instance_type": "m6i.4xlarge",
+        "lifecycle": "spot",
+        "spot": true,
+        "state": "failed",
+        "exit_code": "3",
+        "concurrency": "1",
+        "physical_cores": "8",
+        "elapsed_seconds": 39,
+        "client_submitted_at": "2026-12-23T18:43:45.159767Z",
+        "client_launched_at": "2026-12-23T18:54:31.229465Z",
+        "client_status_terminal_at": "2026-12-23T18:55:33.478095Z",
+        "client_collected_at": "2026-12-23T18:55:34.551874Z",
+        "capacity_wait": {
+          "requested_s": 600.0,
+          "source": "request",
+          "waited_s": 489.014,
+          "attempts": 5
+        },
+        "runner_netlist_closure": [
+          {
+            "sha256": "563b2969f053009b8b03d71eed9c51fe4436ceebbddbfe109f5a27d2e8709510"
+          },
+          {
+            "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+          }
+        ],
+        "netlist_closure_verified_by": "worker",
+        "runner_klt_version": "0.10.0",
+        "client_klt_version": "0.10.9",
+        "runner_compatibility": "match",
+        "runner_request_features": {
+          "required": [
+            "slope_band"
+          ],
+          "missing": [],
+          "status": "supported"
+        },
+        "worker_environment": {
+          "capture": "ok",
+          "simulator": {
+            "requested_binary": "ngspice",
+            "binary_source": "PATH",
+            "selected_path": "/usr/local/bin/ngspice",
+            "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+            "version_probe": "ok",
+            "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+          },
+          "pdk": {
+            "variant": "sky130A",
+            "root": "/opt/pdk",
+            "stamp_scheme": "sources-sha256",
+            "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+            "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "models_staged": false,
+            "stamp_scope": "executed",
+            "install": null,
+            "store_layout": "flat"
+          },
+          "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+          "omp_num_threads": null,
+          "image_manifest": null,
+          "model_inputs": null,
+          "diagnostics": [],
+          "pdk_stamp_comparison": {
+            "status": "match"
+          },
+          "ngspice_init": {
+            "source": "thread_pin",
+            "lines": [
+              "set num_threads=1"
+            ],
+            "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+          },
+          "threads_per_worker": 1,
+          "engine_build_comparison": {
+            "status": "mismatch",
+            "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+            "digest": "mismatch"
+          }
+        },
+        "runner_model_inputs": null,
+        "exit_reason": {
+          "exit_code": 3,
+          "report_status": "fail",
+          "nothing_checked": false,
+          "nothing_checked_reasons": [],
+          "message": "klt sim exited 3 (a corner or measurement failed): aggregate status 'fail'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+          "units": {
+            "total": 15,
+            "by_status": {
+              "fail": 12,
+              "pass": 3
+            },
+            "first_not_passed": [
+              {
+                "corner_id": "tt/1.800V/-40C",
+                "status": "fail",
+                "code": null,
+                "message": null
+              },
+              {
+                "corner_id": "tt/1.800V/27C",
+                "status": "fail",
+                "code": null,
+                "message": null
+              },
+              {
+                "corner_id": "ff/1.980V/-40C",
+                "status": "fail",
+                "code": null,
+                "message": null
+              },
+              {
+                "corner_id": "ff/1.980V/27C",
+                "status": "fail",
+                "code": null,
+                "message": null
+              },
+              {
+                "corner_id": "ss/1.620V/-40C",
+                "status": "fail",
+                "code": null,
+                "message": null
+              }
+            ]
+          }
+        },
+        "runner_models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+        "runner_corner_section_libs": null,
+        "runner_osdi_preload": null,
+        "job_ceiling": {
+          "basis": "conservative_serial_bound",
+          "unit_count": 15,
+          "job_unit_count": 15,
+          "per_unit_timeout_s": 1200,
+          "overhead_s": 120.0,
+          "job_bound_s": 18120.0,
+          "max_job_seconds": 3600.0,
+          "max_job_seconds_source": "fleet_config",
+          "exceeds_ceiling": true,
+          "check": "warn",
+          "max_units_per_job": 2,
+          "recommended_hosts": 8,
+          "warning": "batch job bound 18120s (options.timeout_s 1200s x 15 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and every unit is reported batch_job_timeout. Set request.remote.hosts to at least 8 to run one job per shard of at most 2 units, each within the ceiling",
+          "image_profile": "sim"
+        },
+        "models_lib_comparison": {
+          "status": "match"
+        }
+      },
+      "diagnostic_counts": {
+        "by_code": {
+          "nonconvergence": 3
+        },
+        "by_severity": {
+          "warning": 3
+        },
+        "corners_with_diagnostics": 3
+      },
+      "request": "sim/opamp-characterization/netlist-snapshots/20261223-184343-56ebede1-329804/dc-swing-request.json",
+      "response": "manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json"
+    }
+  ],
+  "klt_crosscheck": null,
+  "spec_row_grading": {
+    "rows": {
+      "output_swing": {
+        "status": "fail",
+        "graded_measurement_points": 45,
+        "measurements": [
+          {
+            "envelope": "dc-swing",
+            "name": "swing_lo_v",
+            "unit": "V",
+            "limits": {
+              "max": 0.072
+            },
+            "status": "fail",
+            "worst_case": {
+              "corner_id": "fs/1.800V/-40C",
+              "value": 0.276276806454689,
+              "margin": -0.204276806454689
+            }
+          },
+          {
+            "envelope": "dc-swing",
+            "name": "swing_hi_v",
+            "unit": "V",
+            "limits": {
+              "min": 1.464
+            },
+            "status": "fail",
+            "worst_case": {
+              "corner_id": "ss/1.620V/-40C",
+              "value": 1.202946043924207,
+              "margin": -0.26105395607579296
+            }
+          },
+          {
+            "envelope": "dc-swing",
+            "name": "swing_vpp_v",
+            "unit": "V",
+            "limits": {
+              "min": 1.392
+            },
+            "status": "fail",
+            "worst_case": {
+              "corner_id": "ss/1.620V/-40C",
+              "value": 0.9431173421308399,
+              "margin": -0.44888265786916004
+            }
+          }
+        ],
+        "binding": {
+          "envelope": "dc-swing",
+          "measurement": "swing_vpp_v",
+          "corner_id": "ss/1.620V/-40C",
+          "value": 0.9431173421308399,
+          "margin": -0.44888265786916004,
+          "unit": "V"
+        }
+      }
+    },
+    "klt_vs_python": [],
+    "klt_vs_python_agrees": null,
+    "ungraded_rows": {
+      "input_referred_noise": "DR-003 thermal-floor compliance remains open; DR-018 documents the sampled-minimum diagnostic and source comparison (#274)",
+      "psrr": "[TBD] in spec/target-spec.md, not ratified: no bound to grade",
+      "input_referred_offset": "statistical row (T1 item 6, a Monte Carlo campaign, not a corner envelope); target proposed by DR-009, not ratified",
+      "cmrr": "target proposed by DR-008, not ratified: no ratified bound to grade",
+      "area": "not a PVT-simulated row (post-layout quantity, [TBD])"
+    },
+    "all_graded_rows_present": false,
+    "swing_convention": {
+      "tolerance_steps": 2.0,
+      "points": 15,
+      "table": [
+        {
+          "corner": "tt",
+          "temp_c": -40.0,
+          "vdd_v": 1.8,
+          "swing_lo_v": 0.0,
+          "swing_hi_v": 0.0,
+          "swing_vpp_v": 0.0
+        },
+        {
+          "corner": "tt",
+          "temp_c": 27.0,
+          "vdd_v": 1.8,
+          "swing_lo_v": 0.0,
+          "swing_hi_v": 0.0,
+          "swing_vpp_v": 0.0
+        },
+        {
+          "corner": "tt",
+          "temp_c": 125.0,
+          "vdd_v": 1.8,
+          "swing_lo_v": 0.83,
+          "swing_hi_v": 0.0,
+          "swing_vpp_v": -0.83
+        },
+        {
+          "corner": "ff",
+          "temp_c": -40.0,
+          "vdd_v": 1.98,
+          "swing_lo_v": 1.196,
+          "swing_hi_v": 0.0,
+          "swing_vpp_v": -1.196
+        },
+        {
+          "corner": "ff",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "swing_lo_v": 1.184,
+          "swing_hi_v": 0.0,
+          "swing_vpp_v": -1.184
+        },
+        {
+          "corner": "ff",
+          "temp_c": 125.0,
+          "vdd_v": 1.98,
+          "swing_lo_v": 0.807,
+          "swing_hi_v": -0.805,
+          "swing_vpp_v": -1.611
+        },
+        {
+          "corner": "ss",
+          "temp_c": -40.0,
+          "vdd_v": 1.62,
+          "swing_lo_v": 1.194,
+          "swing_hi_v": 0.0,
+          "swing_vpp_v": -1.194
+        },
+        {
+          "corner": "ss",
+          "temp_c": 27.0,
+          "vdd_v": 1.62,
+          "swing_lo_v": 1.199,
+          "swing_hi_v": 0.0,
+          "swing_vpp_v": -1.199
+        },
+        {
+          "corner": "ss",
+          "temp_c": 125.0,
+          "vdd_v": 1.62,
+          "swing_lo_v": 0.0,
+          "swing_hi_v": -0.804,
+          "swing_vpp_v": -0.804
+        },
+        {
+          "corner": "sf",
+          "temp_c": -40.0,
+          "vdd_v": 1.8,
+          "swing_lo_v": 1.187,
+          "swing_hi_v": 0.0,
+          "swing_vpp_v": -1.187
+        },
+        {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.8,
+          "swing_lo_v": 0.0,
+          "swing_hi_v": 0.0,
+          "swing_vpp_v": 0.0
+        },
+        {
+          "corner": "sf",
+          "temp_c": 125.0,
+          "vdd_v": 1.8,
+          "swing_lo_v": 0.846,
+          "swing_hi_v": 0.0,
+          "swing_vpp_v": -0.846
+        },
+        {
+          "corner": "fs",
+          "temp_c": -40.0,
+          "vdd_v": 1.8,
+          "swing_lo_v": 0.0,
+          "swing_hi_v": -0.805,
+          "swing_vpp_v": -0.805
+        },
+        {
+          "corner": "fs",
+          "temp_c": 27.0,
+          "vdd_v": 1.8,
+          "swing_lo_v": 1.199,
+          "swing_hi_v": 0.0,
+          "swing_vpp_v": -1.199
+        },
+        {
+          "corner": "fs",
+          "temp_c": 125.0,
+          "vdd_v": 1.8,
+          "swing_lo_v": 1.19,
+          "swing_hi_v": -0.805,
+          "swing_vpp_v": -1.996
+        }
+      ],
+      "max_edge_delta_steps": 1.199,
+      "at": "ss/27C",
+      "max_span_delta_steps": 1.996,
+      "span_at": "fs/125C",
+      "agrees": true
+    }
+  },
+  "links": {
+    "dc_swing_csv": "sim/opamp-characterization/records/20261223-184343-56ebede1-329804-dc-swing.csv"
+  },
+  "artifacts": {
+    "manifest": "manifests/artifacts/opamp-characterization-20261223-184343-56ebede1-329804.manifest.json"
+  },
+  "errors": [],
+  "elapsed_s": 711.7
+}

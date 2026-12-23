@@ -10,7 +10,7 @@ The deliverable in reach is T1 (sim-validated): all 11 items of the committed
 `klt signoff` record met against a ratified spec, without relaxing a ratified
 row to get there ([`CLAUDE.md`](CLAUDE.md)). The tracker is #3.
 
-Status as of 2026-12-21, `main` @ `0ae91577`.
+Status as of 2026-12-23, `main` @ `18555ca5`.
 
 This file orders the work. [`WORK_PLAN.md`](WORK_PLAN.md) is the generated
 view of the tracker's labels;
@@ -21,7 +21,7 @@ per-row one in [`spec/target-spec.md`](spec/target-spec.md).
 
 ## Where it stands
 
-The committed `klt signoff` record (klt 0.8.0) grades **9 of 11 T1 items
+The committed `klt signoff` record (klt 0.10.9) grades **9 of 11 T1 items
 met**, tier `null`. The count has not moved since the 2026-11-13 snapshot of
 this file; what moved is the evidence under the two unmet items.
 
@@ -29,13 +29,13 @@ this file; what moved is the evidence under the two unmet items.
 |---|---|---|
 | 1 Design sources | met | `design/netlist/opamp_core.sources.evidence.json`, regeneration gate in `design-sources.yml` |
 | 2 Layout, 3 DRC, 4 LVS, 11 Power delivery | met | `layout/opamp_core/` (`extract.json`, `drc.json`, `lvs.json`, `erc.json`) |
-| 5 Corner verification vs the ratified spec | **unmet, `check_failed`** | eight `klt sim` envelopes of campaign `20261113-150556-60489db-8101bf` |
+| 5 Corner verification vs the ratified spec | **unmet, `check_failed`** | nine `klt sim` envelopes: eight of campaign `20261113-150556-60489db-8101bf` and the dc-swing envelope of `20261223-184343-56ebede1-329804` |
 | 6 Monte Carlo evidence | **unmet, `no_evidence`** | no `klt yield` report is cited |
 | 7 Post-layout verification | met | `klt pex` of `opamp_core`, 150 delta rows |
 | 8 Characterization report | met | `sim/opamp-characterization/records/20261009-103006-566b9a5.characterization.json` |
 | 9 Testbenches, 10 Repo hygiene | met | attested inventories, `manifests/envelopes/item{9,10}.attest.json` |
 
-**Item 5** has two failed rows and six declared gaps.
+**Item 5** has three failed rows and five declared gaps.
 
 - **Slew rate fails on both edges** at SS / −40 °C / 1.62 V in the
   [paired-grid envelope](manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json),
@@ -47,9 +47,14 @@ this file; what moved is the evidence under the two unmet items.
   of an "≈" row (worst 66.63 µA against 65.0 µA).
   [DR-017](spec/decision-records/DR-017-quiescent-power-tolerance.md) proposes
   a 63.05–66.95 µA band. It is not ratified.
-- **Declared gaps:** output swing (measured, not graded by the tool, #358);
-  noise (thermal floor 32.67–32.69 nV/√Hz at TT / 1.80 V / 27 °C against a
-  30 nV/√Hz target, signoff left open by proposed
+- **Output swing fails** in the
+  [dc-swing envelope](manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json),
+  graded natively since klt 0.10.0 (#358): 0.9431 Vpp at SS / −40 °C / 1.62 V
+  against the ratified 1.392 Vpp, the low edge above 0.072 V at 12 of 15
+  corners and the high edge below 1.464 V at 6; 3 corners pass all three
+  bounds. Closing it is design work (#181, #359).
+- **Declared gaps:** noise (thermal floor 32.67–32.69 nV/√Hz at TT / 1.80 V /
+  27 °C against a 30 nV/√Hz target, signoff left open by proposed
   [DR-018](spec/decision-records/DR-018-noise-graded-quantity.md)); and the
   four OPEN rows: offset, CMRR, PSRR and area.
 
@@ -107,11 +112,6 @@ The work in flight is to land these, not to open more.
 
 ## Next
 
-- **Grade output swing in the tool** (#358). Phase A landed in PR #363.
-  Once the hold below clears, update the klt pin from 0.8.0, enable native
-  `slope_band` grading by default, and run the paired 15-corner swing
-  campaign. Done when its graded envelope with limits and a `spec_row` tag
-  is cited on item 5.
 - **Commit a CMRR envelope carrying DR-008's proposed limits on the current
   DUT, over the 45-point grid, then open DR-008's ratification PR** (#361).
 - **Measure paired offset drift** (#196). The operator approved the PE1-first
@@ -130,9 +130,9 @@ The work in flight is to land these, not to open more.
   Upstream's Magic run of that fix reported no errors on the standalone
   reproducer. That is not yet a result for this layout: the committed
   [`magic.json`](layout/opamp_core/magic-signoff/magic.json) still reports
-  `drc_total: 2`. The fix is in klt v0.10.0 and later, and this repo pins
-  0.8.0. The layout evidence is updated only after both cells have been
-  re-run. No issue is filed for this yet.
+  `drc_total: 2`. The fix is in klt v0.10.0 and later, which this repo now
+  pins (0.10.9). The layout evidence is updated only after both cells have
+  been re-run. No issue is filed for this yet.
 
 ## Later
 
@@ -162,7 +162,6 @@ The work in flight is to land these, not to open more.
 | #307 | its own owner action: the `README.md` correction paired with an item 10 re-attestation. PR #447 keeps `README.md` in the inventory, so merging it does not release this |
 | #497 | #488. PR #504 is parked on it for the PDK and simulator equivalence that EE finding F2 asks for, and F3 is the EE reviewer's to confirm. `loom:blocked` and `loom:operator` stay on PR #504 |
 | #488 | the operator's separate hold on PR #515 (ruling of 2026-12-19) |
-| #358 | the recorded hold on [klayout-tools#6897](https://github.com/2AMLogic/klayout-tools/issues/6897), whose remaining acceptance work includes a clean-install batch place-and-route smoke test. The [v0.10.0 release](https://github.com/2AMLogic/klayout-tools/releases/tag/v0.10.0) carries `slope_band`, the matching runner was [provisioned on 2026-12-15](https://github.com/2AMLogic/2am/issues/9238#issuecomment-7722598034), and a [sky130A simulation passed on 2026-12-21](https://github.com/2AMLogic/2am/issues/9353#issuecomment-7908170561) with runner version 0.10.0 |
 | #361, #360 | the recorded hold on [2AMLogic/2am#9353](https://github.com/2AMLogic/2am/issues/9353): rollout verification of the `batch-runner-submit` profile and artifact-broker access. Passing simulation jobs are recorded, and checks of crew worker and role-session coverage remain open |
 | #196 | gate G0: a fresh fleet capacity observation from the operator before the PE1 probe is submitted |
 | DR-016, DR-017 | an operator ruling on the slew and quiescent-power tolerance bands (PR #533) |

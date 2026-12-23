@@ -2,20 +2,355 @@
   "schema_version": 1,
   "block": "sky130-opamp",
   "kind": "analog",
+  "spec_rows": [
+    {
+      "id": "open_loop_dc_gain",
+      "item": 5,
+      "state": "graded",
+      "gap": null,
+      "limits": {
+        "min": 60.0
+      },
+      "unit": "dB",
+      "worst": {
+        "corner_id": "fs/1.800V/125C",
+        "value": 61.6377,
+        "margin": 1.6377000000000024,
+        "relative_margin": 0.027295000000000038
+      },
+      "verdict": "pass",
+      "yield": null,
+      "sources": [
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-ac.klt.json",
+          "measurement": "gain_dc_db"
+        }
+      ]
+    },
+    {
+      "id": "gbw_cl2pf",
+      "item": 5,
+      "state": "graded",
+      "gap": null,
+      "limits": {
+        "min": 16000000.0
+      },
+      "unit": "Hz",
+      "worst": {
+        "corner_id": "ss/1.620V/125C",
+        "value": 17922900.0,
+        "margin": 1922900.0,
+        "relative_margin": 0.12018125
+      },
+      "verdict": "pass",
+      "yield": null,
+      "sources": [
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-ac.klt.json",
+          "measurement": "gbw_hz"
+        }
+      ]
+    },
+    {
+      "id": "phase_margin",
+      "item": 5,
+      "state": "graded",
+      "gap": null,
+      "limits": {
+        "min": 60.0
+      },
+      "unit": "deg",
+      "worst": {
+        "corner_id": "sf/1.800V/27C",
+        "value": 63.9052,
+        "margin": 3.9052000000000007,
+        "relative_margin": 0.06508666666666668
+      },
+      "verdict": "pass",
+      "yield": null,
+      "sources": [
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-ac.klt.json",
+          "measurement": "phase_margin_deg"
+        }
+      ]
+    },
+    {
+      "id": "slew_rate",
+      "item": 5,
+      "state": "graded",
+      "gap": null,
+      "limits": {
+        "min": 20.0
+      },
+      "unit": "V/us",
+      "worst": {
+        "corner_id": "ss/1.620V/-40C",
+        "value": 11.038,
+        "margin": -8.962,
+        "relative_margin": -0.4481
+      },
+      "verdict": "fail",
+      "yield": null,
+      "sources": [
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json",
+          "measurement": "sr_rise_v_per_us"
+        },
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json",
+          "measurement": "sr_fall_v_per_us"
+        }
+      ]
+    },
+    {
+      "id": "input_common_mode_range",
+      "item": 5,
+      "state": "graded",
+      "gap": null,
+      "limits": {
+        "min": 1.024
+      },
+      "unit": "V",
+      "worst": {
+        "corner_id": "ss/1.620V/-40C",
+        "value": 1.16864,
+        "margin": 0.14463999999999988,
+        "relative_margin": 0.14124999999999988
+      },
+      "verdict": "pass",
+      "yield": null,
+      "sources": [
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-tt.klt.json",
+          "measurement": "lo_40db"
+        },
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-tt.klt.json",
+          "measurement": "hi_40db"
+        },
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ff.klt.json",
+          "measurement": "lo_40db"
+        },
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ff.klt.json",
+          "measurement": "hi_40db"
+        },
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ss.klt.json",
+          "measurement": "lo_40db"
+        },
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ss.klt.json",
+          "measurement": "hi_40db"
+        },
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-sf.klt.json",
+          "measurement": "lo_40db"
+        },
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-sf.klt.json",
+          "measurement": "hi_40db"
+        },
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-fs.klt.json",
+          "measurement": "lo_40db"
+        },
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-fs.klt.json",
+          "measurement": "hi_40db"
+        }
+      ],
+      "limit_disagreement": [
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-tt.klt.json",
+          "measurement": "lo_40db",
+          "limits": {
+            "max": 0.888
+          }
+        },
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ff.klt.json",
+          "measurement": "lo_40db",
+          "limits": {
+            "max": 0.888
+          }
+        },
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ss.klt.json",
+          "measurement": "lo_40db",
+          "limits": {
+            "max": 0.888
+          }
+        },
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-sf.klt.json",
+          "measurement": "lo_40db",
+          "limits": {
+            "max": 0.888
+          }
+        },
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-fs.klt.json",
+          "measurement": "lo_40db",
+          "limits": {
+            "max": 0.888
+          }
+        }
+      ]
+    },
+    {
+      "id": "quiescent_power",
+      "item": 5,
+      "state": "graded",
+      "gap": null,
+      "limits": {
+        "max": 6.5e-05
+      },
+      "unit": "A",
+      "worst": {
+        "corner_id": "ff/1.980V/125C",
+        "value": 6.66284e-05,
+        "margin": -1.6284000000000063e-06,
+        "relative_margin": -0.02505230769230779
+      },
+      "verdict": "fail",
+      "yield": null,
+      "sources": [
+        {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-ac-iq.klt.json",
+          "measurement": "iq_a"
+        }
+      ]
+    },
+    {
+      "id": "output_swing",
+      "item": 5,
+      "state": "graded",
+      "gap": null,
+      "limits": {
+        "max": 0.072
+      },
+      "unit": "V",
+      "worst": {
+        "corner_id": "fs/1.800V/-40C",
+        "value": 0.276276806454689,
+        "margin": -0.204276806454689,
+        "relative_margin": -2.8371778674262362
+      },
+      "verdict": "fail",
+      "yield": null,
+      "sources": [
+        {
+          "file": "manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json",
+          "measurement": "swing_lo_v"
+        },
+        {
+          "file": "manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json",
+          "measurement": "swing_hi_v"
+        },
+        {
+          "file": "manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json",
+          "measurement": "swing_vpp_v"
+        }
+      ],
+      "limit_disagreement": [
+        {
+          "file": "manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json",
+          "measurement": "swing_hi_v",
+          "limits": {
+            "min": 1.464
+          }
+        },
+        {
+          "file": "manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json",
+          "measurement": "swing_vpp_v",
+          "limits": {
+            "min": 1.392
+          }
+        }
+      ]
+    },
+    {
+      "id": "input_referred_noise",
+      "item": 5,
+      "state": "gap",
+      "gap": "DR-003 thermal-floor signoff remains open. The November schematic replay (open_pdks f6eeac7d, ngspice 47) gives 32.6665\u201332.6860 nV/\u221aHz thermal at TT / 1.80 V / 27 \u00b0C over 100 Hz\u20131 MHz, about 9% above target. All ten room-temperature and hot paired corners exceed 30 at every sampled in-band spot. Equivalence to the item 9 pin (c6d73a35, ngspice 42) is unverified. The nine-spot total minimum is diagnostic (DR-018, #274).",
+      "limits": null,
+      "unit": null,
+      "worst": null,
+      "verdict": null,
+      "yield": null,
+      "sources": []
+    },
+    {
+      "id": "psrr",
+      "item": 5,
+      "state": "gap",
+      "gap": "[TBD] in spec/target-spec.md and not ratified, so there is no bound to grade; #54's PSRR bench exists but the target itself needs a spec decision record. Tracker #3",
+      "limits": null,
+      "unit": null,
+      "worst": null,
+      "verdict": null,
+      "yield": null,
+      "sources": []
+    },
+    {
+      "id": "input_referred_offset",
+      "item": 5,
+      "state": "gap",
+      "gap": "target proposed by DR-009, not ratified. A statistical row: its evidence is the N = 300 mismatch Monte Carlo campaign (T1 item 6), not a klt sim corner envelope. Tracker #3",
+      "limits": null,
+      "unit": null,
+      "worst": null,
+      "verdict": null,
+      "yield": null,
+      "sources": []
+    },
+    {
+      "id": "cmrr",
+      "item": 5,
+      "state": "gap",
+      "gap": "target proposed by DR-008, not ratified, so there is no ratified bound to grade; the proposed 50 dB floor at 1 Hz and 1 kHz is graded on the 45-tuple Cartesian grid at both common-mode points by manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-mid.klt.json and 20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json (45 of 45 units at or above 50 dB at each bias; minima 51.37 dB at FS / \u221240 \u00b0C / 1.62 V mid-rail and 62.17 dB at SF / \u221240 \u00b0C / 1.62 V at the 0.956 V window centre; nominal-device, pre-layout). Those envelopes are cited here only by DR-008's ratification PR. Tracker #3",
+      "limits": null,
+      "unit": null,
+      "worst": null,
+      "verdict": null,
+      "yield": null,
+      "sources": []
+    },
+    {
+      "id": "area",
+      "item": 5,
+      "state": "gap",
+      "gap": "not a PVT-simulated row: a post-layout quantity, [TBD] in spec/target-spec.md. Tracker #3",
+      "limits": null,
+      "unit": null,
+      "worst": null,
+      "verdict": null,
+      "yield": null,
+      "sources": []
+    }
+  ],
   "tier": null,
   "t1_item_count": 11,
   "build_t1_item_count": 11,
   "t1_met_count": 9,
+  "unmet_reason_counts": {
+    "check_failed": 1,
+    "no_evidence": 1
+  },
   "source_doc": "manifests/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:c7a1e7e10627fae396007e0ff951734f37d95028b8f49f2e21e802e9f552f318",
   "build": {
-    "version": "0.8.0",
-    "package_version": "0.8.0",
-    "git_commit": "c572046be644e0407f693f2410f3abb799d68a3a",
-    "git_tag": "v0.8.0",
+    "version": "0.10.9",
+    "package_version": "0.10.9",
+    "git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "git_tag": "v0.10.9",
     "dirty": false,
     "is_release": true,
-    "grading_ruleset_id": "sha256:46c446d84423b7399ee1cf957b3d49801ae4f42a0bda53da92f435776cf977c4"
+    "grading_ruleset_id": "sha256:839da48bb48aaddd5320c332798638827b7751e9846f904a16cdd63c39205e5c"
   },
   "items": [
     {
@@ -167,6 +502,12 @@
             "via4",
             "x"
           ]
+        },
+        "deck_drift": {
+          "state": "stale",
+          "cited_deck_content_hash": "sha256:f8f2c3f48eada473dc34a7a8926c0b04fef446fb351a70a636ce43a9ca9c70ba",
+          "running_deck_content_hash": "sha256:293a797ec83ffe99843aefb706a2af006bb4a99ebb918687cc7f4ada0c7fa257",
+          "cited_klt_version": "0.7.0+g4cbdfa769875"
         }
       }
     },
@@ -187,7 +528,19 @@
         "check_status": "match",
         "content_hash": "sha256:59f900e1dcbb088a7b9da9aad761685def2208f7139a671db2f0fbe5d46bf25a",
         "input_verified": true,
-        "exit_status": 0
+        "exit_status": 0,
+        "deck_drift": {
+          "state": "stale",
+          "cited_deck_content_hash": "sha256:f8f2c3f48eada473dc34a7a8926c0b04fef446fb351a70a636ce43a9ca9c70ba",
+          "running_deck_content_hash": "sha256:293a797ec83ffe99843aefb706a2af006bb4a99ebb918687cc7f4ada0c7fa257",
+          "cited_klt_version": "0.7.0+g4cbdfa769875"
+        },
+        "reference_drift": {
+          "state": "current",
+          "reference": "opamp_core.ref.spice",
+          "cited_reference_sha256": "3749f8f5a2774ac03cdd5148b499b4a1aa1a8d9c8bc80790550e6902b52eb458",
+          "current_reference_sha256": "3749f8f5a2774ac03cdd5148b499b4a1aa1a8d9c8bc80790550e6902b52eb458"
+        }
       }
     },
     {
@@ -212,7 +565,9 @@
             "phase_margin"
           ],
           "status": "met",
-          "reason": null
+          "reason": null,
+          "content_hash": "sha256:9588d8f4527192ea4ec7c5b1d7646b14b7b5de34d08467e3d26037f6721fd575",
+          "input_verified": null
         },
         {
           "citation": "manifests/envelopes/20261113-150556-60489db-8101bf-ac-iq.klt.json",
@@ -220,7 +575,9 @@
             "quiescent_power"
           ],
           "status": "unmet",
-          "reason": "check_failed"
+          "reason": "check_failed",
+          "content_hash": "sha256:9588d8f4527192ea4ec7c5b1d7646b14b7b5de34d08467e3d26037f6721fd575",
+          "input_verified": null
         },
         {
           "citation": "manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json",
@@ -228,7 +585,9 @@
             "slew_rate"
           ],
           "status": "unmet",
-          "reason": "check_failed"
+          "reason": "check_failed",
+          "content_hash": "sha256:0eef48c21208510ae1a2753a4cccbbb4b7c7615a7136ba0fc0fbafe4be0e8b37",
+          "input_verified": null
         },
         {
           "citation": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-tt.klt.json",
@@ -236,7 +595,9 @@
             "input_common_mode_range"
           ],
           "status": "met",
-          "reason": null
+          "reason": null,
+          "content_hash": "sha256:04f77b9bf9b3f34d11d99c6635d454e137db3be7a1fc163e871ecc723e3c7522",
+          "input_verified": null
         },
         {
           "citation": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ff.klt.json",
@@ -244,7 +605,9 @@
             "input_common_mode_range"
           ],
           "status": "met",
-          "reason": null
+          "reason": null,
+          "content_hash": "sha256:1cae257dd0a478c70f073c3ff30b7d327e057cc57a5a936b9d9a3424d2048210",
+          "input_verified": null
         },
         {
           "citation": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ss.klt.json",
@@ -252,7 +615,9 @@
             "input_common_mode_range"
           ],
           "status": "met",
-          "reason": null
+          "reason": null,
+          "content_hash": "sha256:7b78b484d71c58aed1f5907192f36d93815027a1e0d0d7d94e3222a4534c4c46",
+          "input_verified": null
         },
         {
           "citation": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-sf.klt.json",
@@ -260,7 +625,9 @@
             "input_common_mode_range"
           ],
           "status": "met",
-          "reason": null
+          "reason": null,
+          "content_hash": "sha256:04f77b9bf9b3f34d11d99c6635d454e137db3be7a1fc163e871ecc723e3c7522",
+          "input_verified": null
         },
         {
           "citation": "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-fs.klt.json",
@@ -268,7 +635,19 @@
             "input_common_mode_range"
           ],
           "status": "met",
-          "reason": null
+          "reason": null,
+          "content_hash": "sha256:04f77b9bf9b3f34d11d99c6635d454e137db3be7a1fc163e871ecc723e3c7522",
+          "input_verified": null
+        },
+        {
+          "citation": "manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json",
+          "rows": [
+            "output_swing"
+          ],
+          "status": "unmet",
+          "reason": "check_failed",
+          "content_hash": "sha256:563b2969f053009b8b03d71eed9c51fe4436ceebbddbfe109f5a27d2e8709510",
+          "input_verified": null
         }
       ],
       "detail": {
@@ -279,20 +658,39 @@
             "higher_is_better": false
           }
         ],
+        "cited_evidence": {
+          "file": "manifests/envelopes/20261113-150556-60489db-8101bf-ac-iq.klt.json",
+          "command": null,
+          "kind": "sim",
+          "check_status": "fail",
+          "content_hash": "sha256:9588d8f4527192ea4ec7c5b1d7646b14b7b5de34d08467e3d26037f6721fd575",
+          "input_verified": null,
+          "exit_status": 0,
+          "sim_closure": {
+            "status": "partial",
+            "includes": 1,
+            "stale": [],
+            "unverifiable": [
+              {
+                "path": null,
+                "reason": "unresolvable_scope"
+              }
+            ]
+          }
+        },
+        "content_hash_pin": "verified",
         "failed_citations": [
           "manifests/envelopes/20261113-150556-60489db-8101bf-ac-iq.klt.json",
-          "manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json"
+          "manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json",
+          "manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json"
         ],
         "failed_rows": [
+          "output_swing",
           "quiescent_power",
           "slew_rate"
         ],
         "uncovered_rows": [],
         "declared_gaps": [
-          {
-            "id": "output_swing",
-            "gap": "the ratified grading rule is a contiguous-run slope-band reduction over a swept waveform (largest run around mid-supply where d(vout)/d(vin) stays in [0.8, 1.2]); no klt sim measurement form expresses it, so the row is measured on the full 15-point grid by this campaign's dc-swing envelope and CSV but graded by neither. Tool gap filed as 2AMLogic/klayout-tools#5518; tracker #3"
-          },
           {
             "id": "input_referred_noise",
             "gap": "DR-003 thermal-floor signoff remains open. The November schematic replay (open_pdks f6eeac7d, ngspice 47) gives 32.6665\u201332.6860 nV/\u221aHz thermal at TT / 1.80 V / 27 \u00b0C over 100 Hz\u20131 MHz, about 9% above target. All ten room-temperature and hot paired corners exceed 30 at every sampled in-band spot. Equivalence to the item 9 pin (c6d73a35, ngspice 42) is unverified. The nine-spot total minimum is diagnostic (DR-018, #274)."
@@ -387,7 +785,10 @@
         "check_status": "pass",
         "content_hash": "sha256:7fa0dc2c984212c03867ce673a0b96f87d2b7b361f89d73611c170312d9394f4",
         "input_verified": true,
-        "exit_status": 0
+        "exit_status": 0,
+        "attestation": {
+          "tool_produced": false
+        }
       }
     },
     {
@@ -405,7 +806,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:5d1325083cd973dc5e708608df1ae250ea4e9fb1a9fe235f6d2943233abe78f8",
+        "content_hash": "sha256:abfea02100947364d0a3c81dd50a26da4a7855d3fbb8b7ea88cd16b1469c42ff",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -414,15 +815,16 @@
             "path": "manifests/inventory/item9.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:5d1325083cd973dc5e708608df1ae250ea4e9fb1a9fe235f6d2943233abe78f8",
+          "content_hash": "sha256:abfea02100947364d0a3c81dd50a26da4a7855d3fbb8b7ea88cd16b1469c42ff",
           "input_verified": true,
-          "summary": "T1 item 9 (Testbenches shipped): 22/22 attestation checks passed (klt signoff --attest)",
+          "summary": "T1 item 9 (Testbenches shipped): 42/42 attestation checks passed (klt signoff --attest)",
           "source": "manifests/inventory/item9.json",
           "attestation": {
             "producer": "klt signoff --attest",
             "inventory_schema_version": 1,
-            "check_count": 22,
-            "passed_count": 22
+            "check_count": 42,
+            "passed_count": 42,
+            "description": "T1 item 9 (Testbenches shipped) for sky130-opamp: the committed benches under sim/, their harnesses and their pinned PDK/tool versions. The cold start is the PDK-free harness check (see spec/decision-records/DR-014-t1-attestation-inventories.md); the full ngspice sweeps stay documented in each bench README."
           }
         }
       }
@@ -459,7 +861,8 @@
             "producer": "klt signoff --attest",
             "inventory_schema_version": 1,
             "check_count": 15,
-            "passed_count": 15
+            "passed_count": 15,
+            "description": "T1 item 10 (Repo hygiene) for sky130-opamp: README, LICENSE, agent instructions, the three CI workflows, and the simulator-free CI gates those workflows run. Only commands that pass without the PDK or xschem are listed, because a --check re-run happens on a runner that has neither (see spec/decision-records/DR-014-t1-attestation-inventories.md)."
           }
         }
       }
@@ -484,6 +887,12 @@
         "content_hash": "sha256:59f900e1dcbb088a7b9da9aad761685def2208f7139a671db2f0fbe5d46bf25a",
         "input_verified": true,
         "exit_status": 0,
+        "deck_drift": {
+          "state": "stale",
+          "cited_deck_content_hash": "sha256:f8f2c3f48eada473dc34a7a8926c0b04fef446fb351a70a636ce43a9ca9c70ba",
+          "running_deck_content_hash": "sha256:293a797ec83ffe99843aefb706a2af006bb4a99ebb918687cc7f4ada0c7fa257",
+          "cited_klt_version": "0.7.0"
+        },
         "parts": [
           {
             "file": "layout/opamp_core/erc.json",
@@ -492,7 +901,13 @@
             "check_status": "not_checked",
             "content_hash": "sha256:59f900e1dcbb088a7b9da9aad761685def2208f7139a671db2f0fbe5d46bf25a",
             "input_verified": true,
-            "exit_status": 0
+            "exit_status": 0,
+            "deck_drift": {
+              "state": "stale",
+              "cited_deck_content_hash": "sha256:f8f2c3f48eada473dc34a7a8926c0b04fef446fb351a70a636ce43a9ca9c70ba",
+              "running_deck_content_hash": "sha256:293a797ec83ffe99843aefb706a2af006bb4a99ebb918687cc7f4ada0c7fa257",
+              "cited_klt_version": "0.7.0"
+            }
           },
           {
             "file": "layout/opamp_core/lvs.json",
@@ -501,7 +916,19 @@
             "check_status": "match",
             "content_hash": "sha256:59f900e1dcbb088a7b9da9aad761685def2208f7139a671db2f0fbe5d46bf25a",
             "input_verified": true,
-            "exit_status": 0
+            "exit_status": 0,
+            "deck_drift": {
+              "state": "stale",
+              "cited_deck_content_hash": "sha256:f8f2c3f48eada473dc34a7a8926c0b04fef446fb351a70a636ce43a9ca9c70ba",
+              "running_deck_content_hash": "sha256:293a797ec83ffe99843aefb706a2af006bb4a99ebb918687cc7f4ada0c7fa257",
+              "cited_klt_version": "0.7.0+g4cbdfa769875"
+            },
+            "reference_drift": {
+              "state": "current",
+              "reference": "opamp_core.ref.spice",
+              "cited_reference_sha256": "3749f8f5a2774ac03cdd5148b499b4a1aa1a8d9c8bc80790550e6902b52eb458",
+              "current_reference_sha256": "3749f8f5a2774ac03cdd5148b499b4a1aa1a8d9c8bc80790550e6902b52eb458"
+            }
           }
         ],
         "power_delivery": {
