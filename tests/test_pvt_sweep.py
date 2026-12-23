@@ -262,6 +262,35 @@ class KltBenchTests(unittest.TestCase):
         self.assertEqual(keep, {(c, pvt.VDD_BY_CORNER[c]) for c in pvt.DEFAULT_CORNERS})
         self.assertEqual(req["batch"]["runner_version_check"], "warn")  # the --batch-runner-check default
 
+    def test_cmrr_bounds_only_the_two_dr008_spots_at_each_bias(self):
+        self.assertEqual(pvt.SPEC_CMRR_MIN_DB, 50.0)  # DR-008's PROPOSED floor, never a ratified number
+        self.assertEqual(pvt.CMRR_GRADED_SPOTS, ("1hz", "1khz"))
+        self.assertIn("cmrr", pvt.ITEM5_UNGRADED_ROWS)  # grading a proposed bound is not item 5 coverage
+        for mode in ("paired", "cartesian"):
+            for bias in ("mid", "window"):
+                with self.subTest(mode=mode, bias=bias):
+                    request, _body, _tag = klt_request("cmrr", bias, supply_mode=mode)
+                    cards = {m["name"]: m for m in request["measurements"]}
+                    names = list(cards)
+                    spots = {f"cmrr_{label}_db" for label in pvt.CMRR_GRADED_SPOTS}
+                    self.assertEqual({n for n, m in cards.items() if "limits" in m}, spots)
+                    self.assertEqual({n for n, m in cards.items() if "spec_row" in m}, spots)
+                    for label in pvt.CMRR_GRADED_SPOTS:
+                        name = f"cmrr_{label}_db"
+                        adm, acm = f"adm_{label}_db", f"acm_{label}_db"
+                        self.assertLess(names.index(adm), names.index(name))
+                        self.assertLess(names.index(acm), names.index(name))
+                        self.assertEqual(cards[name]["spice"], f".meas ac {name} param='{adm}-{acm}'")
+                        self.assertEqual(cards[name]["unit"], "dB")
+                        self.assertEqual(cards[name]["limits"], {"min": pvt.SPEC_CMRR_MIN_DB})
+                        self.assertEqual(cards[name]["spec_row"], "cmrr")
+                    # the component gains, the other five spots and GBW stay ungraded
+                    for name, card in cards.items():
+                        if name not in spots:
+                            self.assertNotIn("limits", card, name)
+                            self.assertNotIn("spec_row", card, name)
+                    self.assertEqual(sum(1 for n in names if n.startswith("adm_")), len(pvt.CMRR_SPOTS))
+
     def test_icmr_request_is_one_per_corner_with_literal_midpoint(self):
         req, _b, tag = klt_request("icmr", None, 1.62, ["ss"])
         self.assertEqual(tag, "icmr-ss")
@@ -327,6 +356,13 @@ class KltBenchTests(unittest.TestCase):
         self.assertEqual(set(pvt.ITEM5_GRADED_ROWS) & set(pvt.ITEM5_UNGRADED_ROWS), set())
         self.assertEqual(len(pvt.ITEM5_GRADED_ROWS) + len(pvt.ITEM5_UNGRADED_ROWS), 12)
         self.assertTrue(all(v and isinstance(v, str) for v in pvt.ITEM5_UNGRADED_ROWS.values()))
+
+    def test_proposed_cmrr_does_not_displace_ratified_rows_in_campaign_coverage(self):
+        measurements = [{"name": row, "spec_row": row, "status": "pass"}
+                        for row in (*pvt.ITEM5_GRADED_ROWS, "cmrr")]
+        summary = pvt.spec_row_grading([("example", {"measurements": measurements})], {})
+        self.assertTrue(summary["all_graded_rows_present"])
+        self.assertIn("cmrr", summary["ungraded_rows"])
 
     def test_icmr_bound_is_containment_of_the_target_window(self):
         by = {m["name"]: m for m in pvt.icmr_measurements(1.8)}
@@ -1132,6 +1168,43 @@ class CartesianSupplyTests(unittest.TestCase):
                                  {"phase_margin_deg": (1, True), "pq_w": (1, True),
                                   "sr_rise_v_per_us": (1, True), "sr_fall_v_per_us": (1, True)})
                 self.assertIs(out["klt_vs_python_agrees"], True)
+
+    def test_klt_vs_python_cmrr_joins_on_the_common_mode_bias(self):
+        """Issue #361: the mid and window CMRR requests measure the same (process,
+        temperature, supply) points, so each param card joins its Python column
+        (adm - acm) on the bias too; a bias-blind join would be a duplicate."""
+        klt = {"mid": {1.62: 55.1104, 1.98: 58.0}, "window": {1.62: 70.5, 1.98: 72.25}}
+        py = {"mid": {1.62: 55.1104, 1.98: 58.0}, "window": {1.62: 70.5, 1.98: 72.2499}}
+
+        def envelopes(by_bias):
+            return [self._envelope(f"cmrr-{bias}", *(self._unit("tt", 27.0, v, cmrr_1hz_db=val)
+                                                     for v, val in points.items()))
+                    for bias, points in by_bias.items()]
+
+        def rows(by_bias):
+            return {"cmrr": [{"corner": "tt", "temp_c": 27.0, "vdd_v": v, "cm_point": bias, "cmrr_1hz_db": val}
+                             for bias, points in by_bias.items() for v, val in points.items()]}
+
+        out = pvt.spec_row_grading(envelopes(klt), rows(py), **self.CARTESIAN)
+        [chk] = out["klt_vs_python"]
+        self.assertEqual(chk["measurement"], "cmrr_1hz_db")
+        self.assertEqual((chk["points"], chk["at"]), (4, "tt/27C/1.98V/window"))
+        self.assertAlmostEqual(chk["max_rel_delta"], 1e-4 / 72.25)  # print precision only
+        self.assertIs(chk["agrees"], True)
+        self.assertIs(out["klt_vs_python_agrees"], True)
+        # a real disagreement at one bias fails the campaign's check and names that bias
+        off = {**py, "mid": {v: val - 1.0 for v, val in py["mid"].items()}}
+        out = pvt.spec_row_grading(envelopes(klt), rows(off), **self.CARTESIAN)
+        [chk] = out["klt_vs_python"]
+        self.assertEqual((chk["points"], chk["at"]), (4, "tt/27C/1.62V/mid"))
+        self.assertAlmostEqual(chk["max_rel_delta"], 1.0 / 55.1104)
+        self.assertIs(chk["agrees"], False)
+        self.assertIs(out["klt_vs_python_agrees"], False)
+        # two cards for one bias at one point still may not conflict
+        unit = self._unit("tt", 27.0, 1.62, cmrr_1hz_db=55.1104)
+        with self.assertRaisesRegex(pvt.HarnessError, r"klt_vs_python\[cmrr_1hz_db\]: duplicate.*'mid'\)"):
+            pvt.spec_row_grading([self._envelope("cmrr-mid", unit), self._envelope("cmrr-mid", unit)],
+                                 rows(py), **self.CARTESIAN)
 
     def test_klt_vs_python_skips_null_cards_and_keeps_zero_match_disagreeing(self):
         """A null card carries no value: it is skipped, is no duplicate of a real card at

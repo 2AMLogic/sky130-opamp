@@ -354,6 +354,15 @@ SPEC_IQ_MAX_A = 65e-6
 SPEC_SWING_LOW_MAX_V = 0.072
 SPEC_SWING_HIGH_MIN_V = 1.464
 SPEC_SWING_VPP_MIN_V = 1.392
+#                     cmrr              NOT ratified: DR-008 PROPOSES ">= 50 dB, DC - 1 kHz",
+#                     graded at the spot frequencies 1 Hz and 1 kHz at both DC
+#                     common-mode bias points (mid-supply and the 0.956 V ICMR
+#                     window centre). It is attached so the committed envelope
+#                     records per-corner pass/fail against the proposed floor,
+#                     NOT to grade item 5: `cmrr` stays in ITEM5_UNGRADED_ROWS
+#                     (and `"ratified": false` in the manifest) until DR-008's
+#                     separate ratification act (#361). Never changed here.
+SPEC_CMRR_MIN_DB = 50.0
 # Radians -> degrees as an ngspice `.meas ... param=` literal (no `pi` in a
 # param expression); 180/pi to 16 significant digits.
 RAD_TO_DEG = "57.29577951308232"
@@ -361,7 +370,7 @@ RAD_TO_DEG = "57.29577951308232"
 # `spec_rows."5"`. One id per `spec/target-spec.md` Sec 2 row.
 ITEM5_GRADED_ROWS = ("open_loop_dc_gain", "gbw_cl2pf", "phase_margin", "slew_rate",
                      "input_common_mode_range", "quiescent_power")
-# Sec 2 rows no `klt sim` request of this harness grades, and the short reason,
+# Sec 2 rows this harness cannot grade against a ratified bound, and the short reason,
 # echoed into every record's `spec_row_grading` so a campaign states its own
 # coverage. These are item 5's declared gaps; the AUTHORITATIVE text -- with the
 # issue each gap is tracked by -- is the manifest's `spec_rows."5"`, which
@@ -377,7 +386,8 @@ ITEM5_UNGRADED_ROWS = {
     "psrr": "[TBD] in spec/target-spec.md, not ratified: no bound to grade",
     "input_referred_offset": "statistical row (T1 item 6, a Monte Carlo campaign, not a corner envelope); "
                              "target proposed by DR-009, not ratified",
-    "cmrr": "target proposed by DR-008, not ratified: no ratified bound to grade",
+    "cmrr": "target proposed by DR-008, not ratified: the cmrr bench grades the proposed 50 dB floor at "
+            "1 Hz and 1 kHz, and the row stays a declared gap until DR-008 is ratified",
     "area": "not a PVT-simulated row (post-layout quantity, [TBD])",
 }
 # Relative tolerance of the klt-card-vs-Python-column cross-check in the record.
@@ -551,6 +561,9 @@ CONSUMER_SENSE_V = 0.73
 # CMRR bench: spot frequencies at which Adm and Acm are read (.meas ... at=)
 CMRR_SPOTS = (("1hz", "1"), ("10hz", "10"), ("100hz", "100"), ("1khz", "1k"),
               ("10khz", "10k"), ("100khz", "100k"), ("1mhz", "1meg"))
+# The two spots DR-008's proposed band (DC - 1 kHz) is graded at; the rest are
+# reported ungraded.
+CMRR_GRADED_SPOTS = ("1hz", "1khz")
 # DC common-mode bias points the CMRR bench is run at: mid-supply (the same
 # point opamp_ac uses, so Adm is directly comparable) and the centre of the
 # ratified ICMR target window (which sits above mid-rail).
@@ -590,10 +603,21 @@ def icmr_measurements(vdd: float) -> list[dict]:
 
 
 def cmrr_measurements() -> list[dict]:
+    """`.meas ac` cards of the CMRR request: Adm and Acm at every spot frequency
+    and the GBW, plus -- after the component cards they read, as ngspice
+    requires -- CMRR = Adm - Acm at DR-008's two graded spots as `param=` cards
+    carrying the PROPOSED floor (`SPEC_CMRR_MIN_DB`) and a `spec_row` tag. Only
+    those two cards are graded; the component gains and the other spots carry
+    no limit (issue #361)."""
     ms = []
     for label, f in CMRR_SPOTS:
         ms.append({"name": f"adm_{label}_db", "unit": "dB", "spice": f".meas ac adm_{label}_db find vdb(out_d) at={f}"})
         ms.append({"name": f"acm_{label}_db", "unit": "dB", "spice": f".meas ac acm_{label}_db find vdb(out_c) at={f}"})
+    for label in CMRR_GRADED_SPOTS:
+        name = f"cmrr_{label}_db"
+        ms.append({"name": name, "unit": "dB",
+                   "spice": f".meas ac {name} param='adm_{label}_db-acm_{label}_db'",
+                   "limits": {"min": SPEC_CMRR_MIN_DB}, "spec_row": "cmrr"})
     ms.append({"name": "gbw_hz", "unit": "Hz", "spice": ".meas ac gbw_hz when vdb(out_d)=0 cross=1"})
     return ms
 
@@ -846,15 +870,21 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
                         "margin": (binding["worst_case"] or {}).get("margin"),
                         "unit": binding["unit"]}
     # klt `param=` card vs the row builder's Python arithmetic, same response.
+    # CMRR joins on the DC common-mode bias too: one request per bias measures
+    # the same (process, temperature, supply) points, so the bias (the request
+    # tag's `cmrr-<cm_point>` suffix, the row's `cm_point`) is part of its key.
     checks = [("phase_margin_deg", "ac", "phase_margin_deg"), ("pq_w", "ac", "pq_w"),
               ("sr_rise_v_per_us", "tran_sr", "sr_rise_v_per_us"),
-              ("sr_fall_v_per_us", "tran_sr", "sr_fall_v_per_us")]
+              ("sr_fall_v_per_us", "tran_sr", "sr_fall_v_per_us"),
+              ("cmrr_1hz_db", "cmrr", "cmrr_1hz_db"), ("cmrr_1khz_db", "cmrr", "cmrr_1khz_db")]
     by_supply = supply_mode == "cartesian"
     name_supply = by_supply and len(supply_values([], supply_mode, supplies)) > 1
     agree: list[dict] = []
     for meas_name, analysis, col in checks:
+        by_bias = analysis == "cmrr"
         by_point: dict[tuple, float] = {}
         for tag, report in reports:
+            bias = tag.partition("-")[2] or tag
             for i, c in enumerate(report.get("corners") or [], 1):
                 for m in c.get("measurements") or []:
                     if m.get("name") == meas_name and m.get("value") is not None:
@@ -865,6 +895,8 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
                         except (*IDENTITY_EXC, AttributeError) as exc:
                             raise HarnessError(
                                 f"klt_vs_python[{meas_name}]: malformed report unit identity: {exc}") from exc
+                        if by_bias:
+                            pk += (bias,)
                         if pk in by_point:
                             # Two cards for this measurement at one operating point may
                             # conflict; report order is no basis for picking one.
@@ -879,6 +911,8 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
                 rk = _report_key(r["corner"], r["temp_c"], r["vdd_v"] if by_supply else None, by_supply=by_supply)
             except IDENTITY_EXC as exc:
                 raise HarnessError(f"klt_vs_python[{meas_name}]: malformed {analysis} row identity: {exc}") from exc
+            if by_bias:
+                rk += (r.get("cm_point"),)
             v = by_point.get(rk)
             if v is None or r.get(col) is None:
                 continue
@@ -890,6 +924,8 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
                 if name_supply:
                     voltage = f"{rk[2]:.{NDIGITS}f}".rstrip("0").rstrip(".")
                     worst_at += f"/{voltage}V"
+                if by_bias:
+                    worst_at += f"/{r.get('cm_point')}"
         agree.append({"measurement": meas_name, "python_column": f"{analysis}.{col}", "points": n,
                       "max_rel_delta": worst, "at": worst_at, "rel_tol": KLT_VS_PYTHON_REL_TOL,
                       # Zero matched points proves nothing: never "agrees".
@@ -898,7 +934,7 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
     return {"rows": rows, "klt_vs_python": agree,
             "klt_vs_python_agrees": all(c["agrees"] for c in agree) if agree else None,
             "ungraded_rows": ungraded_rows,
-            "all_graded_rows_present": sorted(rows) == sorted(graded_rows)}
+            "all_graded_rows_present": set(graded_rows).issubset(rows)}
 
 
 def write_klt_response(log_dir: Path, tag: str, report: dict, export_dir: Path | None = None) -> str:
