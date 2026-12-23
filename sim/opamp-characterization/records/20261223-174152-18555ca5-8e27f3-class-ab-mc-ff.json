@@ -1,0 +1,241 @@
+{
+  "record_id": "20261223-174152-18555ca5-8e27f3",
+  "kind": "class-ab-mc",
+  "population": "ff",
+  "outcome": "measured",
+  "timestamp": "2026-12-23T17:47:49.067725+00:00",
+  "git": {
+    "sha": "18555ca5-dirty"
+  },
+  "dut": {
+    "source_path": "sim/opamp-characterization/variants/class-ab/output-stage.spice",
+    "snapshot_path": "sim/opamp-characterization/netlist-snapshots/20261204-092005-b60f35f7-1afd02/opamp_core.spice",
+    "sha256": "sha256:9ec99c5c9e85b046df8c66a74997e7fa2c8b83adfa612f3645c8a4bb39d02fa5"
+  },
+  "matrix": {
+    "corners": [
+      "ff_mm"
+    ],
+    "temps_c": [
+      125.0
+    ],
+    "vdd_v": [
+      1.98
+    ],
+    "analyses": [
+      "dc"
+    ],
+    "supply_mode": "paired",
+    "monte_carlo": {
+      "n": 100,
+      "seed": 360125,
+      "vary": "mismatch"
+    },
+    "n_expected_tuples_per_analysis": 100,
+    "execution": {
+      "klt_analyses": [
+        "dc"
+      ],
+      "local_ngspice_analyses": [],
+      "fleet_flag": true,
+      "backend": "batch",
+      "solver_settings": {
+        "policy": "DR-006",
+        "option_scale": "1u",
+        "reltol": "default",
+        "abstol": "default",
+        "vntol": "default",
+        "overrides": "none"
+      }
+    }
+  },
+  "request": {
+    "path": "sim/opamp-characterization/netlist-snapshots/20261204-092005-b60f35f7-1afd02/mc-ff-request.json",
+    "sha256": "sha256:afc19bda1d89a1545c54417e5747705f5a99f7fd739ace312719111e8c790648",
+    "body": "sim/opamp-characterization/netlist-snapshots/20261204-092005-b60f35f7-1afd02/mc-ff-body.spice",
+    "body_sha256": "sha256:e80f2df89ff853d72d787e9797c5576b2e82191bffb7138b05777a3909e2bf19"
+  },
+  "klt_jobs": [
+    {
+      "tag": "mc-ff",
+      "backend": "batch",
+      "status": "pass",
+      "corner_count": 100,
+      "wall_s": 356.8,
+      "remote": {
+        "provider": "aws-batch-fleet",
+        "job_id": "klt-sim-3f29714ab982",
+        "capacity": "spot",
+        "image_profile": "sim",
+        "region": "us-east-1",
+        "instance_type": "c7i.4xlarge",
+        "lifecycle": "spot",
+        "spot": true,
+        "state": "done",
+        "exit_code": "0",
+        "concurrency": "1",
+        "physical_cores": "8",
+        "elapsed_seconds": 145,
+        "client_submitted_at": "2026-12-23T17:41:55.145507Z",
+        "client_launched_at": "2026-12-23T17:44:35.265776Z",
+        "client_status_terminal_at": "2026-12-23T17:47:46.254538Z",
+        "client_collected_at": "2026-12-23T17:47:48.667028Z",
+        "capacity_wait": {
+          "requested_s": 600.0,
+          "source": "request",
+          "waited_s": 77.34,
+          "attempts": 2
+        },
+        "requested_max_workers": null,
+        "worker_max_workers": 8,
+        "runner_netlist_closure": [
+          {
+            "sha256": "e80f2df89ff853d72d787e9797c5576b2e82191bffb7138b05777a3909e2bf19"
+          },
+          {
+            "sha256": "9ec99c5c9e85b046df8c66a74997e7fa2c8b83adfa612f3645c8a4bb39d02fa5"
+          }
+        ],
+        "netlist_closure_verified_by": "worker",
+        "runner_klt_version": "0.10.0",
+        "client_klt_version": "0.10.11.dev670+ge2af956e0845",
+        "runner_compatibility": "match",
+        "worker_environment": {
+          "capture": "ok",
+          "simulator": {
+            "requested_binary": "ngspice",
+            "binary_source": "PATH",
+            "selected_path": "/usr/local/bin/ngspice",
+            "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+            "version_probe": "ok",
+            "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+          },
+          "pdk": {
+            "variant": "sky130A",
+            "root": "/opt/pdk",
+            "stamp_scheme": "sources-sha256",
+            "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+            "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "models_staged": false,
+            "stamp_scope": "executed",
+            "install": null,
+            "store_layout": "flat"
+          },
+          "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+          "omp_num_threads": null,
+          "image_manifest": null,
+          "model_inputs": null,
+          "model_inputs_closure": null,
+          "diagnostics": [],
+          "pdk_stamp_comparison": {
+            "status": "match"
+          },
+          "ngspice_init": {
+            "source": "thread_pin",
+            "lines": [
+              "set num_threads=1"
+            ],
+            "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+          },
+          "threads_per_worker": 1,
+          "engine_build_comparison": {
+            "status": "mismatch",
+            "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+            "digest": "mismatch"
+          }
+        },
+        "runner_model_inputs": null,
+        "runner_models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+        "runner_corner_section_libs": null,
+        "runner_osdi_preload": null,
+        "job_ceiling": {
+          "basis": "conservative_serial_bound",
+          "unit_count": 100,
+          "job_unit_count": 100,
+          "per_unit_timeout_s": 1200,
+          "overhead_s": 120.0,
+          "job_bound_s": 120120.0,
+          "max_job_seconds": 3600.0,
+          "max_job_seconds_source": "fleet_config",
+          "exceeds_ceiling": true,
+          "check": "warn",
+          "max_units_per_job": 2,
+          "recommended_hosts": 50,
+          "warning": "batch job bound 120120s (options.timeout_s 1200s x 100 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and units without completion records are reported batch_job_timeout. Set request.remote.hosts to at least 50 to run one job per shard of at most 2 units, each within the ceiling",
+          "image_profile": "sim"
+        },
+        "models_lib_comparison": {
+          "status": "match"
+        }
+      },
+      "diagnostic_counts": {
+        "by_code": {
+          "nonconvergence": 100,
+          "dc_homotopy_recovery": 100
+        },
+        "by_severity": {
+          "warning": 100,
+          "info": 100
+        },
+        "corners_with_diagnostics": 100
+      },
+      "request": "sim/opamp-characterization/netlist-snapshots/20261204-092005-b60f35f7-1afd02/mc-ff-request.json",
+      "response": "sim/.work/.stage/opamp-characterization-20261223-174152-18555ca5-8e27f3/klt-mc-ff-response.json"
+    }
+  ],
+  "tools": {
+    "ngspice": "not invoked (klt/fleet execution)",
+    "python": "3.12.3",
+    "platform": "Linux 7.0.0-1018-aws x86_64",
+    "klt": "klt 0.10.11.dev670+ge2af956e0845",
+    "klt_cmd": "klt"
+  },
+  "rules": {
+    "successful": "unit status pass or fail and every requested measurement a finite number",
+    "failed": "a returned unit that is not successful (error, timeout, non-finite measurement)",
+    "missing": "a planned sample index absent from the response",
+    "railed": "successful sample with v(out) within 0.1 V of either rail, inclusive",
+    "median": "mean of the two central order statistics (the middle one for an odd count)",
+    "p95": "nearest rank: x[ceil(0.95 n) - 1] of the sorted successful unrailed samples",
+    "maximum": "largest successful unrailed sample",
+    "retry": "one additional request per population, only after a transient infrastructure refusal with zero measurements; no local fallback"
+  },
+  "prior_attempts": [],
+  "errors": [],
+  "counts": {
+    "planned": 100,
+    "returned": 100,
+    "successful": 100,
+    "failed": 0,
+    "missing": 0,
+    "railed": 0,
+    "successful_unrailed": 100
+  },
+  "stats": {
+    "vout_v": {
+      "min": 0.969814,
+      "max": 1.00999
+    },
+    "i_sink_ua": {
+      "n": 100,
+      "median": 52.1249,
+      "p95": 55.157000000000004,
+      "max": 57.3711
+    },
+    "pq_uw": {
+      "n": 100,
+      "median": 132.8925,
+      "p95": 139.68300000000002,
+      "max": 144.63
+    }
+  },
+  "missing_samples": [],
+  "failed_samples": [],
+  "pq_card_vs_python_max_rel_delta": 4.482750280196963e-06,
+  "artifacts": {
+    "manifest": "manifests/artifacts/opamp-characterization-20261223-174152-18555ca5-8e27f3.manifest.json"
+  },
+  "links": {
+    "samples_csv": "sim/opamp-characterization/records/20261223-174152-18555ca5-8e27f3-class-ab-mc-ff.csv"
+  }
+}

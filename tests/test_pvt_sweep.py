@@ -139,6 +139,29 @@ def analysis_error(analysis, error):
     return bool(colon) and max(matches, key=len, default=None) == analysis
 
 
+def refused_units(d, analysis, repo=REPO):
+    """Grid units of `analysis` that a record's errors account for. An error is per request, not per
+    unit: a refused multi-unit request (icmr: one per process corner; ac, tran_sr, dc_swing: the whole
+    grid) removes every unit it would have run, and tran_sr_icmr's `skipped` error lists its points.
+    One unit per error when the request file is not in the record's snapshot."""
+    snap = (repo / d["dut"]["snapshot_path"]).parent if d.get("dut") else None
+    lost = 0
+    for e in d["errors"]:
+        if not analysis_error(analysis, e):
+            continue
+        label = e.partition(":")[0]
+        if label == "tran_sr_icmr":
+            lost += e.count("C/")
+            continue
+        req = snap / f"{label.replace('_', '-')}-request.json" if snap else None
+        if req is not None and req.is_file():
+            corners = json.loads(req.read_text())["corners"]
+            lost += len(corners["process"]) * len(corners["temperature_c"]) * len(corners["supply_v"]["vdd"])
+        else:
+            lost += 1
+    return lost
+
+
 class CommittedRecordShapeTests(unittest.TestCase):
     TOP = {"record_id", "timestamp", "git", "experiment", "matrix", "pdk",
            "tools", "links", "errors", "elapsed_s"}
@@ -200,7 +223,7 @@ class CommittedRecordShapeTests(unittest.TestCase):
                     n_sup = len(m["supplies_v"]) if cart else 1
                     full = len(m["corners"]) * len(m["temps_c"]) * n_sup * per_point
                     self.assertLessEqual(len(rows), full)
-                    self.assertGreaterEqual(len(rows), full - m["n_failed"])
+                    self.assertGreaterEqual(len(rows), full - refused_units(d, analysis))
                     seen = set()
                     for r in rows:
                         for k, v in r.items():
@@ -215,6 +238,24 @@ class CommittedRecordShapeTests(unittest.TestCase):
                                 float(r["vdd_v"]), m["vdd_by_corner"][r["corner"]])
                         seen.add((r["corner"], float(r["temp_c"]), float(r["vdd_v"]), r.get("cm_point")))
                     self.assertEqual(len(seen), len(rows))  # no duplicate corner/temp/supply
+
+    def test_refused_units_counts_units_not_requests(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            snap = repo / "sim" / "opamp-characterization" / "netlist-snapshots" / "r"
+            snap.mkdir(parents=True)
+            (snap / "icmr-tt-request.json").write_text(json.dumps(
+                {"corners": {"process": ["tt"], "supply_v": {"vdd": [1.8]}, "temperature_c": [-40, 27, 125]}}))
+            d = {"dut": {"snapshot_path": "sim/opamp-characterization/netlist-snapshots/r/opamp_core.spice"},
+                 "errors": ["icmr-tt: klt sim exit 1: no JSON report on stdout",
+                            "icmr-fs: klt sim exit 1: no JSON report on stdout",
+                            "tran-sr-icmr-ff--40C-1.98V: klt sim exit 1: no JSON report on stdout",
+                            "tran_sr_icmr: no icmr row (failed or absent) for tt/-40C/1.8V, tt/27C/1.8V -- skipped",
+                            "ac: klt error"]}
+            self.assertEqual(refused_units(d, "icmr", repo), 4)   # 3 units from the saved request, 1 without one
+            self.assertEqual(refused_units(d, "tran_sr_icmr", repo), 3)
+            self.assertEqual(refused_units(d, "tran_sr", repo), 0)
+            self.assertEqual(refused_units(d, "ac", repo), 1)
 
     def test_ac_rows_are_self_consistent(self):
         for p, d in pvt_records():
