@@ -262,6 +262,35 @@ class KltBenchTests(unittest.TestCase):
         self.assertEqual(keep, {(c, pvt.VDD_BY_CORNER[c]) for c in pvt.DEFAULT_CORNERS})
         self.assertEqual(req["batch"]["runner_version_check"], "warn")  # the --batch-runner-check default
 
+    def test_cmrr_bounds_only_the_two_dr008_spots_at_each_bias(self):
+        self.assertEqual(pvt.SPEC_CMRR_MIN_DB, 50.0)  # DR-008's PROPOSED floor, never a ratified number
+        self.assertEqual(pvt.CMRR_GRADED_SPOTS, ("1hz", "1khz"))
+        self.assertIn("cmrr", pvt.ITEM5_UNGRADED_ROWS)  # grading a proposed bound is not item 5 coverage
+        for mode in ("paired", "cartesian"):
+            for bias in ("mid", "window"):
+                with self.subTest(mode=mode, bias=bias):
+                    request, _body, _tag = klt_request("cmrr", bias, supply_mode=mode)
+                    cards = {m["name"]: m for m in request["measurements"]}
+                    names = list(cards)
+                    spots = {f"cmrr_{label}_db" for label in pvt.CMRR_GRADED_SPOTS}
+                    self.assertEqual({n for n, m in cards.items() if "limits" in m}, spots)
+                    self.assertEqual({n for n, m in cards.items() if "spec_row" in m}, spots)
+                    for label in pvt.CMRR_GRADED_SPOTS:
+                        name = f"cmrr_{label}_db"
+                        adm, acm = f"adm_{label}_db", f"acm_{label}_db"
+                        self.assertLess(names.index(adm), names.index(name))
+                        self.assertLess(names.index(acm), names.index(name))
+                        self.assertEqual(cards[name]["spice"], f".meas ac {name} param='{adm}-{acm}'")
+                        self.assertEqual(cards[name]["unit"], "dB")
+                        self.assertEqual(cards[name]["limits"], {"min": pvt.SPEC_CMRR_MIN_DB})
+                        self.assertEqual(cards[name]["spec_row"], "cmrr")
+                    # the component gains, the other five spots and GBW stay ungraded
+                    for name, card in cards.items():
+                        if name not in spots:
+                            self.assertNotIn("limits", card, name)
+                            self.assertNotIn("spec_row", card, name)
+                    self.assertEqual(sum(1 for n in names if n.startswith("adm_")), len(pvt.CMRR_SPOTS))
+
     def test_icmr_request_is_one_per_corner_with_literal_midpoint(self):
         req, _b, tag = klt_request("icmr", None, 1.62, ["ss"])
         self.assertEqual(tag, "icmr-ss")
@@ -327,6 +356,13 @@ class KltBenchTests(unittest.TestCase):
         self.assertEqual(set(pvt.ITEM5_GRADED_ROWS) & set(pvt.ITEM5_UNGRADED_ROWS), set())
         self.assertEqual(len(pvt.ITEM5_GRADED_ROWS) + len(pvt.ITEM5_UNGRADED_ROWS), 12)
         self.assertTrue(all(v and isinstance(v, str) for v in pvt.ITEM5_UNGRADED_ROWS.values()))
+
+    def test_proposed_cmrr_does_not_displace_ratified_rows_in_campaign_coverage(self):
+        measurements = [{"name": row, "spec_row": row, "status": "pass"}
+                        for row in (*pvt.ITEM5_GRADED_ROWS, "cmrr")]
+        summary = pvt.spec_row_grading([("example", {"measurements": measurements})], {})
+        self.assertTrue(summary["all_graded_rows_present"])
+        self.assertIn("cmrr", summary["ungraded_rows"])
 
     def test_icmr_bound_is_containment_of_the_target_window(self):
         by = {m["name"]: m for m in pvt.icmr_measurements(1.8)}
@@ -1133,6 +1169,43 @@ class CartesianSupplyTests(unittest.TestCase):
                                   "sr_rise_v_per_us": (1, True), "sr_fall_v_per_us": (1, True)})
                 self.assertIs(out["klt_vs_python_agrees"], True)
 
+    def test_klt_vs_python_cmrr_joins_on_the_common_mode_bias(self):
+        """Issue #361: the mid and window CMRR requests measure the same (process,
+        temperature, supply) points, so each param card joins its Python column
+        (adm - acm) on the bias too; a bias-blind join would be a duplicate."""
+        klt = {"mid": {1.62: 55.1104, 1.98: 58.0}, "window": {1.62: 70.5, 1.98: 72.25}}
+        py = {"mid": {1.62: 55.1104, 1.98: 58.0}, "window": {1.62: 70.5, 1.98: 72.2499}}
+
+        def envelopes(by_bias):
+            return [self._envelope(f"cmrr-{bias}", *(self._unit("tt", 27.0, v, cmrr_1hz_db=val)
+                                                     for v, val in points.items()))
+                    for bias, points in by_bias.items()]
+
+        def rows(by_bias):
+            return {"cmrr": [{"corner": "tt", "temp_c": 27.0, "vdd_v": v, "cm_point": bias, "cmrr_1hz_db": val}
+                             for bias, points in by_bias.items() for v, val in points.items()]}
+
+        out = pvt.spec_row_grading(envelopes(klt), rows(py), **self.CARTESIAN)
+        [chk] = out["klt_vs_python"]
+        self.assertEqual(chk["measurement"], "cmrr_1hz_db")
+        self.assertEqual((chk["points"], chk["at"]), (4, "tt/27C/1.98V/window"))
+        self.assertAlmostEqual(chk["max_rel_delta"], 1e-4 / 72.25)  # print precision only
+        self.assertIs(chk["agrees"], True)
+        self.assertIs(out["klt_vs_python_agrees"], True)
+        # a real disagreement at one bias fails the campaign's check and names that bias
+        off = {**py, "mid": {v: val - 1.0 for v, val in py["mid"].items()}}
+        out = pvt.spec_row_grading(envelopes(klt), rows(off), **self.CARTESIAN)
+        [chk] = out["klt_vs_python"]
+        self.assertEqual((chk["points"], chk["at"]), (4, "tt/27C/1.62V/mid"))
+        self.assertAlmostEqual(chk["max_rel_delta"], 1.0 / 55.1104)
+        self.assertIs(chk["agrees"], False)
+        self.assertIs(out["klt_vs_python_agrees"], False)
+        # two cards for one bias at one point still may not conflict
+        unit = self._unit("tt", 27.0, 1.62, cmrr_1hz_db=55.1104)
+        with self.assertRaisesRegex(pvt.HarnessError, r"klt_vs_python\[cmrr_1hz_db\]: duplicate.*'mid'\)"):
+            pvt.spec_row_grading([self._envelope("cmrr-mid", unit), self._envelope("cmrr-mid", unit)],
+                                 rows(py), **self.CARTESIAN)
+
     def test_klt_vs_python_skips_null_cards_and_keeps_zero_match_disagreeing(self):
         """A null card carries no value: it is skipped, is no duplicate of a real card at
         the same point, and a check left with no match must not agree."""
@@ -1192,6 +1265,53 @@ class CartesianSupplyTests(unittest.TestCase):
                 self.assertEqual(out["klt_vs_python"], committed["klt_vs_python"])
                 self.assertEqual(out["klt_vs_python_agrees"], committed["klt_vs_python_agrees"])
         self.assertTrue(all(c["at"].count("/") == 1 for c in committed["klt_vs_python"]))
+
+    def test_committed_cmrr_envelopes_replay_and_match_the_csv_differences(self):
+        """Issue #361: the committed CMRR campaign's two envelopes grade exactly
+        DR-008's two proposed spots at the 45 Cartesian tuples each, every unit
+        is at or above the proposed floor, each `param=` card equals the CSV's
+        Adm - Acm at its point, and recomputing the record's grading block
+        reproduces it. The bound is proposed, so the row stays a declared gap
+        and nothing cites the envelopes on item 5 yet."""
+        rec_id = "20261223-182940-d9e5d466-9f43a0"
+        rec = json.loads((RECORDS / f"{rec_id}.json").read_text())
+        self.assertEqual((rec["errors"], rec["matrix"]["supply_mode"], rec["matrix"]["supplies_v"]),
+                         ([], "cartesian", [1.62, 1.8, 1.98]))
+        prefix = f"{rec_id}-"
+        reports = [(p.name[len(prefix):-len(".klt.json")], json.loads(p.read_text()))
+                   for p in sorted((REPO / "manifests" / "envelopes").glob(f"{prefix}*.klt.json"))]
+        self.assertEqual([tag for tag, _ in reports], ["cmrr-mid", "cmrr-window"])
+        with (RECORDS / f"{rec_id}-cmrr.csv").open() as f:
+            rows = [{k: (v if k in ("corner", "cm_point") or v == "" else float(v)) for k, v in r.items()}
+                    for r in csv.DictReader(f)]
+        self.assertEqual(len(rows), 90)
+        grid = set(pvt.supply_points(list(pvt.DEFAULT_CORNERS), list(pvt.DEFAULT_TEMPS_C), "cartesian"))
+        for bias in ("mid", "window"):
+            self.assertEqual({(r["corner"], r["temp_c"], r["vdd_v"]) for r in rows if r["cm_point"] == bias}, grid)
+        for _tag, report in reports:
+            graded = [m for m in report["measurements"] if m.get("spec_row")]
+            self.assertEqual({m["name"] for m in graded}, {"cmrr_1hz_db", "cmrr_1khz_db"})
+            self.assertEqual((report["corner_count"], report["passed"], report["failed"], report["errored"]),
+                             (45, 45, 0, 0))
+            for m in graded:
+                self.assertEqual((m["limits"], m["spec_row"], m["status"]),
+                                 ({"min": pvt.SPEC_CMRR_MIN_DB}, "cmrr", "pass"))
+                self.assertGreaterEqual(m["worst_case"]["value"], pvt.SPEC_CMRR_MIN_DB)
+        out = pvt.spec_row_grading(reports, {"cmrr": rows}, supply_mode="cartesian",
+                                   supplies=rec["matrix"]["supplies_v"])
+        self.assertEqual(out["klt_vs_python"], rec["spec_row_grading"]["klt_vs_python"])
+        self.assertIs(out["klt_vs_python_agrees"], True)
+        self.assertEqual({c["measurement"]: c["points"] for c in out["klt_vs_python"]},
+                         {"cmrr_1hz_db": 90, "cmrr_1khz_db": 90})
+        self.assertEqual(out["rows"]["cmrr"]["status"], "pass")
+        self.assertEqual(out["rows"]["cmrr"]["binding"]["corner_id"], "fs/1.620V/-40C")
+        self.assertIn("cmrr", out["ungraded_rows"])
+        self.assertFalse(out["all_graded_rows_present"])  # the six ratified rows are not this campaign's
+        manifest = json.loads((REPO / "manifests" / "sky130-opamp.json").read_text())
+        row = next(r for r in manifest["spec_rows"]["5"] if r["id"] == "cmrr")
+        self.assertEqual((row["ratified"], "gap" in row), (False, True))
+        self.assertIn(rec_id, row["gap"])
+        self.assertFalse(any("cmrr" in c.get("rows", []) for c in manifest["evidence"]["5"]))
 
     def test_pm_overshoot_table_distinguishes_supplies(self):
         ac = [{"corner": "tt", "temp_c": "27", "vdd_v": v, "phase_margin_deg": pm}
@@ -1668,6 +1788,120 @@ class FleetAnalysisTests(unittest.TestCase):
         self.assertEqual(err.getvalue().count("fleet at capacity"), 4)
         self.assertIn("ac-iq: fleet at capacity, retry 1/2 in 0s", err.getvalue())
         self.assertIn("ac: fleet at capacity, retry 2/2 in 0s", err.getvalue())
+
+    def test_shared_vcpu_budget_refusal_is_retried_like_the_concurrency_cap(self):
+        """The fleet's shared vCPU budget refuses a submit exactly like its
+        concurrency cap: klt's own capacity wait is exhausted and the job never
+        ran. klt's `batch_no_capacity` code follows its long explanation, past
+        the 500-character excerpt a KltSimError's message carries, so the whole
+        saved stderr is read (first observed 2026-12-23 on the #361 campaign)."""
+        import contextlib
+        import io
+
+        attempts = []
+        stderr = ('klt sim: batch job klt-sim-09f36a9845b6: submitted\n{\n  "error": {\n    "message": "batch backend '
+                  'failed: batch-fleet-provision.sh launch failed (exit 75): error: 64 vCPU already running + 192 '
+                  'vCPU in flight + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224' + ' ' * 600 +
+                  '",\n    "code": "batch_no_capacity"\n  }\n}')
+
+        def refuse(req_path, out_dir, bk):
+            attempts.append(bk)
+            raise sh.KltSimError(f"klt sim exit 1: no JSON report on stdout ({stderr[:500]})",
+                                 ["klt", "sim"], 1, stderr)
+
+        saved = (pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S)
+        pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = refuse, 1, 0
+        try:
+            with tempfile.TemporaryDirectory() as d, self._armed():
+                dd = Path(d)
+                (dd / "snap").mkdir()
+                (dd / "logs").mkdir()
+                results, errors, jobs = {"ac": []}, [], []
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    pvt.run_klt_analyses(["ac"], FakeKltPdk(), self.CORNERS, self.TEMPS, "batch", dd / "req",
+                                         dd / "logs", dd / "snap", results, errors, jobs, [])
+        finally:
+            pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = saved
+        self.assertEqual(attempts, ["batch"] * 4)  # ac-iq and ac, 1 try + 1 retry each
+        self.assertEqual(err.getvalue().count("fleet at capacity"), 2)
+        self.assertEqual(len(errors), 2)
+        self.assertEqual(results["ac"], [])
+
+    def test_capacity_refusal_is_recognized_from_either_ceiling_only(self):
+        vcpu = sh.KltSimError("klt sim exit 1: no JSON report on stdout", ["klt", "sim"], 1,
+                              "launch failed (exit 75): ... exceeds BATCH_MAX_VCPU=224 ...")
+        self.assertTrue(pvt.is_capacity_refusal(vcpu))
+        self.assertTrue(pvt.is_capacity_refusal(sh.HarnessError("... exceeds BATCH_MAX_CONCURRENT_INSTANCES=8")))
+        self.assertFalse(pvt.is_capacity_refusal(sh.HarnessError("klt sim died for an unrelated reason")))
+        credentials = sh.KltSimError("klt sim exit 1: no JSON report on stdout", ["klt", "sim"], 1,
+                                     "launch failed (exit 1): ... No credentials found in credential_source")
+        self.assertFalse(pvt.is_capacity_refusal(credentials))  # not a capacity refusal: reported at once
+
+    def _submit_with(self, fail):
+        """Run one ac campaign (two requests) against a failing run_klt_sim;
+        return (attempts, errors, stderr text)."""
+        import contextlib
+        import io
+
+        attempts = []
+        saved = (pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S)
+        pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = \
+            (lambda req_path, out_dir, bk: fail(req_path, out_dir, bk, attempts)), 2, 0
+        try:
+            with tempfile.TemporaryDirectory() as d, self._armed():
+                dd = Path(d)
+                (dd / "snap").mkdir()
+                (dd / "logs").mkdir()
+                results, errors, jobs = {"ac": []}, [], []
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    pvt.run_klt_analyses(["ac"], FakeKltPdk(), self.CORNERS, self.TEMPS, "batch", dd / "req",
+                                         dd / "logs", dd / "snap", results, errors, jobs, [])
+        finally:
+            pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = saved
+        return attempts, errors, err.getvalue()
+
+    BLIP = ('batch backend failed: aws s3 cp (job.json) failed (exit 255): aws: [ERROR]: Error when retrieving '
+            'credentials from Ec2InstanceMetadata: No credentials found in credential_source referenced in '
+            'profile batch-runner-submit')
+
+    def test_credential_blip_before_launch_is_retried_until_the_fleet_accepts(self):
+        """2am#9953 on the dispatch host: a submit the worker's credential blip killed
+        before anything launched spent nothing, so it is resubmitted like a capacity
+        refusal (first observed 2026-12-23 on the #361 campaign, three times)."""
+        seen = {}
+
+        def fail(req_path, out_dir, bk, attempts):
+            attempts.append(bk)
+            Path(out_dir).mkdir(parents=True, exist_ok=True)
+            seen[Path(req_path).name] = seen.get(Path(req_path).name, 0) + 1
+            if Path(req_path).name.startswith("ac-iq") and seen[Path(req_path).name] < 3:
+                raise sh.KltSimError(f"klt sim exit 1: no JSON report on stdout ({self.BLIP[:500]})",
+                                     ["klt", "sim"], 1, self.BLIP)
+            return {"status": "pass", "corner_count": 0, "corners": [], "environment": {"remote": {"job_id": "j"}}}
+        attempts, errors, err = self._submit_with(fail)
+        self.assertEqual(attempts, ["batch"] * 4)  # ac-iq: blip, blip, then accepted; ac: accepted first time
+        self.assertEqual(err.count("credential blip before launch"), 2)
+        self.assertIn("ac-iq: credential blip before launch, retry 2/2 in 0s", err)
+        self.assertNotIn("fleet at capacity", err)
+        # the accepted (corner-less) report is what the campaign then grades, not a submit failure
+        self.assertTrue(errors and all("not in the klt response" in e for e in errors))
+
+    def test_credential_blip_after_a_launched_job_is_never_resubmitted(self):
+        """klt writes batch-receipt.json once the fleet has launched the job: a failure
+        with that receipt present would launch the same job twice, so it is reported."""
+        def fail(req_path, out_dir, bk, attempts):
+            attempts.append(bk)
+            Path(out_dir).mkdir(parents=True, exist_ok=True)
+            (Path(out_dir) / "batch-receipt.json").write_text("{}")
+            raise sh.KltSimError("klt sim exit 1: no JSON report on stdout", ["klt", "sim"], 1, self.BLIP)
+        attempts, errors, err = self._submit_with(fail)
+        self.assertEqual(attempts, ["batch"] * 2)  # one attempt per request, no retries
+        self.assertEqual(len(errors), 2)
+        self.assertNotIn("retry", err)
+        # ...and the blip is no capacity refusal
+        self.assertFalse(pvt.is_capacity_refusal(sh.HarnessError(self.BLIP)))
 
     def test_unrelated_submit_error_surfaces_on_first_attempt(self):
         import contextlib

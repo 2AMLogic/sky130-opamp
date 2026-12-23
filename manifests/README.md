@@ -281,7 +281,18 @@ identified there.
         **input-referred offset** and **CMRR** (targets *proposed* by `DR-009`
         and `DR-008`, not ratified, so there is no ratified bound to grade —
         offset's evidence is a Monte Carlo campaign, which is item 6, not a
-        corner envelope).
+        corner envelope. CMRR's proposed 50 dB floor is now graded at 1 Hz and
+        1 kHz on the 45-tuple Cartesian grid at both common-mode points by two
+        committed, deliberately **uncited** envelopes of record
+        [`20261223-182940-d9e5d466-9f43a0`](../sim/opamp-characterization/records/20261223-182940-d9e5d466-9f43a0.json)
+        ([`…-cmrr-mid.klt.json`](envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-mid.klt.json),
+        [`…-cmrr-window.klt.json`](envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json);
+        45 of 45 units at or above the floor at each bias, minima 51.37 dB at
+        FS / −40 °C / 1.62 V mid-rail and 62.17 dB at SF / −40 °C / 1.62 V at
+        the 0.956 V window centre). They are cited only by the ratification PR
+        that drops this gap — a citation naming a `gap` row grades
+        `invalid_evidence` — so until DR-008's ratification act ([#361](https://github.com/2AMLogic/sky130-opamp/issues/361))
+        `cmrr` stays a declared gap with its evidence in place).
       - **This campaign reproduces the canonical DR-013 figures.** It ran on the
         batch fleet at `runner_compatibility: match` (klt 0.9.0 both sides, nine
         job ids in the record's `klt_jobs[].remote`), on the same DUT snapshot,
