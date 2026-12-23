@@ -11,6 +11,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-23
 
+- **PR #559**: feat(signoff): grade output swing natively and pin klt 0.10.9
+- **PR #558**: feat(sim): add class-AB fleet evidence and mismatch driver
+- **PR #557**: feat: commit CMRR envelopes graded against DR-008's proposed floor
+- **Issue #358** (closed): T1 item 5: grade the output-swing row with klt sim's slope_band form now that klayout-tools#5518 is closed
 - **PR #555**: feat(offset): add PE1-first drift continuation driver and records
 
 ### 2026-12-22
