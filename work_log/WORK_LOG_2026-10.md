@@ -2,6 +2,11 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-23
+
+- **PR #241**: feat(sim): store new evidence bytes in the artifact store, commit manifests
+- **Issue #240** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
+
 ### 2026-10-20
 
 - **PR #234**: chore: remove unreferenced constants and dead alias in sim scripts

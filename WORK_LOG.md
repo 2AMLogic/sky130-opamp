@@ -9,6 +9,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-23
+
+- **PR #555**: feat(offset): add PE1-first drift continuation driver and records
+
 ### 2026-12-22
 
 - **PR #553**: chore(loom): resync installed Loom to v0.20.165
@@ -307,9 +311,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - **PR #244**: feat: attest T1 items 9 and 10 with klt 0.8.0 envelopes
 - **Issue #223** (closed): T1 items 9/10: produce attestation envelopes once a klt release has --attest (phase B of #221)
-
-### 2026-10-23
-
-- **PR #241**: feat(sim): store new evidence bytes in the artifact store, commit manifests
-- **Issue #240** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
 
