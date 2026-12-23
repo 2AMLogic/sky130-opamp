@@ -184,7 +184,7 @@ given `--allow-unpinned`. The klt pin is newer than the sibling's
 provisions, and the evidence was produced and re-checked on it.
 
 This pin is an untagged source commit, and so is deliberately **not** the
-`klayout-tools==0.8.0` release `.github/workflows/signoff.yml` pins. Issue
+`klayout-tools==0.10.9` release `.github/workflows/signoff.yml` pins. Issue
 #281 regenerated `opamp_comp/` on `v0.8.0` and measured it: every klt-level
 gate passed, but the PDK's Magic `drc(full)` went from 2 errors to 7, so the
 bump was rejected and the divergence kept. CI never re-derives `layout/`

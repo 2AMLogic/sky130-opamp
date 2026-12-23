@@ -508,6 +508,21 @@ class KltBenchTests(unittest.TestCase):
         self.assertEqual(partial_out["ungraded_rows"], pvt.ITEM5_UNGRADED_ROWS)
         self.assertFalse(partial_out["all_graded_rows_present"])
 
+        # The manifest's nine cited envelopes (two campaigns, one DUT) grade all seven rows
+        manifest = json.loads((pvt.REPO_ROOT / "manifests" / "sky130-opamp.json").read_text())
+        cited = [(Path(c["file"]).name.split("-", 4)[4][:-len(".klt.json")],
+                  json.loads((pvt.REPO_ROOT / c["file"]).read_text())) for c in manifest["evidence"]["5"]]
+        self.assertEqual(len(cited), 9)
+        cited_out = pvt.spec_row_grading(cited, {})
+        self.assertEqual(sorted(cited_out["rows"]), sorted(pvt.ITEM5_GRADED_ROWS))
+        self.assertEqual(cited_out["ungraded_rows"], pvt.ITEM5_UNGRADED_ROWS)
+        self.assertEqual(len(cited_out["rows"]) + len(cited_out["ungraded_rows"]), 12)
+        self.assertTrue(cited_out["all_graded_rows_present"])
+        self.assertEqual({r: cited_out["rows"][r]["status"] for r in cited_out["rows"]},
+                         {"open_loop_dc_gain": "pass", "gbw_cl2pf": "pass", "phase_margin": "pass",
+                          "input_common_mode_range": "pass", "slew_rate": "fail", "quiescent_power": "fail",
+                          "output_swing": "fail"})
+
     def test_swing_convention_check_measures_steps_between_the_two_rules(self):
         """swing_convention_check joins the runner's native swing to swing_row()'s
         CSV row per corner and states each difference in sweep steps, against the
@@ -1737,8 +1752,8 @@ class FleetAnalysisTests(unittest.TestCase):
             def run(req_path, out_dir, backend):
                 report = fake(req_path, out_dir, backend)
                 rollup = []  # klt's own worst cases over the fake follower sweep
-                for name, limits, worst in zip(pvt.SWING_NATIVE_COLUMNS, ({"max": 0.072}, {"min": 1.464}, {"min": 1.392}),
-                                               (0.15, 1.42, 1.27)):
+                bounds = ({"max": 0.072}, {"min": 1.464}, {"min": 1.392})
+                for name, limits, worst in zip(pvt.SWING_NATIVE_COLUMNS, bounds, (0.15, 1.42, 1.27)):
                     bound = limits.get("max", limits.get("min"))
                     rollup.append({"name": name, "unit": "V", "spec_row": "output_swing", "limits": limits,
                                    "status": "fail", "worst_case": {"corner_id": "ss/1.620V/-40C", "value": worst,
@@ -3354,6 +3369,132 @@ class AcIqReconciliationTests(unittest.TestCase):
         self.assertEqual([(r["corner"], r["temp_c"]) for r in results["ac"]], [("ss", -40.0)])
         self.assertGreater(results["ac"][0]["iq_a"], 0.0)
         self.assertTrue(any("missing Iq companion unit" in e and "tt-27C" in e for e in errors))
+
+
+class OutputSwingEnvelopeTests(unittest.TestCase):
+    """The committed output-swing evidence (issue #358): the request snapshot,
+    the cited envelope, the record and the signoff record agree."""
+
+    REC_ID = "20261223-184343-56ebede1-329804"
+    BASE_ID = "20261113-150556-60489db-8101bf"  # the campaign of record for the other six graded rows
+    LIMITS = {"swing_lo_v": {"max": pvt.SPEC_SWING_LOW_MAX_V}, "swing_hi_v": {"min": pvt.SPEC_SWING_HIGH_MIN_V},
+              "swing_vpp_v": {"min": pvt.SPEC_SWING_VPP_MIN_V}}
+
+    def setUp(self):
+        self.snap = EXP / "netlist-snapshots" / self.REC_ID
+        self.env = json.loads((REPO / "manifests" / "envelopes" / f"{self.REC_ID}-dc-swing.klt.json").read_text())
+        self.rec = json.loads((RECORDS / f"{self.REC_ID}.json").read_text())
+
+    def test_request_snapshot_grades_the_ratified_row_on_a_matching_runner(self):
+        req = json.loads((self.snap / "dc-swing-request.json").read_text())
+        self.assertEqual(req["measurements"], pvt.swing_measurements())
+        self.assertEqual(req["batch"], {"runner_version_check": "enforce", "capacity_wait_s": 600})
+        self.assertIn("Bmid inp_mid 0 V = v(inp) - 0.5*v(vdd)", (self.snap / "dc-swing-body.spice").read_text())
+        job, = self.rec["klt_jobs"]
+        remote = job["remote"]
+        self.assertEqual(job["response"], f"manifests/envelopes/{self.REC_ID}-dc-swing.klt.json")
+        self.assertEqual((remote["runner_klt_version"], remote["client_klt_version"], remote["runner_compatibility"]),
+                         ("0.10.0", "0.10.9", "match"))
+        self.assertEqual(remote["runner_request_features"],
+                         {"required": ["slope_band"], "missing": [], "status": "supported"})
+        self.assertEqual((self.rec["errors"], self.rec["matrix"]["n_failed"]), ([], 0))
+        # the harness revision is a pushed, clean commit: neither marker is appended
+        self.assertEqual(self.rec["git"]["sha"], "56ebede1")
+        base = json.loads((RECORDS / f"{self.BASE_ID}.json").read_text())
+        self.assertEqual(self.rec["dut"]["sha256"], base["dut"]["sha256"])  # one DUT for all nine citations
+
+    def test_envelope_carries_limits_and_spec_row_at_every_corner(self):
+        self.assertEqual((self.env["corner_count"], self.env["passed"], self.env["failed"], self.env["errored"]),
+                         (15, 3, 12, 0))
+        rollup = {m["name"]: m for m in self.env["measurements"]}
+        self.assertEqual(sorted(rollup), ["swing_hi_v", "swing_lo_v", "swing_vpp_v", "vout_mid_v"])
+        self.assertIsNone(rollup["vout_mid_v"]["limits"])  # the sanity card stays ungraded
+        for name, limits in self.LIMITS.items():
+            self.assertEqual((rollup[name]["limits"], rollup[name]["spec_row"], rollup[name]["status"]),
+                             (limits, "output_swing", "fail"), name)
+        worst = {name: rollup[name]["worst_case"] for name in self.LIMITS}
+        self.assertEqual(worst["swing_lo_v"], {"corner_id": "fs/1.800V/-40C", "value": 0.276276806454689,
+                                               "margin": -0.204276806454689})
+        self.assertEqual(worst["swing_hi_v"], {"corner_id": "ss/1.620V/-40C", "value": 1.202946043924207,
+                                               "margin": -0.26105395607579296})
+        # the ratified row's own binding corner: 0.943 Vpp against the 1.392 Vpp span
+        self.assertEqual(worst["swing_vpp_v"], {"corner_id": "ss/1.620V/-40C", "value": 0.9431173421308399,
+                                                "margin": -0.44888265786916004})
+        self.assertEqual(sorted(c["corner_id"] for c in self.env["corners"] if c["status"] == "pass"),
+                         ["ff/1.980V/125C", "sf/1.800V/125C", "tt/1.800V/125C"])
+        reports = {"swing_lo_v": "y_lo", "swing_hi_v": "y_hi", "swing_vpp_v": "y_span"}
+        for c in self.env["corners"]:
+            by = {m["name"]: m for m in c["measurements"]}
+            self.assertEqual(sorted(by), sorted(rollup), c["corner_id"])
+            for name, report in reports.items():
+                bound = self.LIMITS[name]
+                met = by[name]["value"] <= bound["max"] if "max" in bound else by[name]["value"] >= bound["min"]
+                self.assertEqual((by[name]["unit"], by[name]["status"]), ("V", "pass" if met else "fail"),
+                                 (c["corner_id"], name))
+                band = by[name]["slope_band"]
+                self.assertEqual((band["x"], band["y"], band["anchor"], band["report"]),
+                                 ("v(inp_mid)", "v(out)", 0.0, report), c["corner_id"])
+                self.assertEqual((band["min_slope"], band["max_slope"]), (pvt.SWING_SLOPE_MIN, pvt.SWING_SLOPE_MAX))
+                # the run ends where the slope leaves the band, never at a sweep end
+                self.assertEqual((band["edge_lo_at"], band["edge_hi_at"]), ("band", "band"), c["corner_id"])
+                self.assertAlmostEqual(by[name]["value"], band[report], places=12)
+            self.assertAlmostEqual(by["swing_vpp_v"]["value"], by["swing_hi_v"]["value"] - by["swing_lo_v"]["value"],
+                                   places=12)
+            self.assertEqual(c["status"], "pass" if all(m["status"] == "pass" for m in c["measurements"]) else "fail",
+                             c["corner_id"])
+
+    def test_csv_reproduces_the_campaign_of_record_and_the_record_joins_both_rules(self):
+        def rows(record_id):
+            with (RECORDS / f"{record_id}-dc-swing.csv").open(newline="") as f:
+                return [{k: v for k, v in r.items() if k != "elapsed_s"} for r in csv.DictReader(f)]
+        # same DUT and fleet toolchain: swing_row()'s reduction is bit-for-bit the earlier campaign's
+        self.assertEqual(rows(self.REC_ID), rows(self.BASE_ID))
+        grading = self.rec["spec_row_grading"]
+        self.assertEqual(sorted(grading["rows"]), ["output_swing"])  # a dc_swing-only campaign
+        self.assertFalse(grading["all_graded_rows_present"])
+        self.assertEqual(grading["ungraded_rows"], pvt.ITEM5_UNGRADED_ROWS)
+        row = grading["rows"]["output_swing"]
+        self.assertEqual((row["status"], row["graded_measurement_points"]), ("fail", 45))
+        self.assertEqual(row["binding"],
+                         {"envelope": "dc-swing", "measurement": "swing_vpp_v", "corner_id": "ss/1.620V/-40C",
+                          "value": 0.9431173421308399, "margin": -0.44888265786916004, "unit": "V"})
+        conv = grading["swing_convention"]
+        self.assertEqual((conv["tolerance_steps"], conv["points"], conv["agrees"]),
+                         (pvt.SWING_CONVENTION_TOL_STEPS, 15, True))
+        self.assertLessEqual(conv["max_edge_delta_steps"], pvt.SWING_CONVENTION_TOL_STEPS)
+        # the native run lies inside swing_row()'s at every corner: low edge never lower, high edge never higher
+        self.assertTrue(all(e["swing_lo_v"] >= 0 and e["swing_hi_v"] <= 0 and e["swing_vpp_v"] <= 0
+                            for e in conv["table"]))
+        replay = pvt.spec_row_grading([("dc-swing", self.env)], {"dc_swing": [
+            dict(r, temp_c=float(r["temp_c"]), vdd_v=float(r["vdd_v"]),
+                 **{k: float(r[k]) for k in ("vout_min_v", "vout_max_v", "vpp_v")}) for r in rows(self.REC_ID)]})
+        self.assertEqual(replay["swing_convention"], conv)  # the committed block is what the harness recomputes
+        self.assertEqual(replay["rows"]["output_swing"], row)
+
+    def test_manifest_and_signoff_record_grade_the_row_as_failed_not_gap(self):
+        manifest = json.loads((REPO / "manifests" / "sky130-opamp.json").read_text())
+        [cite] = [c for c in manifest["evidence"]["5"] if c.get("rows") == ["output_swing"]]
+        self.assertEqual(cite["file"], f"manifests/envelopes/{self.REC_ID}-dc-swing.klt.json")
+        self.assertEqual(cite["content_hash"], self.env["provenance"]["input"]["content_hash"])
+        self.assertEqual([r for r in manifest["spec_rows"]["5"] if r["id"] == "output_swing"],
+                         [{"id": "output_swing"}])
+        signoff = json.loads((REPO / "manifests" / "sky130-opamp.signoff.json").read_text())
+        item5 = next(it for it in signoff["items"] if it["id"] == 5)
+        self.assertEqual(item5["detail"]["failed_rows"], ["output_swing", "quiescent_power", "slew_rate"])
+        self.assertEqual([g["id"] for g in item5["detail"]["declared_gaps"]],
+                         ["input_referred_noise", "psrr", "input_referred_offset", "cmrr", "area"])
+        self.assertEqual(item5["detail"]["uncovered_rows"], [])
+        citation = next(c for c in item5["citations_graded"] if c["citation"] == cite["file"])
+        self.assertEqual((citation["rows"], citation["status"], citation["reason"]),
+                         (["output_swing"], "unmet", "check_failed"))
+        table = next(r for r in signoff["spec_rows"] if r["id"] == "output_swing")
+        self.assertEqual((table["state"], table["verdict"], table["gap"]), ("graded", "fail", None))
+        self.assertEqual(sorted(s["measurement"] for s in table["sources"]), sorted(self.LIMITS))
+        # klt's row table binds on the smallest RELATIVE margin: the low edge, not the span
+        self.assertEqual(table["worst"], {"corner_id": "fs/1.800V/-40C", "value": 0.276276806454689,
+                                          "margin": -0.204276806454689,
+                                          "relative_margin": -0.204276806454689 / pvt.SPEC_SWING_LOW_MAX_V})
+        self.assertEqual(len(item5["citations_graded"]), 9)
 
 
 if __name__ == "__main__":

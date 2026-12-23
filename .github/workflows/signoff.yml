@@ -36,7 +36,7 @@ jobs:
           python-version: "3.10"
 
       - name: Install pinned klt
-        run: pip install klayout-tools==0.8.0
+        run: pip install klayout-tools==0.10.9
 
       - name: Check bbox and secondary area measurements against the routed GDS
         run: |
@@ -62,10 +62,11 @@ jobs:
 
       # The mirror case for native ("klt"-produced) reports. `klt signoff`
       # re-hashes the layout a report names to fill `input_verified`, but
-      # under the pinned 0.8.0 that flag is disclosure only: a report whose
-      # layout has since moved keeps its item `met` beside
-      # `input_verified: false` (items 2, 3, 4, 7 and both ERC and LVS parts
-      # of item 11). The byte-compare below pins the committed record to a
+      # under the pinned 0.10.9 that flag is disclosure for every item but
+      # one: a report whose layout has since moved keeps its item `met` beside
+      # `input_verified: false` (items 2, 3, 7 and both ERC and LVS parts of
+      # item 11); only item 4's LVS citation is graded on an explicit `false`
+      # (issue #9705). The byte-compare below pins the committed record to a
       # fresh render, so regenerating the record after a re-route would pass
       # that compare on stale evidence. This step requires
       # `input_verified: true` on every native layout citation that marks an

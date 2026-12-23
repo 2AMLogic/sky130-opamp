@@ -433,7 +433,7 @@ python3 layout/bin/magic-signoff.py layout/opamp_core/cell.json                 
   KLayout) and every T1-bound report is regenerated on the committed GDS
   (`opamp_core/README.md`, "Freshness is CI-enforced").
 - Not run on the candidate: `klt erc`, `klt pex`, `check_area.py` and
-  `klt signoff`. `.github/workflows/signoff.yml` pins 0.8.0 independently of
+  `klt signoff`. `.github/workflows/signoff.yml` pins 0.10.9 independently of
   this.
 - `klt pdk find` reads no revision from the staged PDK (`version: null`), so
   the pin check is disabled rather than satisfied. The same commands pass the

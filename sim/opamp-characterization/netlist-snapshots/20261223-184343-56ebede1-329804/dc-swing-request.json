@@ -1,0 +1,160 @@
+{
+  "netlist": "dc-swing-body.spice",
+  "engine": "ngspice",
+  "backend": "batch",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/ngspice/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      "tt",
+      "ff",
+      "ss",
+      "sf",
+      "fs"
+    ],
+    "supply_v": {
+      "vdd": [
+        1.62,
+        1.8,
+        1.98
+      ]
+    },
+    "temperature_c": [
+      -40.0,
+      27.0,
+      125.0
+    ]
+  },
+  "exclude": [
+    {
+      "process": "tt",
+      "supply_v": {
+        "vdd": 1.62
+      }
+    },
+    {
+      "process": "tt",
+      "supply_v": {
+        "vdd": 1.98
+      }
+    },
+    {
+      "process": "ff",
+      "supply_v": {
+        "vdd": 1.62
+      }
+    },
+    {
+      "process": "ff",
+      "supply_v": {
+        "vdd": 1.8
+      }
+    },
+    {
+      "process": "ss",
+      "supply_v": {
+        "vdd": 1.8
+      }
+    },
+    {
+      "process": "ss",
+      "supply_v": {
+        "vdd": 1.98
+      }
+    },
+    {
+      "process": "sf",
+      "supply_v": {
+        "vdd": 1.62
+      }
+    },
+    {
+      "process": "sf",
+      "supply_v": {
+        "vdd": 1.98
+      }
+    },
+    {
+      "process": "fs",
+      "supply_v": {
+        "vdd": 1.62
+      }
+    },
+    {
+      "process": "fs",
+      "supply_v": {
+        "vdd": 1.98
+      }
+    }
+  ],
+  "analysis": {
+    "kind": "dc",
+    "args": "Vsw 0 1.000001 0.00277777777778"
+  },
+  "measurements": [
+    {
+      "name": "vout_mid_v",
+      "unit": "V",
+      "spice": ".meas dc vout_mid_v find v(out) at=0.5"
+    },
+    {
+      "name": "swing_lo_v",
+      "unit": "V",
+      "slope_band": {
+        "y": "v(out)",
+        "x": "v(inp_mid)",
+        "anchor": 0.0,
+        "min_slope": 0.8,
+        "max_slope": 1.2,
+        "report": "y_lo"
+      },
+      "limits": {
+        "max": 0.072
+      },
+      "spec_row": "output_swing"
+    },
+    {
+      "name": "swing_hi_v",
+      "unit": "V",
+      "slope_band": {
+        "y": "v(out)",
+        "x": "v(inp_mid)",
+        "anchor": 0.0,
+        "min_slope": 0.8,
+        "max_slope": 1.2,
+        "report": "y_hi"
+      },
+      "limits": {
+        "min": 1.464
+      },
+      "spec_row": "output_swing"
+    },
+    {
+      "name": "swing_vpp_v",
+      "unit": "V",
+      "slope_band": {
+        "y": "v(out)",
+        "x": "v(inp_mid)",
+        "anchor": 0.0,
+        "min_slope": 0.8,
+        "max_slope": 1.2,
+        "report": "y_span"
+      },
+      "limits": {
+        "min": 1.392
+      },
+      "spec_row": "output_swing"
+    }
+  ],
+  "options": {
+    "timeout_s": 1200,
+    "keep_artifacts": true,
+    "waveforms": true
+  },
+  "batch": {
+    "runner_version_check": "enforce",
+    "capacity_wait_s": 600
+  }
+}
