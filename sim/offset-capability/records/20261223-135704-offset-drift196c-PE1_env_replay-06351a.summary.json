@@ -1,0 +1,108 @@
+{
+  "record_id": "20261223-135704-offset-drift196c-PE1_env_replay-06351a",
+  "bench": "offset",
+  "dut": {
+    "source_path": "design/netlist/opamp_core.spice",
+    "snapshot_path": "sim/offset-capability/records/dut-drift196//opamp_core.spice",
+    "sha256": "sha256:e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+  },
+  "headroom": {
+    "source": "infra/aws/batch-fleet-provision.sh status --json; admission --image-profile sim --instances 1",
+    "profile": "batch-runner-submit",
+    "problems": [],
+    "observed_at": "2026-12-23T13:57:00Z",
+    "instance_count": 6,
+    "instance_cap": 50,
+    "vcpus_in_use": 96,
+    "vcpus_reserved": 96,
+    "vcpu_budget": 224,
+    "admission_status": "admitted",
+    "admission_reason": null,
+    "admission_observed_at": "2026-12-23T13:57:04Z",
+    "admission_instance_types": [
+      "c7i.4xlarge",
+      "c7i.8xlarge",
+      "c6i.4xlarge",
+      "c6i.8xlarge",
+      "m7i.4xlarge",
+      "m6i.4xlarge"
+    ]
+  },
+  "drift": {
+    "label": "drift196c",
+    "step": "PE1_env_replay",
+    "attempt": 1,
+    "condition": "C1",
+    "plan": "offset-drift-plan-196-amendment.json",
+    "reference_label": "drift196",
+    "reference_record_id": "20261011-223043-offset-drift196-B0_ref-r3-92ab00"
+  },
+  "command": [
+    "uvx",
+    "--from",
+    "klayout-tools==0.7.0",
+    "klt",
+    "sim",
+    "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-196/sim/offset-capability/records/20261223-135704-offset-drift196c-PE1_env_replay-06351a.request.json",
+    "-o",
+    "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-196/sim/offset-capability/records/20261223-135704-offset-drift196c-PE1_env_replay-06351a-artifacts",
+    "--backend",
+    "batch",
+    "--format",
+    "json"
+  ],
+  "exit_code": 0,
+  "stderr": "",
+  "env_KLT_SIM_BACKEND": "batch",
+  "client_klt_version": "klt 0.7.0",
+  "git_sha": "2611697259a648f11056e9ffc75664f1ffb2c196",
+  "remote": {
+    "provider": "aws-batch-fleet",
+    "job_id": "klt-sim-d6b67a1bcddc",
+    "bucket": "2am-batch-jobs-221082181346",
+    "region": "us-east-1",
+    "instance_id": "i-065eb0285f2b51164",
+    "instance_type": "m6i.4xlarge",
+    "availability_zone": "us-east-1d",
+    "ami_id": "ami-001472b34c8e75632",
+    "lifecycle": "spot",
+    "spot": true,
+    "state": "done",
+    "exit_code": "0",
+    "concurrency": "1",
+    "physical_cores": "8",
+    "elapsed_seconds": 26,
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.7.0",
+    "runner_compatibility": "mismatch",
+    "runner_compatibility_warning": "the fleet runner ran klt 0.10.0 but the submitting client is 0.7.0; request options the runner does not know may have been ignored -- update the runner image or use a compatible client"
+  },
+  "monte_carlo_echo": {
+    "n": 1,
+    "seed": 20261085,
+    "vary": "mismatch",
+    "family_mismatch": [
+      {
+        "family": "capacitor",
+        "active": null,
+        "note": "mismatch activity for the 'capacitor' family is not independently verified for PDK family 'sky130'; treat any sampled spread for it as unconfirmed."
+      }
+    ]
+  },
+  "echo_problems": [],
+  "samples": [
+    {
+      "corner_id": "tt_mm/1.620V/-40C/mc0",
+      "klt_status": "pass",
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 1498631954,
+        "process_seed": 1282563354,
+        "mismatch_seed": 1100039409
+      },
+      "ok": true,
+      "reason": null,
+      "vos_v": -0.004213000000000022
+    }
+  ]
+}

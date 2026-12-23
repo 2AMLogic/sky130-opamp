@@ -222,6 +222,35 @@ class CommittedRecords(unittest.TestCase):
             self.assertFalse(any("DUT snapshot" in p for p in probs), probs)
 
 
+class CommittedContinuation(unittest.TestCase):
+    """The committed continuation ledger (one PE1 attempt, 2026-12-23) recomputes to
+    the recorded capability gap: exact replay on a changed fleet image."""
+
+    def test_committed_ledger_is_the_pe1_capability_gap(self):
+        pre = preflight(oc.RECORDS)
+        rep = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, oc.RECORDS)
+        committed = json.loads((oc.RECORDS / "20261223-135839-drift-drift196c-933b68.drift.json").read_text())
+        self.assertEqual(rep, {k: committed[k] for k in rep})
+        self.assertEqual(rep["outcome"], "CAPABILITY_GAP_NO_VERDICT")
+        self.assertEqual(rep["pairing_evidence"]["failed_items"], ["pe1_replay", "provenance_pinned"])
+        self.assertTrue(rep["pe1"]["seed_equal"])
+        self.assertEqual(rep["pe1"]["vos_diff_uv"], 0.0)
+        self.assertEqual(rep["pe1"]["provenance_problems"], [
+            "runner_klt_version '0.10.0' differs from the pinned '0.5.0'",
+            "engine_version '47' differs from the pinned '46'"])
+        self.assertEqual(rep["step_status"], {"PE1_env_replay": "ACCEPTED", "B2": "PENDING", "B3": "PENDING",
+                                              "B4": "PENDING"})
+        self.assertEqual((rep["accounting"]["requests_submitted"], rep["accounting"]["sample_runs"]), (1, 1))
+        self.assertEqual(rep["conditions_measured"], [])
+        self.assertIsNone(rep["verdicts"])
+        hr = rep["accounting"]["attempts"]["PE1_env_replay"][0]["headroom"]
+        self.assertEqual((hr["instance_count"], hr["admission_status"]), (6, "admitted"))
+        self.assertEqual(rep["b1"]["verdict"], "FAIL_SCREEN")
+        self.assertTrue(oc.is_capacity_refusal({"stderr": "9 instance(s) already running + 1 requested exceeds "
+                                                          "BATCH_MAX_CONCURRENT_INSTANCES=8"}))
+        self.assertFalse(oc.is_capacity_refusal({"stderr": "klt sim exit 1: no JSON report on stdout"}))
+
+
 # ----------------------------------------------------------------- driver ----
 
 class Execute(unittest.TestCase):
@@ -468,7 +497,8 @@ class Execute(unittest.TestCase):
         self.assertEqual(rep["outcome"], "VERDICTS_PARTIAL")
         self.assertEqual(rep["step_status"]["B3"], "FAILED_BATCH")          # both attempts unaccepted
         self.assertEqual(rep["verdicts"]["B3"]["verdict"], "NOT_MEASURED")
-        self.assertTrue(any("99 sample(s) returned" in p for a in rep["accounting"]["attempts"]["B3"] for p in a["problems"]))
+        self.assertTrue(any("99 sample(s) returned" in p for a in rep["accounting"]["attempts"]["B3"]
+                            for p in a["problems"]))
         self.assertEqual(rep["conditions_measured"], ["B2", "B4"])
 
     def test_failed_sample_is_listed_and_dropped_never_zero_filled(self):

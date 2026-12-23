@@ -158,11 +158,13 @@ def load_reference(amd: dict, orig: dict, label: str, records: Path | None = Non
         if acc["record_id"] != pin.get("record_id"):
             problems.append(f"original {key}: accepted attempt {acc['record_id']} is not the pinned {pin.get('record_id')}")
         if acc["provenance"].get("job_id") != pin.get("job_id"):
-            problems.append(f"original {key}: job {acc['provenance'].get('job_id')!r} is not the pinned {pin.get('job_id')!r}")
+            problems.append(f"original {key}: job {acc['provenance'].get('job_id')!r} is not the "
+                            f"pinned {pin.get('job_id')!r}")
         for kind in ("request", "summary"):
             got = _sha(records / f"{acc['record_id']}.{kind}.json")
             if got != pin.get(f"{kind}_sha256"):
-                problems.append(f"original {key}: {kind} record hashes to {got}, the amendment pins {pin.get(f'{kind}_sha256')}")
+                problems.append(f"original {key}: {kind} record hashes to {got}, the amendment pins "
+                                f"{pin.get(f'{kind}_sha256')}")
         problems += [f"original {key}: {p}" for p in provenance_problems(acc["provenance"], pinned)]
         accepted[key] = acc
     steps = od.step_table(orig)
@@ -201,7 +203,8 @@ def preflight(amd: dict, camp: dict, orig: dict | None = None, records: Path | N
                          ("max_requests", "max_requests"), ("max_sample_runs_including_retries",
                                                             "max_sample_runs_including_retries")):
         if c.get(mine) != bc.get(theirs):
-            problems.append(f"campaign ceilings.{mine}={c.get(mine)!r} differs from the amendment's {theirs}={bc.get(theirs)!r}")
+            problems.append(f"campaign ceilings.{mine}={c.get(mine)!r} differs from the amendment's "
+                            f"{theirs}={bc.get(theirs)!r}")
     for name in ("original_plan", "original_study", "drift_record"):
         p = amd["pinned_identities"][name]
         if _sha(repo / p["path"]) != p["sha256"]:
@@ -216,7 +219,8 @@ def preflight(amd: dict, camp: dict, orig: dict | None = None, records: Path | N
             problems.append(f"{what} hashes to {got}; the amendment pins {want}")
     plan = as_plan(amd, camp, orig)
     if [s["step"] for s in plan["sequence"]] != list(camp["sequence"]):
-        problems.append(f"campaign sequence {camp['sequence']} is not the amendment's {[s['step'] for s in plan['sequence']]}")
+        problems.append(f"campaign sequence {camp['sequence']} is not the amendment's "
+                        f"{[s['step'] for s in plan['sequence']]}")
     ref = load_reference(amd, orig, camp["reference"]["label"], records)
     problems += ref["problems"]
     ref["dut"] = {"source_path": orig["dut"]["source_path"],
@@ -326,9 +330,10 @@ def condition_entries(plan: dict, res: dict, ref: dict, orig: dict) -> dict:
             entry["evidence"] = {
                 "echoed_seeds_equal": not bad and not missing, "differing_ids": bad,
                 "ids_without_echoed_seed": missing,
-                "statistical_sanity_gate": {"ok": st["sigma_mv"] is not None and limit is not None and st["sigma_mv"] < limit,
-                                            "residual_sigma_mv": st["sigma_mv"], "reference_sigma_mv": ref["ref_sigma_mv"],
-                                            "limit_mv": limit},
+                "statistical_sanity_gate": {
+                    "ok": st["sigma_mv"] is not None and limit is not None and st["sigma_mv"] < limit,
+                    "residual_sigma_mv": st["sigma_mv"], "reference_sigma_mv": ref["ref_sigma_mv"],
+                    "limit_mv": limit},
                 "coverage": {"requested": st["n_requested"], "returned": st["n_returned"],
                              "valid_pairs": st["n_valid_pairs"], "failed_condition_samples": st["n_failed_condition"],
                              "failed_reference_samples_invalidating_pairs": st["n_failed_reference"],
@@ -418,7 +423,8 @@ def continuation_report(plan: dict, camp: dict, ref: dict, label: str, records: 
             "conditions": conds, "verdicts": verdicts, "verdicts_withheld": withheld,
             "accounting": {"requests_submitted": n_attempts, "max_requests": plan["budget"]["max_requests"],
                            "sample_runs": sample_runs(plan, led), "max_sample_runs": plan["max_sample_runs"],
-                           "capacity_refusals": sum(a["failure_kind"] == "capacity_refusal" for v in attempts.values() for a in v),
+                           "capacity_refusals": sum(a["failure_kind"] == "capacity_refusal"
+                                                    for v in attempts.values() for a in v),
                            "orphan_requests": sum(a["failure_kind"] == "orphan" for v in attempts.values() for a in v),
                            "attempts": attempts},
             "provenance": {n: r["accepted"]["provenance"] for n, r in res.items() if r["accepted"]}}
