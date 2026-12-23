@@ -1742,6 +1742,55 @@ class FleetAnalysisTests(unittest.TestCase):
         self.assertIn("ac-iq: fleet at capacity, retry 1/2 in 0s", err.getvalue())
         self.assertIn("ac: fleet at capacity, retry 2/2 in 0s", err.getvalue())
 
+    def test_shared_vcpu_budget_refusal_is_retried_like_the_concurrency_cap(self):
+        """The fleet's shared vCPU budget refuses a submit exactly like its
+        concurrency cap: klt's own capacity wait is exhausted and the job never
+        ran. klt's `batch_no_capacity` code follows its long explanation, past
+        the 500-character excerpt a KltSimError's message carries, so the whole
+        saved stderr is read (first observed 2026-12-23 on the #361 campaign)."""
+        import contextlib
+        import io
+
+        attempts = []
+        stderr = ('klt sim: batch job klt-sim-09f36a9845b6: submitted\n{\n  "error": {\n    "message": "batch backend '
+                  'failed: batch-fleet-provision.sh launch failed (exit 75): error: 64 vCPU already running + 192 '
+                  'vCPU in flight + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224' + ' ' * 600 +
+                  '",\n    "code": "batch_no_capacity"\n  }\n}')
+
+        def refuse(req_path, out_dir, bk):
+            attempts.append(bk)
+            raise sh.KltSimError(f"klt sim exit 1: no JSON report on stdout ({stderr[:500]})",
+                                 ["klt", "sim"], 1, stderr)
+
+        saved = (pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S)
+        pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = refuse, 1, 0
+        try:
+            with tempfile.TemporaryDirectory() as d, self._armed():
+                dd = Path(d)
+                (dd / "snap").mkdir()
+                (dd / "logs").mkdir()
+                results, errors, jobs = {"ac": []}, [], []
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    pvt.run_klt_analyses(["ac"], FakeKltPdk(), self.CORNERS, self.TEMPS, "batch", dd / "req",
+                                         dd / "logs", dd / "snap", results, errors, jobs, [])
+        finally:
+            pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = saved
+        self.assertEqual(attempts, ["batch"] * 4)  # ac-iq and ac, 1 try + 1 retry each
+        self.assertEqual(err.getvalue().count("fleet at capacity"), 2)
+        self.assertEqual(len(errors), 2)
+        self.assertEqual(results["ac"], [])
+
+    def test_capacity_refusal_is_recognized_from_either_ceiling_only(self):
+        vcpu = sh.KltSimError("klt sim exit 1: no JSON report on stdout", ["klt", "sim"], 1,
+                              "launch failed (exit 75): ... exceeds BATCH_MAX_VCPU=224 ...")
+        self.assertTrue(pvt.is_capacity_refusal(vcpu))
+        self.assertTrue(pvt.is_capacity_refusal(sh.HarnessError("... exceeds BATCH_MAX_CONCURRENT_INSTANCES=8")))
+        self.assertFalse(pvt.is_capacity_refusal(sh.HarnessError("klt sim died for an unrelated reason")))
+        credentials = sh.KltSimError("klt sim exit 1: no JSON report on stdout", ["klt", "sim"], 1,
+                                     "launch failed (exit 1): ... No credentials found in credential_source")
+        self.assertFalse(pvt.is_capacity_refusal(credentials))  # not a capacity refusal: reported at once
+
     def test_unrelated_submit_error_surfaces_on_first_attempt(self):
         import contextlib
         import io

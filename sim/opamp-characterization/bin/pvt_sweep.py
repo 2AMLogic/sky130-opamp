@@ -1599,14 +1599,31 @@ def _icmr_rows_for_slew(rows, expected, errors):
     return valid
 
 
+# A failed `klt sim` whose job never ran because the fleet refused it capacity:
+# the shared vCPU budget (BATCH_MAX_VCPU), the concurrency cap
+# (BATCH_MAX_CONCURRENT_INSTANCES) or klt's own `batch_no_capacity` code for
+# either. All three are retried; any other failure is reported at once.
+CAPACITY_REFUSAL_MARKERS = ("BATCH_MAX_CONCURRENT_INSTANCES", "BATCH_MAX_VCPU", "batch_no_capacity")
+
+
+def is_capacity_refusal(exc: HarnessError) -> bool:
+    """Whether a failed submit was refused for fleet capacity. Read from the
+    whole saved stderr of a KltSimError, not only its message: the message
+    carries a 500-character excerpt, and klt's `code` follows the provision
+    script's long explanation of the refusal."""
+    text = f"{exc} {getattr(exc, 'stderr', '') or ''}"
+    return any(marker in text for marker in CAPACITY_REFUSAL_MARKERS)
+
+
 def _timed_klt_submit(req_path: Path, tag: str, log_dir: Path,
                       backend: str) -> tuple[dict | None, float, HarnessError | None]:
     """One `klt sim` submit, timed, with the fleet capacity retry -- shared by
-    run_klt_analyses and run_tran_sr_icmr. The fleet is shared and capped
-    (BATCH_MAX_CONCURRENT_INSTANCES): a submit refused for capacity is retried
-    after a wait (still the fleet, never a local fallback); any other failure is
-    reported at once. Every wait is announced on stderr -- tag, retry count,
-    wait duration -- so a delayed request is diagnosable from stderr alone.
+    run_klt_analyses and run_tran_sr_icmr. The fleet is shared and capped (its
+    vCPU budget or its instance concurrency): a submit refused for capacity
+    (is_capacity_refusal) is retried after a wait (still the fleet, never a
+    local fallback); any other failure is reported at once. Every wait is
+    announced on stderr -- tag, retry count, wait duration -- so a delayed
+    request is diagnosable from stderr alone.
     Returns (report, wall_seconds, exc); exc is None exactly when the fleet
     accepted the request."""
     print(f"klt sim {tag} ({backend}) ...", file=sys.stderr)
@@ -1617,7 +1634,7 @@ def _timed_klt_submit(req_path: Path, tag: str, log_dir: Path,
             return run_klt_sim(req_path, log_dir / f"klt-{tag}", backend), time.monotonic() - t0, None
         except HarnessError as e:
             exc = e
-            if "BATCH_MAX_CONCURRENT_INSTANCES" not in str(e) or attempt == CAPACITY_RETRIES:
+            if not is_capacity_refusal(e) or attempt == CAPACITY_RETRIES:
                 break
             print(f"klt sim {tag}: fleet at capacity, retry {attempt + 1}/{CAPACITY_RETRIES} in {CAPACITY_WAIT_S}s",
                   file=sys.stderr)
