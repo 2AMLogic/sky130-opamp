@@ -140,7 +140,9 @@ The work in flight is to land these, not to open more.
   DR-012 carries a signal-dependent sink forward, DR-015 keeps the canonical
   input stage, and DR-020 keeps the DR-013 output stage after an AC-coupled
   candidate measured 7.16 V/µs at SS / −40 °C against the canonical 11.03.
-  #360 holds the remaining fleet measurements for that candidate. Adoption of
+  #360's fleet screen confirmed the standard slew at all 15 paired points;
+  that candidate's AC sweep and most ICMR-aware points were refused by the
+  fleet and stay open. Adoption of
   any change means a ratified record, a new netlist, a re-run of every item 5
   campaign and a new layout.
 - **Close the offset gap.** DR-011 (proposed) finds sizing alone

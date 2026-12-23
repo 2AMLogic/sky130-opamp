@@ -1,0 +1,4 @@
+corner,temp_c,vdd_v,icmr_low_v,icmr_high_v,icmr_width_v,low_limiter,high_limiter,covers_target_window,covers_0v73,icmr_low_v_30db,icmr_high_v_30db,icmr_width_v_30db,icmr_low_v_50db,icmr_high_v_50db,icmr_width_v_50db,vid_mid_v,cmrr_mid_db,vout_mid_v,iq_mid_a,elapsed_s
+fs,-40.0,1.8,0.7388,1.5291,0.7903,input_stage,input_stage,1,0,0.5036,1.5696,1.066,0.8009,1.4979,0.697,-0.000229988,62.88608025699069,0.89954,7.58383e-05,37.89
+fs,27.0,1.8,0.7127,1.5825,0.8697,input_stage,input_stage,1,1,0.5607,1.6215,1.0608,0.7839,1.5432,0.7593,-0.000166585,62.33167765535488,0.899667,7.61759e-05,26.66
+fs,125.0,1.8,0.6877,1.6996,1.0119,input_stage,input_stage,1,1,0.5219,1.7436,1.2217,0.7691,1.6486,0.8796,-6.17736e-05,61.631413884682246,0.899877,7.6697e-05,20.9

@@ -1,0 +1,306 @@
+{
+  "issue": 360,
+  "candidate": {
+    "netlist": "sim/opamp-characterization/variants/class-ab/output-stage.spice",
+    "sha256": "sha256:9ec99c5c9e85b046df8c66a74997e7fa2c8b83adfa612f3645c8a4bb39d02fa5",
+    "records": [
+      {
+        "id": "20261223-173018-18555ca5-cf175f",
+        "role": "campaign",
+        "analyses": [
+          "ac",
+          "tran_sr",
+          "dc_swing",
+          "icmr",
+          "tran_sr_icmr"
+        ]
+      },
+      {
+        "id": "20261223-175901-18555ca5-dirty-1fa5e1",
+        "role": "ac retry",
+        "analyses": [
+          "ac"
+        ],
+        "reason": "the campaign's ac and ac-iq requests were refused before any unit ran (batch_no_capacity, batch_launch_credentials); resubmitted once as the harness's smallest AC unit, refused again (batch_no_capacity)"
+      }
+    ],
+    "probes": "20261204-092005-b60f35f7-1afd02-class-ab-probes"
+  },
+  "canonical": {
+    "sha256": "sha256:e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79",
+    "archived": {
+      "standard": "20261011-140526-04489d4-7e5893",
+      "icmr_aware": "20261011-201913-046fe81-7c5771"
+    },
+    "records": [
+      {
+        "id": "20261223-173018-18555ca5-713e54",
+        "role": "campaign",
+        "analyses": [
+          "ac",
+          "tran_sr",
+          "dc_swing",
+          "icmr",
+          "tran_sr_icmr"
+        ]
+      },
+      {
+        "id": "20261223-175901-18555ca5-dirty-f41300",
+        "role": "ac retry",
+        "analyses": [
+          "ac"
+        ],
+        "reason": "the campaign's ac request was refused before any unit ran (batch_launch_credentials); resubmitted once, refused again (batch_no_capacity)"
+      }
+    ]
+  },
+  "sink": {
+    "sha256": "sha256:7fe48494026d002fafe6258bfb090f897552497fbbfad7dab15cecd63366a0e2",
+    "archived": {
+      "standard": "20261010-234542-1d6c918-7dfe83"
+    },
+    "records": [
+      {
+        "id": "20261223-174152-18555ca5-8920f7",
+        "role": "campaign",
+        "analyses": [
+          "icmr",
+          "tran_sr",
+          "tran_sr_icmr"
+        ]
+      }
+    ]
+  },
+  "mismatch": {
+    "tt": "20261223-174152-18555ca5-499c39",
+    "ff": "20261223-174152-18555ca5-8e27f3"
+  },
+  "retries": {
+    "policy": "PLAN.md: a launch the fleet rejected may be retried, a measured request never is. klt 0.10 reports a refusal after its own 600 s capacity wait as a JSON error (batch_no_capacity, batch_launch_credentials), which pvt_sweep.py records as a request error instead of retrying, so each refused AC request was resubmitted once by hand. An AC campaign carries its ac-iq companion, so the two resubmissions are four requests; 75 requests were submitted against the plan's 73 (71 distinct, as planned) and 455 logical units against 425. The refused icmr requests were not retried: each would need a new icmr-plus-tran_sr_icmr campaign (28 requests) on a fleet that was refusing launches, beyond the plan's caps. Those points are gaps.",
+    "refused": [
+      {
+        "record": "20261223-173018-18555ca5-cf175f",
+        "request": "ac",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-105e763b99e4",
+        "retry": [
+          "20261223-175901-18555ca5-dirty-1fa5e1"
+        ]
+      },
+      {
+        "record": "20261223-173018-18555ca5-cf175f",
+        "request": "ac-iq",
+        "code": "batch_launch_credentials",
+        "job_id": "klt-sim-5366827ec140",
+        "retry": [
+          "20261223-175901-18555ca5-dirty-1fa5e1"
+        ]
+      },
+      {
+        "record": "20261223-173018-18555ca5-cf175f",
+        "request": "icmr-fs",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-ef6998e27a25",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-cf175f",
+        "request": "icmr-sf",
+        "code": "batch_launch_credentials",
+        "job_id": "klt-sim-e608a466806b",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-cf175f",
+        "request": "icmr-ss",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-d311522a7cfc",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-cf175f",
+        "request": "icmr-tt",
+        "code": "batch_launch_credentials",
+        "job_id": "klt-sim-11895df7a136",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-cf175f",
+        "request": "tran-sr-icmr-ff--40C-1.98V",
+        "code": "batch_launch_credentials",
+        "job_id": "klt-sim-dc63c648b17d",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-cf175f",
+        "request": "tran-sr-icmr-ff-125C-1.98V",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-37295f4861f0",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-cf175f",
+        "request": "tran-sr-icmr-ff-27C-1.98V",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-4ff10e7030dc",
+        "retry": []
+      },
+      {
+        "record": "20261223-175901-18555ca5-dirty-1fa5e1",
+        "request": "ac",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-efb5657aea81",
+        "retry": []
+      },
+      {
+        "record": "20261223-175901-18555ca5-dirty-1fa5e1",
+        "request": "ac-iq",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-0503e499fc3f",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-713e54",
+        "request": "ac",
+        "code": "batch_launch_credentials",
+        "job_id": "klt-sim-2f3e1dc25210",
+        "retry": [
+          "20261223-175901-18555ca5-dirty-f41300"
+        ]
+      },
+      {
+        "record": "20261223-173018-18555ca5-713e54",
+        "request": "icmr-fs",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-6f2f2fa4bf26",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-713e54",
+        "request": "icmr-tt",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-4e1e96e6dcff",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-713e54",
+        "request": "tran-sr-icmr-ff--40C-1.98V",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-ab551e5bd4df",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-713e54",
+        "request": "tran-sr-icmr-ff-125C-1.98V",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-49908b83d0fa",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-713e54",
+        "request": "tran-sr-icmr-ff-27C-1.98V",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-57fe16e5ae7c",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-713e54",
+        "request": "tran-sr-icmr-sf--40C-1.8V",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-6309614295d8",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-713e54",
+        "request": "tran-sr-icmr-sf-125C-1.8V",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-c58dc0f6fdf0",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-713e54",
+        "request": "tran-sr-icmr-sf-27C-1.8V",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-44cea21700cc",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-713e54",
+        "request": "tran-sr-icmr-ss--40C-1.62V",
+        "code": "batch_launch_credentials",
+        "job_id": "klt-sim-29d4f52b14e3",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-713e54",
+        "request": "tran-sr-icmr-ss-125C-1.62V",
+        "code": "batch_launch_credentials",
+        "job_id": "klt-sim-61037a39a75f",
+        "retry": []
+      },
+      {
+        "record": "20261223-173018-18555ca5-713e54",
+        "request": "tran-sr-icmr-ss-27C-1.62V",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-9062465dde09",
+        "retry": []
+      },
+      {
+        "record": "20261223-175901-18555ca5-dirty-f41300",
+        "request": "ac",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-99d84cc32a20",
+        "retry": []
+      },
+      {
+        "record": "20261223-175901-18555ca5-dirty-f41300",
+        "request": "ac-iq",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-d5998bf08751",
+        "retry": []
+      },
+      {
+        "record": "20261223-174152-18555ca5-8920f7",
+        "request": "icmr-ff",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-0eacac27e5b9",
+        "retry": []
+      },
+      {
+        "record": "20261223-174152-18555ca5-8920f7",
+        "request": "icmr-sf",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-bf58f0141279",
+        "retry": []
+      },
+      {
+        "record": "20261223-174152-18555ca5-8920f7",
+        "request": "icmr-ss",
+        "code": "batch_launch_credentials",
+        "job_id": "klt-sim-de731732a395",
+        "retry": []
+      },
+      {
+        "record": "20261223-174152-18555ca5-8920f7",
+        "request": "icmr-tt",
+        "code": "batch_no_capacity",
+        "job_id": "klt-sim-daa8ce7e0acc",
+        "retry": []
+      },
+      {
+        "record": "20261223-174152-18555ca5-8920f7",
+        "request": "tran-sr-icmr-fs--40C-1.8V",
+        "code": "batch_launch_credentials",
+        "job_id": "klt-sim-de9d5f16063d",
+        "retry": []
+      },
+      {
+        "record": "20261223-174152-18555ca5-8920f7",
+        "request": "tran-sr-icmr-fs-125C-1.8V",
+        "code": "batch_launch_credentials",
+        "job_id": "klt-sim-b407b04d7e44",
+        "retry": []
+      }
+    ]
+  }
+}
