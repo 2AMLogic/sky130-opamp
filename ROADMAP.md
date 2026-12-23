@@ -50,7 +50,7 @@ this file; what moved is the evidence under the two unmet items.
 - **Output swing fails** in the
   [dc-swing envelope](manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json),
   graded natively since klt 0.10.0 (#358): 0.9431 Vpp at SS / −40 °C / 1.62 V
-  against the ratified 1.392 Vpp, the low edge above 0.072 V at 12 of 15
+  against the ratified 1.392 Vpp, the low edge above 0.072 V at 11 of 15
   corners and the high edge below 1.464 V at 6; 3 corners pass all three
   bounds. Closing it is design work (#181, #359).
 - **Declared gaps:** noise (thermal floor 32.67–32.69 nV/√Hz at TT / 1.80 V /
