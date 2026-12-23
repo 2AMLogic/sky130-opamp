@@ -1266,6 +1266,53 @@ class CartesianSupplyTests(unittest.TestCase):
                 self.assertEqual(out["klt_vs_python_agrees"], committed["klt_vs_python_agrees"])
         self.assertTrue(all(c["at"].count("/") == 1 for c in committed["klt_vs_python"]))
 
+    def test_committed_cmrr_envelopes_replay_and_match_the_csv_differences(self):
+        """Issue #361: the committed CMRR campaign's two envelopes grade exactly
+        DR-008's two proposed spots at the 45 Cartesian tuples each, every unit
+        is at or above the proposed floor, each `param=` card equals the CSV's
+        Adm - Acm at its point, and recomputing the record's grading block
+        reproduces it. The bound is proposed, so the row stays a declared gap
+        and nothing cites the envelopes on item 5 yet."""
+        rec_id = "20261223-182940-d9e5d466-9f43a0"
+        rec = json.loads((RECORDS / f"{rec_id}.json").read_text())
+        self.assertEqual((rec["errors"], rec["matrix"]["supply_mode"], rec["matrix"]["supplies_v"]),
+                         ([], "cartesian", [1.62, 1.8, 1.98]))
+        prefix = f"{rec_id}-"
+        reports = [(p.name[len(prefix):-len(".klt.json")], json.loads(p.read_text()))
+                   for p in sorted((REPO / "manifests" / "envelopes").glob(f"{prefix}*.klt.json"))]
+        self.assertEqual([tag for tag, _ in reports], ["cmrr-mid", "cmrr-window"])
+        with (RECORDS / f"{rec_id}-cmrr.csv").open() as f:
+            rows = [{k: (v if k in ("corner", "cm_point") or v == "" else float(v)) for k, v in r.items()}
+                    for r in csv.DictReader(f)]
+        self.assertEqual(len(rows), 90)
+        grid = set(pvt.supply_points(list(pvt.DEFAULT_CORNERS), list(pvt.DEFAULT_TEMPS_C), "cartesian"))
+        for bias in ("mid", "window"):
+            self.assertEqual({(r["corner"], r["temp_c"], r["vdd_v"]) for r in rows if r["cm_point"] == bias}, grid)
+        for _tag, report in reports:
+            graded = [m for m in report["measurements"] if m.get("spec_row")]
+            self.assertEqual({m["name"] for m in graded}, {"cmrr_1hz_db", "cmrr_1khz_db"})
+            self.assertEqual((report["corner_count"], report["passed"], report["failed"], report["errored"]),
+                             (45, 45, 0, 0))
+            for m in graded:
+                self.assertEqual((m["limits"], m["spec_row"], m["status"]),
+                                 ({"min": pvt.SPEC_CMRR_MIN_DB}, "cmrr", "pass"))
+                self.assertGreaterEqual(m["worst_case"]["value"], pvt.SPEC_CMRR_MIN_DB)
+        out = pvt.spec_row_grading(reports, {"cmrr": rows}, supply_mode="cartesian",
+                                   supplies=rec["matrix"]["supplies_v"])
+        self.assertEqual(out["klt_vs_python"], rec["spec_row_grading"]["klt_vs_python"])
+        self.assertIs(out["klt_vs_python_agrees"], True)
+        self.assertEqual({c["measurement"]: c["points"] for c in out["klt_vs_python"]},
+                         {"cmrr_1hz_db": 90, "cmrr_1khz_db": 90})
+        self.assertEqual(out["rows"]["cmrr"]["status"], "pass")
+        self.assertEqual(out["rows"]["cmrr"]["binding"]["corner_id"], "fs/1.620V/-40C")
+        self.assertIn("cmrr", out["ungraded_rows"])
+        self.assertFalse(out["all_graded_rows_present"])  # the six ratified rows are not this campaign's
+        manifest = json.loads((REPO / "manifests" / "sky130-opamp.json").read_text())
+        row = next(r for r in manifest["spec_rows"]["5"] if r["id"] == "cmrr")
+        self.assertEqual((row["ratified"], "gap" in row), (False, True))
+        self.assertIn(rec_id, row["gap"])
+        self.assertFalse(any("cmrr" in c.get("rows", []) for c in manifest["evidence"]["5"]))
+
     def test_pm_overshoot_table_distinguishes_supplies(self):
         ac = [{"corner": "tt", "temp_c": "27", "vdd_v": v, "phase_margin_deg": pm}
               for v, pm in (("1.62", "50"), ("1.98", "70"))]
