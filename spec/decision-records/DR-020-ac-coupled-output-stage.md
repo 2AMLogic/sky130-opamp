@@ -32,7 +32,7 @@ degrades at 4: all three SS points (7.16 against 11.03, 11.34 against 13.22,
 13.67 against 13.74 V/µs) and FS / −40 °C (13.04 against 13.83). The binding
 corner is therefore unchanged in identity and worse in value. The candidate is
 below DR-012's sink at all 15 points (12.03 to 21.41 V/µs). Rising slew drops
-by 3.6 to 4.5 V/µs at every point; DR-013 misses the strict 20.0 V/µs floor at
+by 3.6 to 4.0 V/µs at every point; DR-013 misses the strict 20.0 V/µs floor at
 one point, the candidate at 15. The fleet reproduces the pre-fleet local
 probes at TT / 27 °C and SS / −40 °C to within 0.0012 V/µs.
 
