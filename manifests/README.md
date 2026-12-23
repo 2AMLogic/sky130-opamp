@@ -214,7 +214,7 @@ identified there.
         too**, graded natively since klt 0.10.0 (issue
         [#358](https://github.com/2AMLogic/sky130-opamp/issues/358)): the
         unity-buffer run spans **0.943 Vpp at SS / −40 °C / 1.62 V** against
-        the ratified 1.392 Vpp, its low edge sits above 0.072 V at 12 of 15
+        the ratified 1.392 Vpp, its low edge sits above 0.072 V at 11 of 15
         corners (worst 0.276 V at FS / −40 °C) and its high edge below 1.464 V
         at 6 (worst 1.203 V at SS / −40 °C); 3 corners pass all three bounds.
         **Quiescent power fails only under this pass's own zero-tolerance
