@@ -151,7 +151,7 @@
       {
         "id": "cmrr",
         "ratified": false,
-        "gap": "target proposed by DR-008, not ratified, so there is no ratified bound to grade; the cmrr bench measures the row on the full grid. Tracker #3"
+        "gap": "target proposed by DR-008, not ratified, so there is no ratified bound to grade; the proposed 50 dB floor at 1 Hz and 1 kHz is graded on the 45-tuple Cartesian grid at both common-mode points by manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-mid.klt.json and 20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json (45 of 45 units at or above 50 dB at each bias; minima 51.37 dB at FS / −40 °C / 1.62 V mid-rail and 62.17 dB at SF / −40 °C / 1.62 V at the 0.956 V window centre; nominal-device, pre-layout). Those envelopes are cited here only by DR-008's ratification PR. Tracker #3"
       },
       {
         "id": "area",

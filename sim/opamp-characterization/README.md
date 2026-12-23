@@ -417,6 +417,81 @@ envelopes under `manifests/envelopes/`; output swing is cited from the
 dc-swing envelope of `records/20261223-184343-56ebede1-329804.json`, the ninth.
 See `manifests/README.md` item 5.
 
+#### CMRR against DR-008's proposed floor (issue #361)
+
+The `cmrr` request ends with two ngspice `param=` cards, `cmrr_1hz_db` and
+`cmrr_1khz_db`, each `adm_<spot>_db - acm_<spot>_db` read from the same AC
+solve of the two-instance deck. They carry `limits.min` 50 dB
+(`SPEC_CMRR_MIN_DB`) and `spec_row: cmrr`; the component gains, the other five
+spots and GBW stay ungraded. That floor is DR-008's **proposed** target, not a
+ratified one: `cmrr` stays in `ITEM5_UNGRADED_ROWS` and `"ratified": false`
+in the block manifest until DR-008's separate ratification act, and the
+manifest does not cite these envelopes on item 5 (a citation naming a `gap`
+row grades `invalid_evidence`). `spec_row_grading` cross-checks both cards
+against the CSV's Python `Adm - Acm` per (process, temperature, supply,
+common-mode bias).
+
+**Envelope campaign**: record
+[`20261223-182940-d9e5d466-9f43a0`](records/20261223-182940-d9e5d466-9f43a0.json)
+— `--analyses cmrr --backend batch --supply-mode cartesian --export-envelopes
+manifests/envelopes`, two batch requests of 45 units (TT/FF/SS/SF/FS ×
+−40/27/125 °C × 1.62/1.80/1.98 V), one per DC common-mode point, **90 / 90
+units passed**, on the canonical DR-013 DUT snapshot (`sha256:e954d17d…`, the
+DUT of the item-5 campaign of record). The client was pinned to the fleet
+image's runner (`KLT_CMD='uvx --from klayout-tools==0.10.0 klt'`):
+`runner_compatibility: match`, klt 0.10.0 on both sides, fleet ngspice 47 and
+open_pdks `f6eeac7d` on image `ami-001472b34c8e75632` — the November item-5
+toolchain's engine and models under a newer runner, not the item 9 pin
+(#488). Envelopes:
+[`…-cmrr-mid.klt.json`](../../manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-mid.klt.json)
+(job `klt-sim-8ac55b8c0d87`) and
+[`…-cmrr-window.klt.json`](../../manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json)
+(job `klt-sim-7875c16b43e0`).
+
+| CM point | Minimum at 1 Hz | Minimum at 1 kHz | Units ≥ 50 dB | Units ≥ 60 dB (stretch) |
+|---|---|---|---|---|
+| 0.5·VDD | 51.3675 dB @ FS / −40 °C / 1.62 V | **51.3674 dB @ FS / −40 °C / 1.62 V** | 45 / 45 | 39 / 45 |
+| 0.956 V | 62.1666 dB @ SF / −40 °C / 1.62 V | **62.1665 dB @ SF / −40 °C / 1.62 V** | 45 / 45 | 45 / 45 |
+
+- **Every graded value is at or above the proposed floor**, at both spots and
+  both biases: 180 values (45 tuples × 2 biases × 2 spots), smallest margin
+  **+1.3674 dB** at mid-rail FS / −40 °C / 1.62 V, 1 kHz. Each tuple carries
+  exactly one result per spot; the envelope's `param=` values equal the CSV's
+  `Adm − Acm` to within 1e-4 dB (the 6-significant-figure print floor), and the
+  record's own `klt_vs_python` check agrees at 90 points per spot (worst 1.9e-6
+  relative).
+- **The stretch (≥ 60 dB) is unmet at 6 of 45 mid-rail points, all at
+  1.62 V**: TT / −40 °C 59.71 dB, SS / −40 °C 55.11 dB, SS / 27 °C 58.40 dB,
+  FS / −40 °C 51.37 dB, FS / 27 °C 54.73 dB and FS / 125 °C 56.81 dB. Every
+  window-centre point is at or above 60 dB (best 97.79 dB; mid-rail best
+  77.47 dB).
+- **CMRR is flat across the proposed band**: |1 Hz − 1 kHz| ≤ 0.0001 dB at all
+  90 bias-tuples, so the 1 kHz minimum is the lower one by a print digit.
+- **The values are those of the ungraded Cartesian record**: at both spots the
+  90 bias-tuples equal `20261011-200341-046fe81-f7ce78` to every printed digit
+  (that record ran the fleet's ngspice-46 under runner klt 0.5.0). The graded
+  minima are therefore the 51.37 dB and 62.17 dB that record already reported,
+  now carried by envelopes that grade them.
+- **The row stays a declared gap.** This is nominal-device, schematic (R+C
+  typical, pre-layout) CMRR against a proposed target: the corner grid does
+  not model mismatch, and post-layout CMRR is unmeasured. Both are disclosures
+  for DR-008's ratification, not results of this campaign.
+
+Getting the campaign onto the fleet took four attempts. The first was
+refused by the fleet's shared vCPU budget before any unit ran and is recorded
+as such ([`20261223-173826-7b824fd8-70e07c`](records/20261223-173826-7b824fd8-70e07c.json);
+both staged jobs cancelled). The next two are not committed: one lost a
+request to the dispatch host's credential blip (2am#9953) and had the other
+refused capacity, the other ran the window-centre request (job
+`klt-sim-7092dd24ac2e`, identical values) and lost the mid-rail one to the
+blip — a record with one failed request does not satisfy the committed-record
+shape test, and the earlier one's revision stamp was taken after HEAD had
+moved. Both failure modes are now retried by
+`_timed_klt_submit`: a capacity refusal (`is_capacity_refusal`, the shared vCPU
+budget as well as the concurrency cap) and a blip before any launch
+(`is_prelaunch_credential_blip`, guarded by the absence of klt's
+`batch-receipt.json`, so an accepted launch is never submitted twice).
+
 ### PSRR and noise benches (issue #54)
 
 ```bash

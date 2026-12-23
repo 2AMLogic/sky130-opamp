@@ -94,7 +94,7 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/README.md",
         "passed": true,
-        "content_hash": "sha256:266f19cbbbbe0305024a87e451c002319a75a03511e6791a8cf4a372dae61b8d"
+        "content_hash": "sha256:9cc1870a03f2fa0557d3b25d623938e3348afcb866127f1a17bba9561744f291"
       },
       {
         "check": "present",
@@ -115,7 +115,7 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/bin/pvt_sweep.py",
         "passed": true,
-        "content_hash": "sha256:86aa430927f24e154a5eb65456cb9bbf4db8cbf7ac289d5d918cc45cb579db2e"
+        "content_hash": "sha256:a20ff501eddef99f4b749c61555bda495c5b4380593062f3c6689ac5010169f2"
       },
       {
         "check": "present",
