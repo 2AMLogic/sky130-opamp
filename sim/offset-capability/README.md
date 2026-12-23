@@ -225,4 +225,34 @@ measured residual. Issue #196 stays open for the three unmeasured conditions.
 `20261085/0..99` sample IDs for B2, B3, B4 (300 samples), proposes finite ceilings (≤ 8 requests, ≤ 2 attempts per
 batch), a pairing-evidence design with its limits, runtime/cost estimates from the accepted B0/B1 jobs and the open
 capacity prerequisite. B1's conditional FAIL_SCREEN and B2–B4 NOT_MEASURED are unchanged; the 0.275 mV allocation stays
-proposed. Issue #196 stays open.
+proposed. Issue #196 stays open. Approved by the operator on 2026-12-06; outcome in the next section.
+
+### PE1-first continuation of the drift screen (#196, 2026-12-23): capability gap, no verdict
+
+The operator approved the amendment on 2026-12-06 (option `a`: PE1 pairing probe first, 3 batches, 300 samples,
+at most 8 requests, 2 attempts per batch, 602 sample runs) and G0 was observed on 2026-12-23. The decision is
+transcribed for the driver in [`records/offset-drift-campaign-196.json`](records/offset-drift-campaign-196.json)
+(amendment sha256, ceilings, G0). Driver: `bin/offset_drift_continue.py`, its own append-only ledger (label
+`drift196c`); the original plan, ledger and records are read, never written. Result:
+[`records/offset-drift-continuation-196.md`](records/offset-drift-continuation-196.md), machine-readable
+[`records/20261223-135839-drift-drift196c-933b68.drift.json`](records/20261223-135839-drift-drift196c-933b68.drift.json)
+(outcome `CAPABILITY_GAP_NO_VERDICT`, exit 1).
+
+**One request ran and the campaign stopped at its first gate.** PE1 replayed accepted B1 sample `20261085/0`
+at −40 °C / 1.62 V with equal seeds and a 0.0 µV difference, but on a changed fleet image: runner klt 0.10.0 and
+ngspice 47 against the pinned 0.5.0 and 46 (models library, bench and DUT hashes unchanged). The amendment makes a
+differing runner or engine version a stop, not a re-baseline, so **B2, B3 and B4 were not submitted** and stay
+`NOT_MEASURED`; 1 of 8 requests and 1 of 602 sample runs were used. No drift verdict is issued. B1 keeps its
+conditional FAIL_SCREEN (1.006 mV, CI [0.883, 1.169] mV); the 0.275 mV allocation stays proposed. One exact
+single-sample replay does not show that the new image draws the same realizations as the old one across a batch.
+Continuing needs a ruling (re-pin with a new same-image reference, restore the pinned image, or explicitly accept
+the replay); the options are listed in the result record.
+
+```
+KLT_CMD='uvx --from klayout-tools==0.7.0 klt' python3 sim/offset-capability/bin/offset_drift_continue.py report
+KLT_CMD='uvx --from klayout-tools==0.7.0 klt' python3 sim/offset-capability/bin/offset_drift_continue.py run --backend batch --dry-run
+```
+
+Before every submission the driver reads the fleet's headroom (`$KLT_BATCH_PROVISION_SCRIPT status --json` and
+`admission --image-profile sim --instances 1`, both `--profile batch-runner-submit`, read-only) and submits
+nothing without an admitting answer; a refused or interrupted submission consumes one attempt.
