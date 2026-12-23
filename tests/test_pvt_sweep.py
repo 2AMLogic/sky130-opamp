@@ -1791,6 +1791,71 @@ class FleetAnalysisTests(unittest.TestCase):
                                      "launch failed (exit 1): ... No credentials found in credential_source")
         self.assertFalse(pvt.is_capacity_refusal(credentials))  # not a capacity refusal: reported at once
 
+    def _submit_with(self, fail):
+        """Run one ac campaign (two requests) against a failing run_klt_sim;
+        return (attempts, errors, stderr text)."""
+        import contextlib
+        import io
+
+        attempts = []
+        saved = (pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S)
+        pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = \
+            (lambda req_path, out_dir, bk: fail(req_path, out_dir, bk, attempts)), 2, 0
+        try:
+            with tempfile.TemporaryDirectory() as d, self._armed():
+                dd = Path(d)
+                (dd / "snap").mkdir()
+                (dd / "logs").mkdir()
+                results, errors, jobs = {"ac": []}, [], []
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    pvt.run_klt_analyses(["ac"], FakeKltPdk(), self.CORNERS, self.TEMPS, "batch", dd / "req",
+                                         dd / "logs", dd / "snap", results, errors, jobs, [])
+        finally:
+            pvt.run_klt_sim, pvt.CAPACITY_RETRIES, pvt.CAPACITY_WAIT_S = saved
+        return attempts, errors, err.getvalue()
+
+    BLIP = ('batch backend failed: aws s3 cp (job.json) failed (exit 255): aws: [ERROR]: Error when retrieving '
+            'credentials from Ec2InstanceMetadata: No credentials found in credential_source referenced in '
+            'profile batch-runner-submit')
+
+    def test_credential_blip_before_launch_is_retried_until_the_fleet_accepts(self):
+        """2am#9953 on the dispatch host: a submit the worker's credential blip killed
+        before anything launched spent nothing, so it is resubmitted like a capacity
+        refusal (first observed 2026-12-23 on the #361 campaign, three times)."""
+        seen = {}
+
+        def fail(req_path, out_dir, bk, attempts):
+            attempts.append(bk)
+            Path(out_dir).mkdir(parents=True, exist_ok=True)
+            seen[Path(req_path).name] = seen.get(Path(req_path).name, 0) + 1
+            if Path(req_path).name.startswith("ac-iq") and seen[Path(req_path).name] < 3:
+                raise sh.KltSimError(f"klt sim exit 1: no JSON report on stdout ({self.BLIP[:500]})",
+                                     ["klt", "sim"], 1, self.BLIP)
+            return {"status": "pass", "corner_count": 0, "corners": [], "environment": {"remote": {"job_id": "j"}}}
+        attempts, errors, err = self._submit_with(fail)
+        self.assertEqual(attempts, ["batch"] * 4)  # ac-iq: blip, blip, then accepted; ac: accepted first time
+        self.assertEqual(err.count("credential blip before launch"), 2)
+        self.assertIn("ac-iq: credential blip before launch, retry 2/2 in 0s", err)
+        self.assertNotIn("fleet at capacity", err)
+        # the accepted (corner-less) report is what the campaign then grades, not a submit failure
+        self.assertTrue(errors and all("not in the klt response" in e for e in errors))
+
+    def test_credential_blip_after_a_launched_job_is_never_resubmitted(self):
+        """klt writes batch-receipt.json once the fleet has launched the job: a failure
+        with that receipt present would launch the same job twice, so it is reported."""
+        def fail(req_path, out_dir, bk, attempts):
+            attempts.append(bk)
+            Path(out_dir).mkdir(parents=True, exist_ok=True)
+            (Path(out_dir) / "batch-receipt.json").write_text("{}")
+            raise sh.KltSimError("klt sim exit 1: no JSON report on stdout", ["klt", "sim"], 1, self.BLIP)
+        attempts, errors, err = self._submit_with(fail)
+        self.assertEqual(attempts, ["batch"] * 2)  # one attempt per request, no retries
+        self.assertEqual(len(errors), 2)
+        self.assertNotIn("retry", err)
+        # ...and the blip is no capacity refusal
+        self.assertFalse(pvt.is_capacity_refusal(sh.HarnessError(self.BLIP)))
+
     def test_unrelated_submit_error_surfaces_on_first_attempt(self):
         import contextlib
         import io

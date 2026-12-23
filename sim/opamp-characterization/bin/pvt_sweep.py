@@ -1615,28 +1615,51 @@ def is_capacity_refusal(exc: HarnessError) -> bool:
     return any(marker in text for marker in CAPACITY_REFUSAL_MARKERS)
 
 
+# The fleet script's own diagnostic for the worker-host credential blip it
+# already retries its READS on (2am#9953): every `aws` process resolves the
+# profile's instance-metadata credential chain anew, and now and then finds
+# none before any API call is made. A submit that died of it before the fleet
+# launched the job spent nothing, so it is resubmitted. klt writes
+# `batch-receipt.json` into the submit's directory once a launch is accepted;
+# a failure with a receipt present is never retried, because resubmitting
+# would launch the same job twice.
+CREDENTIAL_BLIP_MARKER = "No credentials found in credential_source"
+
+
+def is_prelaunch_credential_blip(exc: HarnessError, outdir: Path) -> bool:
+    """Whether a failed submit was the credential blip and launched nothing."""
+    text = f"{exc} {getattr(exc, 'stderr', '') or ''}"
+    return CREDENTIAL_BLIP_MARKER in text and not any(outdir.glob("batch-receipt*.json"))
+
+
 def _timed_klt_submit(req_path: Path, tag: str, log_dir: Path,
                       backend: str) -> tuple[dict | None, float, HarnessError | None]:
-    """One `klt sim` submit, timed, with the fleet capacity retry -- shared by
-    run_klt_analyses and run_tran_sr_icmr. The fleet is shared and capped (its
-    vCPU budget or its instance concurrency): a submit refused for capacity
-    (is_capacity_refusal) is retried after a wait (still the fleet, never a
-    local fallback); any other failure is reported at once. Every wait is
-    announced on stderr -- tag, retry count, wait duration -- so a delayed
-    request is diagnosable from stderr alone.
+    """One `klt sim` submit, timed, with the fleet retry -- shared by
+    run_klt_analyses and run_tran_sr_icmr. Two failures are retried after a
+    wait (still the fleet, never a local fallback): a submit refused for
+    capacity (is_capacity_refusal -- the fleet is shared and capped by its vCPU
+    budget and its instance concurrency), and a submit the worker's credential
+    blip killed before anything launched (is_prelaunch_credential_blip). Any
+    other failure is reported at once. Every wait is announced on stderr --
+    tag, cause, retry count, wait duration -- so a delayed request is
+    diagnosable from stderr alone.
     Returns (report, wall_seconds, exc); exc is None exactly when the fleet
     accepted the request."""
     print(f"klt sim {tag} ({backend}) ...", file=sys.stderr)
+    outdir = log_dir / f"klt-{tag}"
     t0 = time.monotonic()
     exc = None
     for attempt in range(CAPACITY_RETRIES + 1):
         try:
-            return run_klt_sim(req_path, log_dir / f"klt-{tag}", backend), time.monotonic() - t0, None
+            return run_klt_sim(req_path, outdir, backend), time.monotonic() - t0, None
         except HarnessError as e:
             exc = e
-            if not is_capacity_refusal(e) or attempt == CAPACITY_RETRIES:
+            cause = ("fleet at capacity" if is_capacity_refusal(e)
+                     else "credential blip before launch" if is_prelaunch_credential_blip(e, outdir)
+                     else None)
+            if cause is None or attempt == CAPACITY_RETRIES:
                 break
-            print(f"klt sim {tag}: fleet at capacity, retry {attempt + 1}/{CAPACITY_RETRIES} in {CAPACITY_WAIT_S}s",
+            print(f"klt sim {tag}: {cause}, retry {attempt + 1}/{CAPACITY_RETRIES} in {CAPACITY_WAIT_S}s",
                   file=sys.stderr)
             time.sleep(CAPACITY_WAIT_S)
     return None, time.monotonic() - t0, exc
