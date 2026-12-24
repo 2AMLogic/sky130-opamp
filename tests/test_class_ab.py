@@ -210,7 +210,7 @@ class Gaps(unittest.TestCase):
         self.assertAlmostEqual(resistor, 493.5)
 
 
-class RowMisses(unittest.TestCase):
+class UngradedRows(unittest.TestCase):
     def grading(self):
         return {"rows": {
             "open_loop_dc_gain": {"status": "pass", "measurements": [
@@ -225,22 +225,8 @@ class RowMisses(unittest.TestCase):
                 {"envelope": "ac-iq", "name": "iq_a", "unit": "A", "limits": {"max": 6.5e-05}, "status": "fail",
                  "worst_case": {"corner_id": "ff/1.980V/125C", "value": 6.6e-05, "margin": -1e-06}}]}}}
 
-    def test_only_failed_measurements_are_listed_with_limit_and_margin(self):
-        misses = RP.row_misses(self.grading())
-        self.assertEqual([(m["row"], m["name"]) for m in misses],
-                         [("slew_rate", "sr_rise_v_per_us"), ("slew_rate", "sr_fall_v_per_us"),
-                          ("quiescent_power", "iq_a")])
-        fall = misses[1]
-        self.assertEqual(fall["limit"], 20.0)
-        self.assertEqual(fall["value"], 7.16)
-        self.assertAlmostEqual(fall["margin"], -12.84)
-        self.assertEqual(fall["corner_id"], "ss/1.620V/-40C")
-        self.assertEqual(fall["unit"], "V/us")
-        self.assertEqual(RP.row_misses({"rows": {}}), [])
-
     def test_missing_or_ungraded_row_is_reported_as_such(self):
         grading = self.grading()
-        self.assertEqual(RP.row_misses(grading, expect=("open_loop_dc_gain",)), [])
         self.assertEqual(RP.ungraded_rows(grading), ["gbw_cl2pf", "phase_margin", "input_common_mode_range"])
         self.assertEqual(RP.ungraded_rows({"rows": {}}), list(RP.GRADED_ROWS))
 

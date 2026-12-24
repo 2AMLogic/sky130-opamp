@@ -195,22 +195,6 @@ def grade(tables, limits):
     return out
 
 
-def row_misses(grading, expect=GRADED_ROWS):
-    """Every measurement klt graded as failed, with its limit, binding corner, value and margin."""
-    out = []
-    rows = grading.get("rows") or {}
-    for row in expect:
-        for m in (rows.get(row) or {}).get("measurements") or []:
-            wc, lim = m.get("worst_case") or {}, m.get("limits") or {}
-            if m.get("status") == "pass":
-                continue
-            out.append({"row": row, "name": m.get("name"), "unit": m.get("unit"), "envelope": m.get("envelope"),
-                        "limit": lim.get("min", lim.get("max")),
-                        "sense": "min" if "min" in lim else "max" if "max" in lim else None,
-                        "corner_id": wc.get("corner_id"), "value": wc.get("value"), "margin": wc.get("margin")})
-    return out
-
-
 def ungraded_rows(grading, expect=GRADED_ROWS):
     return [r for r in expect if r not in (grading.get("rows") or {})]
 
