@@ -9,6 +9,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #564**: chore(loom): resync installed Loom to v0.20.176
+
 ### 2026-12-23
 
 - **PR #562**: docs: correct output-swing low-edge failing-corner count to 11 of 15
