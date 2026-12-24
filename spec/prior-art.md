@@ -136,7 +136,7 @@ Comparison per source:
   a single unnamed corner, and one (S1) gives a sweep summary.
 - The surveyed SKY130 sources provide no comparable input common-mode range.
   The November campaign measures 0.717–1.169 V at SS / −40 °C on a 1.62 V
-  rail using a 40 dB gain threshold. Rail-to-rail input ranges from
+  rail, as the range with local DC CMRR of at least 40 dB. Rail-to-rail input ranges from
   commercial devices use different test conditions.
 - Where comparison is possible (open-loop DC gain at the typical point), this
   block is **at parity** with S5 and above S3's reported 60 dB. That is not a
