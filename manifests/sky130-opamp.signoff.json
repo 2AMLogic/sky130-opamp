@@ -225,6 +225,18 @@
       ]
     },
     {
+      "id": "item5_pinned_reproduction",
+      "item": 5,
+      "state": "gap",
+      "gap": "open_loop_dc_gain, gbw_cl2pf, phase_margin, slew_rate, input_common_mode_range, quiescent_power, output_swing: evidence executed on open_pdks f6eeac7d / ngspice 47 (worker-executed stamp 4ca10280\u2026), not the item 9 pin c6d73a35 / ngspice 42; equivalence of the two toolchains (PDK and simulator) is not demonstrated and the verdict stands only until item 5 is re-run on the pins or a block-specific comparison covering both the PDK and the simulator establishes the grades on the pinned toolchain (DR-021, DR-018). The cited 15-point sweep measured a worst falling slew rate of 11.04 V/\u00b5s at SS, \u221240 \u00b0C, 1.62 V against the 20 V/\u00b5s target into 2 pF. The operator accepted this measured miss to be carried forward on 2026-12-18 (r3-f9-b). The slew_rate verdict remains unmet.",
+      "limits": null,
+      "unit": null,
+      "worst": null,
+      "verdict": null,
+      "yield": null,
+      "sources": []
+    },
+    {
       "id": "output_swing",
       "item": 5,
       "state": "graded",
@@ -692,6 +704,10 @@
         "uncovered_rows": [],
         "declared_gaps": [
           {
+            "id": "item5_pinned_reproduction",
+            "gap": "open_loop_dc_gain, gbw_cl2pf, phase_margin, slew_rate, input_common_mode_range, quiescent_power, output_swing: evidence executed on open_pdks f6eeac7d / ngspice 47 (worker-executed stamp 4ca10280\u2026), not the item 9 pin c6d73a35 / ngspice 42; equivalence of the two toolchains (PDK and simulator) is not demonstrated and the verdict stands only until item 5 is re-run on the pins or a block-specific comparison covering both the PDK and the simulator establishes the grades on the pinned toolchain (DR-021, DR-018). The cited 15-point sweep measured a worst falling slew rate of 11.04 V/\u00b5s at SS, \u221240 \u00b0C, 1.62 V against the 20 V/\u00b5s target into 2 pF. The operator accepted this measured miss to be carried forward on 2026-12-18 (r3-f9-b). The slew_rate verdict remains unmet."
+          },
+          {
             "id": "input_referred_noise",
             "gap": "DR-003 thermal-floor signoff remains open. The November schematic replay (open_pdks f6eeac7d, ngspice 47) gives 32.6665\u201332.6860 nV/\u221aHz thermal at TT / 1.80 V / 27 \u00b0C over 100 Hz\u20131 MHz, about 9% above target. All ten room-temperature and hot paired corners exceed 30 at every sampled in-band spot. Equivalence to the item 9 pin (c6d73a35, ngspice 42) is unverified. The nine-spot total minimum is diagnostic (DR-018, #274)."
           },
@@ -806,7 +822,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:abfea02100947364d0a3c81dd50a26da4a7855d3fbb8b7ea88cd16b1469c42ff",
+        "content_hash": "sha256:ea0d91b55a73e35b9030f97d4784975437c3562a5a8516827a0ea50899bbc0f8",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -815,7 +831,7 @@
             "path": "manifests/inventory/item9.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:abfea02100947364d0a3c81dd50a26da4a7855d3fbb8b7ea88cd16b1469c42ff",
+          "content_hash": "sha256:ea0d91b55a73e35b9030f97d4784975437c3562a5a8516827a0ea50899bbc0f8",
           "input_verified": true,
           "summary": "T1 item 9 (Testbenches shipped): 42/42 attestation checks passed (klt signoff --attest)",
           "source": "manifests/inventory/item9.json",

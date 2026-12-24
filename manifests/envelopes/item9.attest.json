@@ -335,7 +335,7 @@
         "path": "manifests/inventory/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:abfea02100947364d0a3c81dd50a26da4a7855d3fbb8b7ea88cd16b1469c42ff"
+      "content_hash": "sha256:ea0d91b55a73e35b9030f97d4784975437c3562a5a8516827a0ea50899bbc0f8"
     }
   }
 }

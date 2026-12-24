@@ -3758,7 +3758,7 @@ class OutputSwingEnvelopeTests(unittest.TestCase):
         item5 = next(it for it in signoff["items"] if it["id"] == 5)
         self.assertEqual(item5["detail"]["failed_rows"], ["output_swing", "quiescent_power", "slew_rate"])
         self.assertEqual([g["id"] for g in item5["detail"]["declared_gaps"]],
-                         ["input_referred_noise", "psrr", "input_referred_offset", "cmrr", "area"])
+                         ["item5_pinned_reproduction", "input_referred_noise", "psrr", "input_referred_offset", "cmrr", "area"])
         self.assertEqual(item5["detail"]["uncovered_rows"], [])
         citation = next(c for c in item5["citations_graded"] if c["citation"] == cite["file"])
         self.assertEqual((citation["rows"], citation["status"], citation["reason"]),
