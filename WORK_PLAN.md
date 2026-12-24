@@ -5,12 +5,12 @@ The generated sections below report Loom labels as of the snapshot time. The Ope
 At the 2026-12-04 04:40 UTC snapshot, the label count was zero. Two Judge-approved PRs still required operator ratification. The operator retained the hold on [#304 (consumer verdicts and measured area)](https://github.com/2AMLogic/sky130-opamp/pull/304#issuecomment-7400785955) and on [#355 (sampled noise, listed as approved under issue #274)](https://github.com/2AMLogic/sky130-opamp/pull/355#issuecomment-7400970238).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T07:57:27Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T14:57:57Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#499**: docs: regrade DR-008 CMRR and clarify post-layout evidence *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -43,7 +43,6 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#268**: main red a third time: item-10 attestation drifted on the 1263 resync's .gitignore — drop Loom-managed files from the inventory (klt#4839)
-- **#488**: T1 item 9's pin block names a PDK revision and ngspice version no cited item-5 envelope was produced with
 - **#497**: Regrade slew rate on an in-ICMR step across both PVT grids
 - **#498**: DR-008 still says "no layout exists" — stale since layout/opamp_core landed
 
@@ -57,7 +56,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#499**: docs: regrade DR-008 CMRR and clarify post-layout evidence — closes #498 *(held: champion ratification hold)*
 
 ## Proposed
 
@@ -69,7 +68,6 @@ Issues carrying `loom:curated`.
 - **#284**: Record the measured opamp_core area in the spec and refresh the Consumers verdicts to current evidence *(curated)* *(held)*
 - **#360**: Design iteration: screen a power-neutral class-AB output candidate for the output-current-limited fall slew *(curated)*
 - **#361**: T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR *(curated)* *(held)*
-- **#488**: T1 item 9's pin block names a PDK revision and ngspice version no cited item-5 envelope was produced with *(curated)*
 - **#497**: Regrade slew rate on an in-ICMR step across both PVT grids *(curated)*
 - **#498**: DR-008 still says "no layout exists" — stale since layout/opamp_core landed *(curated)*
 
@@ -85,15 +83,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 1 |
 | Important | 3 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 4 |
+| In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 0 |
-| Curated | 9 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 8 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

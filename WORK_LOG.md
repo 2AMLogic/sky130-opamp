@@ -11,6 +11,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-24
 
+- **PR #515**: fix(manifests): declare item 5 evidence toolchain per envelope
+- **PR #567**: refactor(sim): drop the unused row_misses() class-AB report helper
+- **Issue #488** (closed): T1 item 9's pin block names a PDK revision and ngspice version no cited item-5 envelope was produced with
+- **Issue #566** (closed): Remove unused row_misses() helper from the class-AB report script
 - **PR #564**: chore(loom): resync installed Loom to v0.20.176
 
 ### 2026-12-23
