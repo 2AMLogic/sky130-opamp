@@ -80,7 +80,10 @@ measurements carry `limits` (the unchanged DR-003 bound) and a `spec_row` tag,
 so the envelope itself records per-corner pass/fail and the binding corner, and
 `klt signoff --manifest` derives item 5's row coverage from it. See the "T1 item 5
 spec-row grading" block below for the per-row provenance of each bound and for
-the rows no `klt sim` request of this harness can grade (declared gaps).
+the rows no `klt sim` request of this harness can grade (declared gaps). The
+`dc_swing` request grades the output-swing row natively through three
+`measurements[].slope_band` entries (issue #358), a form that needs klt >= 0.10.0
+on both sides of a submit: the pinned release and the fleet image.
 
 Every analysis runs as ONE `klt sim` request (corner/supply/temperature
 axes) over circuit-BODY templates (`klt` supplies the `.lib`/`.temp`/
@@ -324,24 +327,27 @@ CARTESIAN_SUPPLIES_V = (1.62, 1.80, 1.98)
 #                      binds as the input range the design commits to covering",
 #                      so the measured 40 dB window must CONTAIN it: low edge
 #                      <= 0.888 V and high edge >= 1.024 V.
-#
-#                     output_swing     NOT in ITEM5_GRADED_ROWS yet (Phase A of issue #358): no
-#                     committed envelope grades the row until a released klt
-#                     carries klayout-tools#5518's `slope_band` form (v0.9.2,
-#                     2026-11-15, predates the close). The bounds exist so the
-#                     opt-in native emission (--swing-slope-band,
-#                     swing_slope_band_measurements) already grades the ratified
-#                     row verbatim. target-spec.md Sec 2 "Output swing": "~ 0.072
-#                     - 1.464 V (~ 1.39 Vpp, ~ 86% of the 1.62 V worst-case-low
-#                     rail) [P]" -- like the ratified ICMR window, a range the
-#                     design commits to COVERING, so it grades as containment
-#                     plus span: low edge <= 0.072 V, high edge >= 1.464 V, and
+#   output_swing      DR-003 "RATIFY ~ 1.39 Vpp (~ 86% of the 1.62 V
+#                     worst-case-low rail; i.e. ~ 0.072-1.464 V) unchanged, as a
+#                     target the current design does *not* meet at the worst
+#                     corner", graded as the unity-buffer closed-loop
+#                     compliance swing the committed bench measures --
+#                     target-spec.md Sec 2 "Output swing": "~ 0.072 - 1.464 V
+#                     (~ 1.39 Vpp, ~ 86% of the 1.62 V worst-case-low rail) [P]"
+#                     -- like the ratified ICMR window, a range the design
+#                     commits to COVERING, so it grades as containment plus
+#                     span: low edge <= 0.072 V, high edge >= 1.464 V, and
 #                     vpp >= 1.392 V (the row's own endpoints' difference; the
-#                     row prints it rounded as "~ 1.39 Vpp"). The expected
-#                     outcome is a graded FAIL at the binding corner -- the row
-#                     itself already records 0.948 Vpp @ SS/-40 C/1.62 V vs the
-#                     ~1.39 Vpp estimate ("measured, partially closed") -- a
-#                     finding, never a reason to touch the bounds.
+#                     row prints it rounded as "~ 1.39 Vpp"). The rule is the
+#                     row's own (the largest contiguous run around mid-supply
+#                     where the local tracking slope stays in [0.8, 1.2]),
+#                     expressed natively as three `measurements[].slope_band`
+#                     entries (issue #358, swing_slope_band_measurements) since
+#                     klt 0.10.0. The expected outcome is a graded FAIL at the
+#                     binding corner -- the row itself already records
+#                     0.948 Vpp @ SS/-40 C/1.62 V vs the ~1.39 Vpp estimate
+#                     ("measured, partially closed") -- a finding, never a
+#                     reason to touch the bounds.
 #
 # Rows this harness's `klt sim` requests cannot grade are declared gaps in
 # `manifests/sky130-opamp.json` (`spec_rows."5"`), never silently dropped --
@@ -354,30 +360,36 @@ SPEC_IQ_MAX_A = 65e-6
 SPEC_SWING_LOW_MAX_V = 0.072
 SPEC_SWING_HIGH_MIN_V = 1.464
 SPEC_SWING_VPP_MIN_V = 1.392
+#                     cmrr              NOT ratified: DR-008 PROPOSES ">= 50 dB, DC - 1 kHz",
+#                     graded at the spot frequencies 1 Hz and 1 kHz at both DC
+#                     common-mode bias points (mid-supply and the 0.956 V ICMR
+#                     window centre). It is attached so the committed envelope
+#                     records per-corner pass/fail against the proposed floor,
+#                     NOT to grade item 5: `cmrr` stays in ITEM5_UNGRADED_ROWS
+#                     (and `"ratified": false` in the manifest) until DR-008's
+#                     separate ratification act (#361). Never changed here.
+SPEC_CMRR_MIN_DB = 50.0
 # Radians -> degrees as an ngspice `.meas ... param=` literal (no `pi` in a
 # param expression); 180/pi to 16 significant digits.
 RAD_TO_DEG = "57.29577951308232"
 # Spec-row ids used in `measurements[].spec_row` and in the block manifest's
 # `spec_rows."5"`. One id per `spec/target-spec.md` Sec 2 row.
 ITEM5_GRADED_ROWS = ("open_loop_dc_gain", "gbw_cl2pf", "phase_margin", "slew_rate",
-                     "input_common_mode_range", "quiescent_power")
-# Sec 2 rows no `klt sim` request of this harness grades, and the short reason,
+                     "input_common_mode_range", "quiescent_power", "output_swing")
+# Sec 2 rows this harness cannot grade against a ratified bound, and the short reason,
 # echoed into every record's `spec_row_grading` so a campaign states its own
 # coverage. These are item 5's declared gaps; the AUTHORITATIVE text -- with the
 # issue each gap is tracked by -- is the manifest's `spec_rows."5"`, which
 # `klt signoff` quotes into the committed record's `detail.declared_gaps`.
 # Keep the two consistent in the same PR.
 ITEM5_UNGRADED_ROWS = {
-    "output_swing": "the ratified grading rule is a contiguous-run reduction over a swept waveform "
-                    "(largest run around mid-supply with local slope in [0.8, 1.2]); no `klt sim` "
-                    "measurement form expresses it (klayout-tools#5518), so the row is measured "
-                    "(dc_swing waveform, -dc-swing.csv) but graded by no envelope",
     "input_referred_noise": "DR-003 thermal-floor compliance remains open; DR-018 documents the "
                             "sampled-minimum diagnostic and source comparison (#274)",
     "psrr": "[TBD] in spec/target-spec.md, not ratified: no bound to grade",
     "input_referred_offset": "statistical row (T1 item 6, a Monte Carlo campaign, not a corner envelope); "
                              "target proposed by DR-009, not ratified",
-    "cmrr": "target proposed by DR-008, not ratified: no ratified bound to grade",
+    "cmrr": "target proposed by DR-008, not ratified: the cmrr bench grades the proposed 50 dB floor at "
+            "1 Hz and 1 kHz, and the row stays a declared gap until DR-008 is ratified",
     "area": "not a PVT-simulated row (post-layout quantity, [TBD])",
 }
 # Relative tolerance of the klt-card-vs-Python-column cross-check in the record.
@@ -387,6 +399,15 @@ ITEM5_UNGRADED_ROWS = {
 # another decade. 1e-3 relative is therefore the print-precision floor, not a
 # physics tolerance -- a real disagreement is orders of magnitude larger.
 KLT_VS_PYTHON_REL_TOL = 1e-3
+# The native slope_band rule and swing_row() reduce one sweep by two
+# conventions (see swing_slope_band_measurements), so their edges may sit a
+# sweep step or two apart. The record carries the per-corner difference in
+# steps against this bound: a convention tolerance, deliberately NOT
+# KLT_VS_PYTHON_REL_TOL, which is the print-precision floor of the `param=`
+# cards and would call every corner a disagreement.
+SWING_CONVENTION_TOL_STEPS = 2.0
+# Native measurement -> the swing_row() CSV column carrying the same edge.
+SWING_NATIVE_COLUMNS = {"swing_lo_v": "vout_min_v", "swing_hi_v": "vout_max_v", "swing_vpp_v": "vpp_v"}
 
 
 def _report_key(process, temperature_c, vdd, *, by_supply: bool) -> tuple:
@@ -551,6 +572,9 @@ CONSUMER_SENSE_V = 0.73
 # CMRR bench: spot frequencies at which Adm and Acm are read (.meas ... at=)
 CMRR_SPOTS = (("1hz", "1"), ("10hz", "10"), ("100hz", "100"), ("1khz", "1k"),
               ("10khz", "10k"), ("100khz", "100k"), ("1mhz", "1meg"))
+# The two spots DR-008's proposed band (DC - 1 kHz) is graded at; the rest are
+# reported ungraded.
+CMRR_GRADED_SPOTS = ("1hz", "1khz")
 # DC common-mode bias points the CMRR bench is run at: mid-supply (the same
 # point opamp_ac uses, so Adm is directly comparable) and the centre of the
 # ratified ICMR target window (which sits above mid-rail).
@@ -590,10 +614,21 @@ def icmr_measurements(vdd: float) -> list[dict]:
 
 
 def cmrr_measurements() -> list[dict]:
+    """`.meas ac` cards of the CMRR request: Adm and Acm at every spot frequency
+    and the GBW, plus -- after the component cards they read, as ngspice
+    requires -- CMRR = Adm - Acm at DR-008's two graded spots as `param=` cards
+    carrying the PROPOSED floor (`SPEC_CMRR_MIN_DB`) and a `spec_row` tag. Only
+    those two cards are graded; the component gains and the other spots carry
+    no limit (issue #361)."""
     ms = []
     for label, f in CMRR_SPOTS:
         ms.append({"name": f"adm_{label}_db", "unit": "dB", "spice": f".meas ac adm_{label}_db find vdb(out_d) at={f}"})
         ms.append({"name": f"acm_{label}_db", "unit": "dB", "spice": f".meas ac acm_{label}_db find vdb(out_c) at={f}"})
+    for label in CMRR_GRADED_SPOTS:
+        name = f"cmrr_{label}_db"
+        ms.append({"name": name, "unit": "dB",
+                   "spice": f".meas ac {name} param='adm_{label}_db-acm_{label}_db'",
+                   "limits": {"min": SPEC_CMRR_MIN_DB}, "spec_row": "cmrr"})
     ms.append({"name": "gbw_hz", "unit": "Hz", "spice": ".meas ac gbw_hz when vdb(out_d)=0 cross=1"})
     return ms
 
@@ -691,32 +726,14 @@ def tran_sr_measurements() -> list[dict]:
     return ms
 
 
-def swing_measurements(swing_slope_band: bool = False) -> list[dict]:
-    """One sanity `.meas` (mid-sweep output); the sweep itself is the waveform
-    artifact. With `swing_slope_band` set (issue #358, --swing-slope-band) the
-    contiguous-run reduction also rides the request natively as three
-    `measurements[].slope_band` entries; swing_row()'s waveform reduction of
-    record, and this CSV it writes, are unchanged either way."""
-    ms = [{"name": "vout_mid_v", "unit": "V", "spice": ".meas dc vout_mid_v find v(out) at=0.5"}]
-    if swing_slope_band:
-        ms += swing_slope_band_measurements()
-    return ms
-
-
-def item5_row_partition(swing_graded: bool = False) -> tuple[tuple[str, ...], dict[str, str]]:
-    """(graded_rows, ungraded_rows) partition of the 12 Sec 2 rows.
-
-    Default (Phase A of issue #358): `ITEM5_GRADED_ROWS` (6) +
-    `ITEM5_UNGRADED_ROWS` (6, including `output_swing`). When `swing_graded` is
-    True (`--swing-slope-band` or envelopes that already grade `output_swing`),
-    `output_swing` moves from the ungraded gap dict into the graded tuple so the
-    two remain disjoint and still partition all 12 rows. The committed signoff
-    manifest's gap stays untouched until Phase B of issue #358."""
-    if not swing_graded:
-        return ITEM5_GRADED_ROWS, dict(ITEM5_UNGRADED_ROWS)
-    return (*ITEM5_GRADED_ROWS, "output_swing"), {
-        k: v for k, v in ITEM5_UNGRADED_ROWS.items() if k != "output_swing"
-    }
+def swing_measurements() -> list[dict]:
+    """One sanity `.meas` (mid-sweep output) plus, natively, the ratified
+    output-swing row (issue #358): the contiguous-run reduction rides the
+    request as three `measurements[].slope_band` entries. The sweep itself is
+    still the waveform artifact swing_row() reduces into the CSV, so the two
+    readings of one rule are recorded side by side (swing_convention_check)."""
+    return [{"name": "vout_mid_v", "unit": "V", "spice": ".meas dc vout_mid_v find v(out) at=0.5"},
+            *swing_slope_band_measurements()]
 
 
 def swing_slope_band_measurements() -> list[dict]:
@@ -742,9 +759,10 @@ def swing_slope_band_measurements() -> list[dict]:
     slopes on the segments between points -- on record
     20261113-150556-60489db-8101bf the two agree to <= 2 sweep steps per edge
     (VDD/360 = 4.5-5.5 mV; worst vpp difference 9.98 mV, binding corner
-    ss/-40C/1.62V). Needs klt >= the first release carrying
-    klayout-tools#5518; the pinned CI client (0.8.0) must never see these
-    entries, hence the `swing_slope_band` opt-in gate (CampaignConfig)."""
+    ss/-40C/1.62V). `slope_band` first ships in klt 0.10.0: klt 0.8.0 and 0.9.2
+    refuse the request at validation, and the runner reduces the sweep where
+    ngspice ran, so a submit needs that release on both sides (the pinned
+    client and the fleet image)."""
     band = {"y": "v(out)", "x": "v(inp_mid)", "anchor": 0.0,
             "min_slope": SWING_SLOPE_MIN, "max_slope": SWING_SLOPE_MAX}
     return [
@@ -779,24 +797,15 @@ class CampaignConfig:
         sim/lib/check_artifact_manifests.py refuses.
     runner_version_check: klt batch.runner_version_check, from --batch-runner-check.
     timeout_s: per-corner ngspice timeout in the klt request, from --timeout-s.
-    swing_slope_band: --swing-slope-band (issue #358): also emit the dc_swing
-        request's contiguous-run reduction natively (swing_slope_band_measurements).
-        Default OFF: the form needs klt >= the first release carrying
-        klayout-tools#5518 (closed 2026-11-17, after v0.9.2), and the pinned CI
-        client (0.8.0) neither validates nor runs it: a default-on emission
-        would break every committed request shape. Phase B of issue #358 (batch
-        re-run + committed envelope) flips the row's grading provenance once
-        such a release exists.
     """
     dut_path: Path = DESIGN_NETLIST
     export_envelope_dir: Path | None = None
     runner_version_check: str = "warn"
     timeout_s: int = 1200
-    swing_slope_band: bool = False
 
 
 def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
-                     swing_slope_band: bool = False, supply_mode: str = DEFAULT_SUPPLY_MODE,
+                     supply_mode: str = DEFAULT_SUPPLY_MODE,
                      supplies: Iterable[float] | None = None) -> dict:
     """Per-spec-row rollup of what the campaign's `klt sim` envelopes graded.
 
@@ -820,7 +829,13 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
     (`supplies`, the campaign's `matrix.supplies_v`) holds more than one, so
     paired and single-supply records keep their `corner/tempC` label. Two values
     for one checked measurement at one normalized point raise rather than be
-    resolved by report order (the `_corner_values` rule); a null card is no value."""
+    resolved by report order (the `_corner_values` rule); a null card is no value.
+
+    The dc-swing request's native swing is not among `checks`: it reduces the
+    same sweep by another convention than swing_row()'s CSV column, so the two
+    cannot agree at the print-precision floor. `swing_convention` records that
+    pair per corner in sweep steps instead (swing_convention_check), and is
+    absent when no response carries the native values."""
     rows: dict[str, dict] = {}
     for tag, report in reports:
         for m in report.get("measurements") or []:
@@ -846,15 +861,21 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
                         "margin": (binding["worst_case"] or {}).get("margin"),
                         "unit": binding["unit"]}
     # klt `param=` card vs the row builder's Python arithmetic, same response.
+    # CMRR joins on the DC common-mode bias too: one request per bias measures
+    # the same (process, temperature, supply) points, so the bias (the request
+    # tag's `cmrr-<cm_point>` suffix, the row's `cm_point`) is part of its key.
     checks = [("phase_margin_deg", "ac", "phase_margin_deg"), ("pq_w", "ac", "pq_w"),
               ("sr_rise_v_per_us", "tran_sr", "sr_rise_v_per_us"),
-              ("sr_fall_v_per_us", "tran_sr", "sr_fall_v_per_us")]
+              ("sr_fall_v_per_us", "tran_sr", "sr_fall_v_per_us"),
+              ("cmrr_1hz_db", "cmrr", "cmrr_1hz_db"), ("cmrr_1khz_db", "cmrr", "cmrr_1khz_db")]
     by_supply = supply_mode == "cartesian"
     name_supply = by_supply and len(supply_values([], supply_mode, supplies)) > 1
     agree: list[dict] = []
     for meas_name, analysis, col in checks:
+        by_bias = analysis == "cmrr"
         by_point: dict[tuple, float] = {}
         for tag, report in reports:
+            bias = tag.partition("-")[2] or tag
             for i, c in enumerate(report.get("corners") or [], 1):
                 for m in c.get("measurements") or []:
                     if m.get("name") == meas_name and m.get("value") is not None:
@@ -865,6 +886,8 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
                         except (*IDENTITY_EXC, AttributeError) as exc:
                             raise HarnessError(
                                 f"klt_vs_python[{meas_name}]: malformed report unit identity: {exc}") from exc
+                        if by_bias:
+                            pk += (bias,)
                         if pk in by_point:
                             # Two cards for this measurement at one operating point may
                             # conflict; report order is no basis for picking one.
@@ -879,6 +902,8 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
                 rk = _report_key(r["corner"], r["temp_c"], r["vdd_v"] if by_supply else None, by_supply=by_supply)
             except IDENTITY_EXC as exc:
                 raise HarnessError(f"klt_vs_python[{meas_name}]: malformed {analysis} row identity: {exc}") from exc
+            if by_bias:
+                rk += (r.get("cm_point"),)
             v = by_point.get(rk)
             if v is None or r.get(col) is None:
                 continue
@@ -890,15 +915,86 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
                 if name_supply:
                     voltage = f"{rk[2]:.{NDIGITS}f}".rstrip("0").rstrip(".")
                     worst_at += f"/{voltage}V"
+                if by_bias:
+                    worst_at += f"/{r.get('cm_point')}"
         agree.append({"measurement": meas_name, "python_column": f"{analysis}.{col}", "points": n,
                       "max_rel_delta": worst, "at": worst_at, "rel_tol": KLT_VS_PYTHON_REL_TOL,
                       # Zero matched points proves nothing: never "agrees".
                       "agrees": n > 0 and worst <= KLT_VS_PYTHON_REL_TOL})
-    graded_rows, ungraded_rows = item5_row_partition(swing_slope_band or ("output_swing" in rows))
+    swing = swing_convention_check(reports, results.get("dc_swing"), by_supply=by_supply)
     return {"rows": rows, "klt_vs_python": agree,
             "klt_vs_python_agrees": all(c["agrees"] for c in agree) if agree else None,
-            "ungraded_rows": ungraded_rows,
-            "all_graded_rows_present": sorted(rows) == sorted(graded_rows)}
+            "ungraded_rows": dict(ITEM5_UNGRADED_ROWS),
+            "all_graded_rows_present": set(ITEM5_GRADED_ROWS).issubset(rows),
+            **({"swing_convention": swing} if swing is not None else {})}
+
+
+def _swing_point(entry: dict, name_supply: bool) -> str:
+    label = f"{entry['corner']}/{entry['temp_c']:g}C"
+    if name_supply:
+        voltage = f"{entry['vdd_v']:.{NDIGITS}f}".rstrip("0").rstrip(".")
+        label += f"/{voltage}V"
+    return label
+
+
+def swing_convention_check(reports: list[tuple[str, dict]], rows: list[dict] | None, *,
+                           by_supply: bool = False) -> dict | None:
+    """Native `slope_band` swing against swing_row()'s reduction, per corner.
+
+    The runner's `swing_lo_v` / `swing_hi_v` / `swing_vpp_v` and the CSV row's
+    `vout_min_v` / `vout_max_v` / `vpp_v` are two readings of one rule on one
+    sweep (see swing_slope_band_measurements), so each difference is recorded
+    in sweep steps (VDD / SWING_POINTS) with its corner. `agrees` holds only
+    when every edge is within SWING_CONVENTION_TOL_STEPS and every span within
+    twice that (a span is two edges). Returns None when no report unit carries
+    the three native values, as a `.meas`-only dc-swing response does; zero
+    joined points proves nothing, so `agrees` is then None, never True."""
+    native: dict[tuple, dict[str, float]] = {}
+    for tag, report in reports:
+        for i, c in enumerate(report.get("corners") or [], 1):
+            vals = {m.get("name"): m.get("value") for m in c.get("measurements") or []}
+            if not all(vals.get(k) is not None for k in SWING_NATIVE_COLUMNS):
+                continue
+            try:
+                supply = c.get("supply_v")
+                pk = _report_key(c["process"], c["temperature_c"],
+                                 None if supply is None else supply.get("vdd"), by_supply=by_supply)
+            except (*IDENTITY_EXC, AttributeError) as exc:
+                raise HarnessError(f"swing_convention[{tag} unit {i}]: malformed report unit identity: {exc}") from exc
+            if pk in native:
+                # Two units for one point may carry conflicting native values; report
+                # order is no basis for picking one.
+                raise HarnessError(f"swing_convention: duplicate native swing values at normalized point {pk} ({tag} unit {i})")
+            native[pk] = {k: float(vals[k]) for k in SWING_NATIVE_COLUMNS}
+    if not native:
+        return None
+    table = []
+    for r in rows or []:
+        try:
+            rk = _report_key(r["corner"], r["temp_c"], r["vdd_v"] if by_supply else None, by_supply=by_supply)
+        except IDENTITY_EXC as exc:
+            raise HarnessError(f"swing_convention: malformed dc_swing row identity: {exc}") from exc
+        got = native.get(rk)
+        if got is None:
+            continue
+        step = float(r["vdd_v"]) / SWING_POINTS
+        table.append({"corner": r["corner"], "temp_c": float(r["temp_c"]), "vdd_v": float(r["vdd_v"]),
+                      **{name: round((got[name] - float(r[col])) / step, 3)
+                         for name, col in SWING_NATIVE_COLUMNS.items()}})
+    out = {"tolerance_steps": SWING_CONVENTION_TOL_STEPS, "points": len(table), "table": table,
+           "max_edge_delta_steps": None, "at": None, "max_span_delta_steps": None, "span_at": None,
+           "agrees": None}
+    if table:
+        worst_edge = max(table, key=lambda e: max(abs(e["swing_lo_v"]), abs(e["swing_hi_v"])))
+        worst_span = max(table, key=lambda e: abs(e["swing_vpp_v"]))
+        max_edge = max(abs(worst_edge["swing_lo_v"]), abs(worst_edge["swing_hi_v"]))
+        max_span = abs(worst_span["swing_vpp_v"])
+        at = _swing_point(worst_edge, by_supply)
+        out.update(max_edge_delta_steps=max_edge, at=at,
+                   max_span_delta_steps=max_span, span_at=_swing_point(worst_span, by_supply),
+                   agrees=max_edge <= SWING_CONVENTION_TOL_STEPS
+                   and max_span <= 2 * SWING_CONVENTION_TOL_STEPS)
+    return out
 
 
 def write_klt_response(log_dir: Path, tag: str, report: dict, export_dir: Path | None = None) -> str:
@@ -997,7 +1093,7 @@ def build_klt_request(analysis: str, cm_point: str | None, vdd_group: float | No
         tag = "tran-sr"
     elif analysis == "dc_swing":
         analysis_card = {"kind": "dc", "args": f"Vsw 0 {SWING_END:.8g} {1.0 / SWING_POINTS:.12g}"}
-        measurements = swing_measurements(config.swing_slope_band)
+        measurements = swing_measurements()
         vdds, exclude = vdd_pairing(corners, supply_mode, supplies)
         tag = "dc-swing"
     elif analysis == "tran_sr_icmr":
@@ -1042,10 +1138,12 @@ def build_klt_request(analysis: str, cm_point: str | None, vdd_group: float | No
         # client (0.5.0 when this was written; 0.9.0 as of issue #246), so the
         # "enforce" gate refuses a skewed job (batch_runner_version_mismatch,
         # exit 87). "warn" runs it anyway and records the skew in
-        # environment.remote; the requests built here deliberately use only
-        # `measurements[].spice` cards (no `expr`, no `analysis_steps`), and the
-        # record carries runner_compatibility + a same-grid cross-check against
-        # the committed ac record so a silently-ignored option would show up.
+        # environment.remote; the requests built here use only
+        # `measurements[].spice` cards (no `expr`, no `analysis_steps`) except
+        # the dc_swing request's `slope_band` entries, which need klt >= 0.10.0
+        # on the runner as well as the client, and the record carries
+        # runner_compatibility + a same-grid cross-check against the committed
+        # ac record so a silently-ignored option would show up.
         # Pin the client to the runner's version (--klt-cmd) and pass
         # --batch-runner-check enforce for a `match` campaign.
         #
@@ -1563,27 +1661,67 @@ def _icmr_rows_for_slew(rows, expected, errors):
     return valid
 
 
+# A failed `klt sim` whose job never ran because the fleet refused it capacity:
+# the shared vCPU budget (BATCH_MAX_VCPU), the concurrency cap
+# (BATCH_MAX_CONCURRENT_INSTANCES) or klt's own `batch_no_capacity` code for
+# either. All three are retried; any other failure is reported at once.
+CAPACITY_REFUSAL_MARKERS = ("BATCH_MAX_CONCURRENT_INSTANCES", "BATCH_MAX_VCPU", "batch_no_capacity")
+
+
+def is_capacity_refusal(exc: HarnessError) -> bool:
+    """Whether a failed submit was refused for fleet capacity. Read from the
+    whole saved stderr of a KltSimError, not only its message: the message
+    carries a 500-character excerpt, and klt's `code` follows the provision
+    script's long explanation of the refusal."""
+    text = f"{exc} {getattr(exc, 'stderr', '') or ''}"
+    return any(marker in text for marker in CAPACITY_REFUSAL_MARKERS)
+
+
+# The fleet script's own diagnostic for the worker-host credential blip it
+# already retries its READS on (2am#9953): every `aws` process resolves the
+# profile's instance-metadata credential chain anew, and now and then finds
+# none before any API call is made. A submit that died of it before the fleet
+# launched the job spent nothing, so it is resubmitted. klt writes
+# `batch-receipt.json` into the submit's directory once a launch is accepted;
+# a failure with a receipt present is never retried, because resubmitting
+# would launch the same job twice.
+CREDENTIAL_BLIP_MARKER = "No credentials found in credential_source"
+
+
+def is_prelaunch_credential_blip(exc: HarnessError, outdir: Path) -> bool:
+    """Whether a failed submit was the credential blip and launched nothing."""
+    text = f"{exc} {getattr(exc, 'stderr', '') or ''}"
+    return CREDENTIAL_BLIP_MARKER in text and not any(outdir.glob("batch-receipt*.json"))
+
+
 def _timed_klt_submit(req_path: Path, tag: str, log_dir: Path,
                       backend: str) -> tuple[dict | None, float, HarnessError | None]:
-    """One `klt sim` submit, timed, with the fleet capacity retry -- shared by
-    run_klt_analyses and run_tran_sr_icmr. The fleet is shared and capped
-    (BATCH_MAX_CONCURRENT_INSTANCES): a submit refused for capacity is retried
-    after a wait (still the fleet, never a local fallback); any other failure is
-    reported at once. Every wait is announced on stderr -- tag, retry count,
-    wait duration -- so a delayed request is diagnosable from stderr alone.
+    """One `klt sim` submit, timed, with the fleet retry -- shared by
+    run_klt_analyses and run_tran_sr_icmr. Two failures are retried after a
+    wait (still the fleet, never a local fallback): a submit refused for
+    capacity (is_capacity_refusal -- the fleet is shared and capped by its vCPU
+    budget and its instance concurrency), and a submit the worker's credential
+    blip killed before anything launched (is_prelaunch_credential_blip). Any
+    other failure is reported at once. Every wait is announced on stderr --
+    tag, cause, retry count, wait duration -- so a delayed request is
+    diagnosable from stderr alone.
     Returns (report, wall_seconds, exc); exc is None exactly when the fleet
     accepted the request."""
     print(f"klt sim {tag} ({backend}) ...", file=sys.stderr)
+    outdir = log_dir / f"klt-{tag}"
     t0 = time.monotonic()
     exc = None
     for attempt in range(CAPACITY_RETRIES + 1):
         try:
-            return run_klt_sim(req_path, log_dir / f"klt-{tag}", backend), time.monotonic() - t0, None
+            return run_klt_sim(req_path, outdir, backend), time.monotonic() - t0, None
         except HarnessError as e:
             exc = e
-            if "BATCH_MAX_CONCURRENT_INSTANCES" not in str(e) or attempt == CAPACITY_RETRIES:
+            cause = ("fleet at capacity" if is_capacity_refusal(e)
+                     else "credential blip before launch" if is_prelaunch_credential_blip(e, outdir)
+                     else None)
+            if cause is None or attempt == CAPACITY_RETRIES:
                 break
-            print(f"klt sim {tag}: fleet at capacity, retry {attempt + 1}/{CAPACITY_RETRIES} in {CAPACITY_WAIT_S}s",
+            print(f"klt sim {tag}: {cause}, retry {attempt + 1}/{CAPACITY_RETRIES} in {CAPACITY_WAIT_S}s",
                   file=sys.stderr)
             time.sleep(CAPACITY_WAIT_S)
     return None, time.monotonic() - t0, exc
@@ -1777,6 +1915,14 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
         except HarnessError as exc:
             errors.append(f"{tag}: {exc}")
             continue
+        if analysis == "dc_swing" and report.get("corners") and not any(
+                SWING_NATIVE_COLUMNS.keys() <= v["values"].keys() for v in by_point.values()):
+            # Every dc_swing request carries the slope_band entries that grade
+            # output_swing (swing_measurements), so a response without them
+            # graded nothing: fail closed, as _need does for a missing `.meas`
+            # value, rather than record a campaign that silently skipped the row.
+            errors.append(f"{tag}: response carries no native slope_band swing, so output_swing was not graded")
+            continue
         klt_reports.append((tag, report))
         group_vdds = ([vdd_group] if vdd_group is not None else supply_values(corners, supply_mode, supplies))
         for corner, temp, vdd in ((c, t, v) for c in group_corners for t in temps
@@ -1873,12 +2019,6 @@ def parse_args(argv):
                         "instead of into the git-ignored stage, for a campaign whose envelopes are "
                         "cited as T1 item 5 evidence in manifests/sky130-opamp.json (issue #246). "
                         "An exported envelope is never also handed to the artifact store")
-    p.add_argument("--swing-slope-band", action="store_true",
-                   help="dc_swing only (issue #358): additionally emit the contiguous-run swing "
-                        "reduction as native measurements[].slope_band entries (low/high/difference) "
-                        "graded against the ratified output_swing row. Needs klt >= the first release "
-                        "carrying klayout-tools#5518 (after v0.9.2); default off so the pinned CI "
-                        "client (0.8.0) sees an unchanged request. swing_row()'s CSV is unchanged")
     args = p.parse_args(argv)
     args.backend = resolve_backend(args.backend)
     return args
@@ -1891,8 +2031,7 @@ def main(argv=None) -> int:
         raise HarnessError(f"--export-envelopes must stay inside the checkout: {args.export_envelopes}")
     config = CampaignConfig(dut_path=Path(args.netlist).resolve() if args.netlist else DESIGN_NETLIST,
                             export_envelope_dir=export_dir,
-                            runner_version_check=args.batch_runner_check, timeout_s=args.timeout_s,
-                            swing_slope_band=args.swing_slope_band)
+                            runner_version_check=args.batch_runner_check, timeout_s=args.timeout_s)
     if args.klt_cmd:
         KLT_CMD[:] = shlex.split(args.klt_cmd)
 
@@ -2100,8 +2239,8 @@ def main(argv=None) -> int:
             **({"klt": klt_version(), "klt_cmd": " ".join(KLT_CMD)} if klt_analyses else {}),
         },
         **({"klt_jobs": klt_jobs, "klt_crosscheck": klt_crosscheck} if klt_analyses else {}),
-        **({"spec_row_grading": spec_row_grading(klt_reports, results, swing_slope_band=config.swing_slope_band,
-                                                 supply_mode=supply_mode, supplies=supplies)}
+        **({"spec_row_grading": spec_row_grading(klt_reports, results,
+                                                  supply_mode=supply_mode, supplies=supplies)}
            if klt_reports else {}),
         **({"tran_step_pm_crosscheck": pm_crosscheck} if pm_crosscheck else {}),
         **({"swing_fixcm_comparison": fixcm_comparison} if fixcm_comparison is not None else {}),

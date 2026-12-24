@@ -1,137 +1,197 @@
 # Roadmap
 
 A two-stage Miller-compensated op-amp on SkyWater sky130 (1.8 V core devices),
-carried up the klayout-tools design-evidence ladder with every claim tied to a
-committed record.
+designed and verified by AI agents on the open-source xschem + ngspice flow
+and klayout-tools, and carried up the klayout-tools design-evidence ladder
+with every claim tied to a committed record. It is the sky130 leg of a
+three-foundry op-amp twin ([`README.md`](README.md)), so where 1.8 V headroom
+makes it diverge from the 3.3 V twins, the divergence is recorded as a finding.
+The deliverable in reach is T1 (sim-validated): all 11 items of the committed
+`klt signoff` record met against a ratified spec, without relaxing a ratified
+row to get there ([`CLAUDE.md`](CLAUDE.md)). The tracker is #3.
 
-Status as of 2026-11-13, `main` @ `96d9fbc`.
+Status as of 2026-12-23, `main` @ `18555ca5`.
 
-[`WORK_PLAN.md`](WORK_PLAN.md) is the generated view of the tracker's labels;
+This file orders the work. [`WORK_PLAN.md`](WORK_PLAN.md) is the generated
+view of the tracker's labels;
 [`manifests/sky130-opamp.signoff.json`](manifests/sky130-opamp.signoff.json)
-is the verdict of record and wins over this file where they disagree.
+is the verdict of record and wins over this file where they disagree, with
+the per-item account in [`manifests/README.md`](manifests/README.md) and the
+per-row one in [`spec/target-spec.md`](spec/target-spec.md).
 
 ## Where it stands
 
-The committed `klt signoff` record grades **9 of 11 T1 (sim-validated) items
-met**, tier `null`. The tracker is #3; its body predates most of this, and
-[`manifests/README.md`](manifests/README.md) holds the current per-item account.
+The committed `klt signoff` record (klt 0.10.9) grades **9 of 11 T1 items
+met**, tier `null`. The count has not moved since the 2026-11-13 snapshot of
+this file; what moved is the evidence under the two unmet items.
 
 | T1 item | Status | Evidence |
 |---|---|---|
 | 1 Design sources | met | `design/netlist/opamp_core.sources.evidence.json`, regeneration gate in `design-sources.yml` |
-| 2 Layout, 3 DRC, 4 LVS, 11 Power delivery | met | `layout/opamp_core/` (`extract.json`, `drc.json`, `lvs.json`, `erc.json`), assembled from four sub-blocks (PR #225, #231) |
-| 5 Corner verification vs the ratified spec | **unmet, `check_failed`** | eight `klt sim` envelopes of campaign `20261113-150556-60489db-8101bf` (PR #275) |
-| 6 Monte Carlo evidence | **unmet, `no_evidence`** | N = 300 offset campaign exists (`sim/offset-capability/records/campaign-20261009-offset-mc300.md`) but no `klt yield` report |
-| 7 Post-layout verification | met | `klt pex` of `opamp_core` (PR #248, attribution split PR #260) |
+| 2 Layout, 3 DRC, 4 LVS, 11 Power delivery | met | `layout/opamp_core/` (`extract.json`, `drc.json`, `lvs.json`, `erc.json`) |
+| 5 Corner verification vs the ratified spec | **unmet, `check_failed`** | nine `klt sim` envelopes: eight of campaign `20261113-150556-60489db-8101bf` and the dc-swing envelope of `20261223-184343-56ebede1-329804` |
+| 6 Monte Carlo evidence | **unmet, `no_evidence`** | no `klt yield` report is cited |
+| 7 Post-layout verification | met | `klt pex` of `opamp_core`, 150 delta rows |
 | 8 Characterization report | met | `sim/opamp-characterization/records/20261009-103006-566b9a5.characterization.json` |
-| 9 Testbenches, 10 Repo hygiene | met | attested inventories, `manifests/envelopes/item{9,10}.attest.json` (PR #244) |
+| 9 Testbenches, 10 Repo hygiene | met | attested inventories, `manifests/envelopes/item{9,10}.attest.json` |
 
-What the two unmet items actually rest on:
+**Item 5** has three failed rows and five declared gaps.
 
-- **Item 5.** Six of the eight ratified performance rows are graded by the
-  tool at every corner. Two fail. **Both slew-rate edges miss the 20.0 V/µs floor**
-  at SS / −40 °C / 1.62 V in the [2026-11-13 paired-grid envelope](manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json).
-  Rise measures 19.8773 V/µs (margin −0.1227 V/µs) and fall measures 11.04 V/µs.
-  Rise meets the floor at 14/15 paired points and
-  [40/45 independent-supply points](sim/opamp-characterization/records/20261011-194651-046fe81-86146b-tran-sr.csv).
-  **Quiescent power** fails only
-  under a zero-tolerance reading of an "≈" row (66.63 µA against 65.0 µA),
-  which is a spec question, not a design verdict (#277). Six more rows are
-  declared gaps: output swing (not expressible in `klt sim`,
-  [klayout-tools#5518](https://github.com/2AMLogic/klayout-tools/issues/5518)),
-  noise (#274), and PSRR, area, offset and CMRR, which are `[TBD]`, OPEN or
-  only proposed in [`spec/target-spec.md`](spec/target-spec.md).
-- **Item 6.** The offset row is OPEN: the target (σ ≤ 0.275 mV, DR-009) is
-  proposed, the measurement (σ ≈ 8.4–8.7 mV) does not meet it, and it was
-  taken on the DR-007 widths, not the current DR-013 netlist.
+- **Slew rate fails on both edges** at SS / −40 °C / 1.62 V in the
+  [paired-grid envelope](manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json),
+  graded at a 20.0 V/µs floor: rise 19.8773 V/µs (14 of 15 corners pass),
+  fall 11.038 V/µs (0 of 15 pass).
+  [DR-016](spec/decision-records/DR-016-slew-rate-tolerance.md) proposes a
+  19.4 V/µs floor, which would not rescue the fall edge.
+- **Quiescent power fails** at 13 of 15 corners under a zero-tolerance reading
+  of an "≈" row (worst 66.63 µA against 65.0 µA).
+  [DR-017](spec/decision-records/DR-017-quiescent-power-tolerance.md) proposes
+  a 63.05–66.95 µA band. It is not ratified.
+- **Output swing fails** in the
+  [dc-swing envelope](manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json),
+  graded natively since klt 0.10.0 (#358): 0.9431 Vpp at SS / −40 °C / 1.62 V
+  against the ratified 1.392 Vpp, the low edge above 0.072 V at 11 of 15
+  corners and the high edge below 1.464 V at 6; 3 corners pass all three
+  bounds. Closing it is design work (#181, #359).
+- **Declared gaps:** noise (thermal floor 32.67–32.69 nV/√Hz at TT / 1.80 V /
+  27 °C against a 30 nV/√Hz target, signoff left open by proposed
+  [DR-018](spec/decision-records/DR-018-noise-graded-quantity.md)); and the
+  four OPEN rows: offset, CMRR, PSRR and area.
 
-Caveat on the met layout items: the PDK's Magic `drc(full)` **fails** on the
-assembled core (`drc_total` 2, `licon.1c`, inherited from the `opamp_comp`
-resistor heads), so the layout is not foundry-DRC-clean. Spec: 13 of 17 rows
-ratified (DR-003); DR-008 through DR-014 are `proposed`.
+**Item 6.** The offset row is OPEN: the target (σ ≤ 0.275 mV, DR-009) is
+proposed, the N = 300 campaign measured σ ≈ 8.4–8.7 mV, and that campaign ran
+on the DR-007 widths, not the current DR-013 netlist.
+
+**Spec.** 13 of 17 rows are ratified (DR-003). Of 21 decision records, five
+are ratified (DR-003 to DR-007), DR-001 is submitted for ratification, and 15
+are `proposed`. Since the last snapshot the PSRR row gained measurements:
+the minimum over 0.1 Hz–1 kHz is 63.57 dB for PSRR+ and 54.90 dB for PSRR−.
+[DR-019](spec/decision-records/DR-019-psrr-target.md) proposes a 70 dB floor
+on the DC proxy (the 0.1 Hz shelf) and none on that window. The DC proxy's
+measured minima are 63.5971 dB and 54.9009 dB. The area row gained a measured
+extent (161.5 µm × 60.56 µm = 9780.44 µm², pin stubs included, the convention
+DR-021 proposes). Both rows stay OPEN.
+
+**Layout caveat.** The PDK's Magic `drc(full)` still fails on the assembled
+core (`drc_total` 2, `licon.1c`, inherited from the `opamp_comp` resistor
+heads), so the layout is not foundry-DRC-clean. Regenerating on klt 0.8.0 was
+measured and rejected under #281
+([`layout/opamp_comp/README.md`](layout/opamp_comp/README.md)). The upstream
+generator fix for the head extension has merged since
+([klayout-tools#6356](https://github.com/2AMLogic/klayout-tools/pull/6356))
+and has not been run on this layout. That test is under Next.
 
 ## Now
 
-Startable today, one PR each. Each was filed as an issue just after this
-file's snapshot: #281, #282, #283 and #284, in the order below.
+Every open pull request is held (`loom:blocked` or `loom:changes-requested`).
+The work in flight is to land these, not to open more.
 
-1. **Clear the Magic resistor-head DRC failure in `opamp_comp`.** The
-   generator gap it was parked on, klayout-tools#3077, is closed upstream.
-   Done when: `layout/opamp_comp/magic-signoff/magic.json` reports zero
-   `drc(full)` errors on a cell regenerated with a klt revision carrying the
-   fix and `compose-cell.py --check` reproduces it; or the cell README names
-   the revision tested and what still fails.
-2. **Reconcile the PSRR row against the committed benches.** PSRR+ and PSRR−
-   records exist (`20261009-073254-e06f2fc`, issue #54) but the spec row
-   still reads `[TBD]`, "not started". Done when: the row cites a 15-corner
-   PSRR record taken on the current netlist with its worst case and binding
-   corner, and a `proposed` decision record states a target, following the
-   CMRR precedent (DR-008). Proposing is not ratifying.
-3. **Bring the integrator view and status prose up to the assembled core.**
-   Largely done by PR #310: `manifests/integrator.json` is populated and
-   `layout/README.md` cites the core. What remains is the root `README.md`
-   sentence "The full-core layout remains pending" — owner-gated by the
-   item-10 hygiene attestation, so it is #307's, not startable from an
-   ordinary PR. Done when: root `README.md` describes the assembled core
-   with the Magic caveat carried, and `python design/bin/integrator_check.py
-   validate` passes.
-4. **Record the measured area and refresh the consumer verdicts.** The Area
-   row reads "no `layout/` exists yet" and the Consumers tables are evaluated
-   at `8b3ec92` (they still quote the pre-resize GBW). DR-004 requires both
-   to be updated in the same pass as the integrator view. Done when: the Area
-   row carries the measured `opamp_core` extent as a measurement (target
-   still OPEN), every verdict cell cites a current record, and
-   `python design/bin/spec_figures_check.py validate` passes.
+1. **Take Loom-managed files out of the item 10 hash inventory** (#268, PR
+   #447). The operator ruled on 2026-12-02: drop `.gitignore` and `CLAUDE.md`
+   from the content-hash inventory, amend DR-014, re-attest once. PR #447 is
+   red and needs the owner's re-attestation. It frees those two files for
+   ordinary edits. `README.md` stays in the inventory, so #307 (under Next)
+   does not ride on it.
+2. **State the toolchain each cited item 5 envelope was produced with** (#488,
+   PR #515). Item 9 pins open_pdks `c6d73a35` and ngspice 42; the eight
+   item 5 envelopes record `f6eeac7d` and ngspice 47. The operator's
+   2026-12-19 ruling keeps PR #515 parked. That hold is separate from
+   PR #504's and is the operator's to release.
+3. **Regrade slew on an in-ICMR step across both PVT grids** (#497, PR #504).
+   The graded step starts below the measured input common-mode low edge at
+   all 15 paired points. DR-016 should not bind a band before this lands.
+   PR #504 is parked on #488, per the 2026-12-21 correction to its park
+   record: the EE reviewer's finding F2 asks for the `f6eeac7d` / ngspice 47
+   results to be shown equivalent to the item 9 pin. Finding F3 was gated on
+   #510, which closed on 2026-12-08, and whether it is resolved is the EE
+   reviewer's to confirm. This is why #488 is ordered ahead of it.
+4. **Correct DR-008's post-layout CMRR reason** (#498, PR #499).
+5. **Refresh the Consumers verdicts to current evidence** (#284, PR #533).
+   The measured-area half landed in PR #304. PR #533 also holds DR-016 and
+   DR-017 for a ruling. #465 (keeping the verdict stamp current) follows it.
 
 ## Next
 
-- **Reassemble `opamp_core` on the corrected compensation block** and
-  re-cite items 2, 3, 4, 7 and 11. Done when `layout/opamp_core/magic-signoff/magic.json`
-  is clean and `klt signoff` reproduces the committed record. After Now 1.
-- **Grade the quiescent-power row.** Done when item 5's `failed_rows` no
-  longer lists `quiescent_power`, or the spec row is corrected to "not met".
-  Blocked on the decision in #277.
-- **Grade the noise row.** Done when the `noise` envelope carries a `limits`
-  pair and a `spec_row` tag. Blocked on the decision in #274.
-- **Grade output swing in the tool.** Done when a swing envelope with limits
-  is cited on item 5. Blocked on klayout-tools#5518.
-- **Offset Monte Carlo on the current netlist, as a `klt yield` report**
-  cited on item 6. Blocked on a ratified offset target (DR-009) and, for the
-  drift conditions, the campaign decision in #196.
+- **Commit a CMRR envelope carrying DR-008's proposed limits on the current
+  DUT, over the 45-point grid, then open DR-008's ratification PR** (#361).
+- **Measure paired offset drift** (#196). The operator approved the PE1-first
+  campaign and its ceilings on 2026-12-06; B2 to B4 are still `NOT_MEASURED`.
+- **Offset Monte Carlo on the current netlist, as a `klt yield` report** cited
+  on item 6. No issue is filed for this yet; it needs a ratified offset target.
+- **Root `README.md` still says the full-core layout is pending** (#307).
+  PR #447 keeps `README.md` in the item 10 hash inventory, so this does not
+  wait on Now 1. It needs its own owner action: the README correction paired
+  with an item 10 re-attestation.
+- **Test a klt revision containing
+  [klayout-tools#6356](https://github.com/2AMLogic/klayout-tools/pull/6356)
+  on the composed `opamp_comp` block and the assembled `opamp_core`.**
+  [klayout-tools#5659](https://github.com/2AMLogic/klayout-tools/issues/5659)
+  closed on 2026-11-17 and #6356 merged on 2026-11-20 with 2.16 µm end heads.
+  Upstream's Magic run of that fix reported no errors on the standalone
+  reproducer. That is not yet a result for this layout: the committed
+  [`magic.json`](layout/opamp_core/magic-signoff/magic.json) still reports
+  `drc_total: 2`. The fix is in klt v0.10.0 and later, which this repo now
+  pins (0.10.9). The layout evidence is updated only after both cells have
+  been re-run. No issue is filed for this yet.
 
 ## Later
 
-- **Close the fall-slew gap.** DR-012 (proposed) carries the signal-dependent
-  sink forward as the only viable output candidate and rules out the tail
-  clamp. Question first: is the sink adopted into the canonical schematic,
-  and at what cost to swing, power and offset? Adoption means a ratified
-  record, a new netlist, a re-run of every item 5 campaign and a new layout.
+- **Close the fall-slew gap.** Three screens are on `main`, none ratified:
+  DR-012 carries a signal-dependent sink forward, DR-015 keeps the canonical
+  input stage, and DR-020 keeps the DR-013 output stage after an AC-coupled
+  candidate measured 7.16 V/µs at SS / −40 °C against the canonical 11.03.
+  #360's fleet screen confirmed the standard slew at all 15 paired points;
+  that candidate's AC sweep and most ICMR-aware points were refused by the
+  fleet and stay open. Adoption of
+  any change means a ratified record, a new netlist, a re-run of every item 5
+  campaign and a new layout.
 - **Close the offset gap.** DR-011 (proposed) finds sizing alone
-  insufficient; the technique study (PR #195) compares trim, chopping,
-  auto-zero and consumer-side correction. Question first: which technique,
-  and does paired drift (#196) make foreground trim viable?
-- **Ratify the four OPEN rows** (offset, CMRR, PSRR, area) so item 5 can
-  reach full row coverage. Question first: each row's target, by decision
-  record.
+  insufficient; #196 measures whether foreground trim is viable.
+- **Ratify the four OPEN rows** (offset DR-009, CMRR DR-008, PSRR DR-019, area
+  DR-021) so item 5 can reach full row coverage. Each ratification is a
+  separate operator-approved PR; merging a proposal is not ratifying it.
+- **Clear the Magic resistor-head failure and reassemble `opamp_core`**, then
+  re-cite items 2, 3, 4, 7 and 11. This follows the Next test of the upstream
+  head fix on both cells.
 
 ## Blocked and waiting
 
-At the snapshot, every open issue was held on an operator decision or was a
-resting tracker: **nothing was dispatchable**. The Now items have since been
-filed as #281-#284 and are not listed below.
-
 | Issue | Waiting on |
 |---|---|
-| #277 | tolerance carried by the "≈" quiescent-power row |
-| #274 | which quantity grades the noise row |
-| #196 | approval and terms for the B2/B3/B4 offset-drift campaign (plan merged in PR #264) |
-| #278 | whether to remove the local ngspice executor from `pvt_sweep.py` |
-| #268 | whether DR-014 drops `.gitignore` and `CLAUDE.md` from the item 10 inventory (signoff is green again, the recurrence is not fixed) |
-| [klayout-tools#5518](https://github.com/2AMLogic/klayout-tools/issues/5518) | a `klt sim` measurement form for output swing |
+| #268 | the owner's item 10 re-attestation in PR #447 |
+| #307 | its own owner action: the `README.md` correction paired with an item 10 re-attestation. PR #447 keeps `README.md` in the inventory, so merging it does not release this |
+| #497 | #488. PR #504 is parked on it for the PDK and simulator equivalence that EE finding F2 asks for, and F3 is the EE reviewer's to confirm. `loom:blocked` and `loom:operator` stay on PR #504 |
+| #488 | the operator's separate hold on PR #515 (ruling of 2026-12-19) |
+| #361, #360 | the recorded hold on [2AMLogic/2am#9353](https://github.com/2AMLogic/2am/issues/9353): rollout verification of the `batch-runner-submit` profile and artifact-broker access. Passing simulation jobs are recorded, and checks of crew worker and role-session coverage remain open |
+| #196 | gate G0: a fresh fleet capacity observation from the operator before the PE1 probe is submitted |
+| DR-016, DR-017 | an operator ruling on the slew and quiescent-power tolerance bands (PR #533) |
 
 ## Not planned
 
 - A 3.3 V I/O-device flavor: not served, per
   [DR-005](spec/decision-records/DR-005-io-flavor-not-served.md).
+- Relaxing a ratified spec row to make a result pass
+  ([`CLAUDE.md`](CLAUDE.md)). A tolerance band is a decision record, ratified
+  on its own.
 - Hand-drawing the resistor heads in place of generator output, which would
   replace the geometry DR-010 rests on.
+
+## Open direction questions
+
+1. Fall slew measures 11.04 V/µs against a ratified ≈ 20 V/µs row, and the
+   two most recent screens (DR-015, DR-020) both propose keeping the canonical
+   design. Is the next step adopting DR-012's signal-dependent sink, screening
+   another candidate, or an operator-ratified change to the slew row?
+2. Fifteen decision records are `proposed`. Which should be put up for
+   ratification first, and may the tolerance bands (DR-016, DR-017) be ratified
+   before the in-ICMR slew regrade (#497) lands?
+3. The in-band thermal noise floor is about 9% above the ratified 30 nV/√Hz
+   target at TT / 27 °C and DR-018 leaves signoff open. Is that row to be
+   closed by a design change or by a spec decision?
+4. Should the offset Monte Carlo be re-run on the current DR-013 netlist
+   before DR-009's target is put up for ratification, or after an offset
+   technique (DR-011) is chosen?
+5. Should root `README.md` stay in the item 10 content-hash inventory, where
+   every edit needs an owner re-attestation (#307), or be taken out so an
+   ordinary PR can edit it? This is a scope decision separate from #268:
+   PR #447 removes only `.gitignore` and `CLAUDE.md`.

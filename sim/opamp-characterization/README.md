@@ -293,13 +293,15 @@ Which card grades which row, and the one case where the bound is restated:
 | `slew_rate` | `sr_rise_v_per_us`, `sr_fall_v_per_us` (`tran_sr`) | `min` 20 V/µs, **both** edges |
 | `input_common_mode_range` | `lo_40db` / `hi_40db` (`icmr`) | `max` 0.888 V / `min` 1.024 V — the window must *contain* the target |
 | `quiescent_power` | `iq_a` (`ac-iq`) | `max` 65.0 µA |
+| `output_swing` | `swing_lo_v`, `swing_hi_v`, `swing_vpp_v` (`dc-swing`, `slope_band`) | `max` 0.072 V / `min` 1.464 V / `min` 1.392 V — the window must *contain* 0.072–1.464 V and span its difference |
 
 `phase_margin_deg`, `iq_a`, `pq_w` and both slew rates are ngspice
 `.meas … param='…'` cards: arithmetic over the `.meas` results declared above
 them, which is how a derived figure of merit gets into the envelope without an
-`expr` (the request deliberately stays `.meas`-only, so it does not depend on
-the fleet runner's klt version understanding newer measurement forms). Two
-details worth knowing before editing them:
+`expr`. Every request stays `.meas`-only except the `dc-swing` request's three
+`slope_band` entries (see "Output swing is graded natively" below), which need
+klt 0.10.0 or later on the runner as well as the client. Two details worth
+knowing before editing them:
 
 - **The slew numerator is read from the circuit, not written as a literal.**
   `SR = 0.6·span/Δt` with `span = 0.4·VDD`, so `0.6·span = 0.24·VDD` is exactly
@@ -332,36 +334,67 @@ details worth knowing before editing them:
   [#277](https://github.com/2AMLogic/sky130-opamp/issues/277). Changing
   `SPEC_IQ_MAX_A` is that ruling's job, not a tuning knob.
 
-**Output swing is deliberately ungraded** by any committed envelope. Its
-ratified rule is the largest contiguous run around mid-supply over which
-`d(vout)/d(vin)` stays in `[0.8, 1.2]` — a waveform reduction no `klt sim`
-measurement form expressed (filed generically as
+**Output swing is graded natively** (issue #358). Its ratified rule is the
+largest contiguous run around mid-supply over which `d(vout)/d(vin)` stays in
+`[0.8, 1.2]`. Until klt 0.10.0 no `klt sim` measurement form expressed it
+(filed generically as
 [klayout-tools#5518](https://github.com/2AMLogic/klayout-tools/issues/5518),
-closed 2026-11-17 by the `measurements[].slope_band` form, **after** release
-v0.9.2). The row is still measured on the full grid: `swing_row()` applies the
-rule to the envelope's waveform artifact and writes `-dc-swing.csv`. Same
-reason the `swing_fixcm` and `tran_sr_icmr` diagnostics reduce waveforms in
-Python.
-
-`--swing-slope-band` (issue #358, opt-in, default off) additionally emits the
-reduction **natively**: three `slope_band` entries (low end / high end /
-difference of the same mid-supply run) tagged `spec_row: output_swing` and
-graded against the ratified row's own numbers (`0.072` / `1.464` / `1.392 Vpp`
-— containment plus span). To keep one request valid across every supply rail,
+closed 2026-11-17, first released in 0.10.0 after v0.9.2), so the row was a
+declared gap. The `dc_swing` request now carries the reduction **natively** as
+three `slope_band` entries (low end / high end / difference of the same
+mid-supply run) tagged `spec_row: output_swing` and graded against the
+ratified row's own numbers (`0.072` / `1.464` / `1.392 Vpp` — containment plus
+span). To keep one request valid across every supply rail,
 `opamp_dc_swing.klt.spice.tmpl` exposes `v(inp_mid) = v(inp) - 0.5*v(vdd)` and
 the entries anchor `x = v(inp_mid)` at `0.0` V — each corner's own active
 `VDD/2`, preserving `d(v(out))/d(v(inp_mid)) == d(v(out))/d(v(inp))` in V/V and
-unchanged `v(out)` outputs. When `--swing-slope-band` is active (or an envelope
-grades `output_swing`), `spec_row_grading` moves `output_swing` out of
-`ungraded_rows` and expects it in `all_graded_rows_present`. Developed against
-a klayout-tools `main` build; a released klt carrying #5518 must exist before
-any committed envelope uses it (the pinned CI client 0.8.0 cannot run the
-form). Cross-checked on all 15 corners of record
-`20261113-150556-60489db-8101bf` (issue #358): native `y_lo`/`y_hi`/`y_span`
-match `swing_row()` to ≤ 2 sweep steps per edge (VDD/360 ≈ 4.5–5.5 mV; the two
-rules grade point-slope vs segment-slope conventions), binding corner
-`ss/-40 °C/1.62 V` at 0.943 Vpp native vs 0.948 Vpp `swing_row()` — the row's
-own recorded expected failure.
+unchanged `v(out)` outputs. klt 0.8.0 and 0.9.2 refuse such a request at
+validation, and the runner does the reduction, so both sides of a submit need
+0.10.0 or later: the CI pin is 0.10.9 and the fleet's published `sim` runner
+is 0.10.0. `swing_row()` still reduces the downloaded waveform into
+`-dc-swing.csv`, unchanged, as the independent reading the native one is
+checked against; the `swing_fixcm` and `tran_sr_icmr` diagnostics reduce
+waveforms in Python as they always did.
+
+**Graded result.** The cited envelope is campaign record
+[`20261223-184343-56ebede1-329804`](records/20261223-184343-56ebede1-329804.json)
+([`…-dc-swing.klt.json`](../../manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json)):
+the same DUT snapshot as the eight envelopes above (`sha256:e954d17d…`), one
+batch job `klt-sim-97e9e8848b7a` (`runner_compatibility: match`, runner klt
+0.10.0 and client 0.10.9, `slope_band` in the runner's `supported` request
+features, ngspice 47 on open_pdks `f6eeac7d`). The row **fails**: 3 of 15
+corners pass and 12 fail, with no errored corner.
+
+| Bound | Worst | Corner | Margin | Corners failing |
+|---|---|---|---|---|
+| `swing_lo_v` ≤ 0.072 V | 0.27628 V | FS / −40 °C / 1.80 V | −0.2043 V | 12 (all but TT, FF and SF at 125 °C) |
+| `swing_hi_v` ≥ 1.464 V | 1.20295 V | SS / −40 °C / 1.62 V | −0.2611 V | 6 |
+| `swing_vpp_v` ≥ 1.392 V | 0.94312 V | SS / −40 °C / 1.62 V | −0.4489 V | 6 |
+
+The ratified row's own binding corner, SS / −40 °C / 1.62 V, is where the span
+binds: 0.943 Vpp against 1.392 Vpp. The low-edge containment bound is the one
+most corners miss — nominal TT / 27 °C tracks down only to 0.0999 V against
+0.072 V — so `klt signoff`'s per-row table, which picks the binding
+measurement by *relative* margin, quotes `swing_lo_v` at FS / −40 °C
+(relative margin −2.84), while the record's `spec_row_grading` block, which
+picks by absolute margin, quotes `swing_vpp_v` at SS / −40 °C. Both readings
+are in the signoff record; neither bound was tuned. Closing the miss is design
+work (#181, #359), not a limit change.
+
+**Native against `swing_row()`.** The two rules read one sweep by different
+conventions (klt: central-difference slopes at the sweep points, edges at the
+outermost in-band points; `swing_row()`: forward-difference slopes of the
+segments), so they cannot agree at the `param=` cards' print-precision
+tolerance. The record's `spec_row_grading.swing_convention` block states each
+corner's difference in sweep steps (VDD/360) against
+`SWING_CONVENTION_TOL_STEPS = 2`: on all 15 corners the native run lies
+inside `swing_row()`'s, by at most 1.199 steps on either edge (`at: ss/27C`)
+and 1.996 steps in span (`span_at: fs/125C`), `agrees: true`. Both native
+edges end in the band at every corner, never at a sweep end. The campaign's
+`-dc-swing.csv` reproduces campaign record
+`20261113-150556-60489db-8101bf` bit-for-bit at all 15 corners (same DUT,
+same fleet toolchain, request identical apart from the measurements), which is
+also where Phase A's offline cross-check of the same native values comes from.
 
 Each record carries a `spec_row_grading` block: per row, the bound, the worst
 value with **its** corner, the binding measurement, and a cross-check of every
@@ -369,7 +402,10 @@ value with **its** corner, the binding measurement, and a cross-check of every
 response (`klt_vs_python_agrees`). Agreement is relative
 (`KLT_VS_PYTHON_REL_TOL = 1e-3`) because both paths consume the same
 6-significant-figure `.meas` output and the slew cards divide a difference of
-two such times; a real disagreement is orders of magnitude larger.
+two such times; a real disagreement is orders of magnitude larger. The native
+swing is checked apart from those cards, in sweep steps
+(`spec_row_grading.swing_convention`), because its rule differs from
+`swing_row()`'s by construction.
 
 `--export-envelopes DIR` writes each response envelope into `DIR`
 (append-only, committed) instead of the git-ignored stage, for the campaign
@@ -377,7 +413,84 @@ whose envelopes a manifest cites. An exported envelope is never also handed to
 the artifact store — committing bytes the store already holds is what
 `sim/lib/check_artifact_manifests.py` refuses. The item-5 campaign of record is
 `records/20261113-150556-60489db-8101bf.json`, with its eight cited
-envelopes under `manifests/envelopes/`; see `manifests/README.md` item 5.
+envelopes under `manifests/envelopes/`; output swing is cited from the
+dc-swing envelope of `records/20261223-184343-56ebede1-329804.json`, the ninth.
+See `manifests/README.md` item 5.
+
+#### CMRR against DR-008's proposed floor (issue #361)
+
+The `cmrr` request ends with two ngspice `param=` cards, `cmrr_1hz_db` and
+`cmrr_1khz_db`, each `adm_<spot>_db - acm_<spot>_db` read from the same AC
+solve of the two-instance deck. They carry `limits.min` 50 dB
+(`SPEC_CMRR_MIN_DB`) and `spec_row: cmrr`; the component gains, the other five
+spots and GBW stay ungraded. That floor is DR-008's **proposed** target, not a
+ratified one: `cmrr` stays in `ITEM5_UNGRADED_ROWS` and `"ratified": false`
+in the block manifest until DR-008's separate ratification act, and the
+manifest does not cite these envelopes on item 5 (a citation naming a `gap`
+row grades `invalid_evidence`). `spec_row_grading` cross-checks both cards
+against the CSV's Python `Adm - Acm` per (process, temperature, supply,
+common-mode bias).
+
+**Envelope campaign**: record
+[`20261223-182940-d9e5d466-9f43a0`](records/20261223-182940-d9e5d466-9f43a0.json)
+— `--analyses cmrr --backend batch --supply-mode cartesian --export-envelopes
+manifests/envelopes`, two batch requests of 45 units (TT/FF/SS/SF/FS ×
+−40/27/125 °C × 1.62/1.80/1.98 V), one per DC common-mode point, **90 / 90
+units passed**, on the canonical DR-013 DUT snapshot (`sha256:e954d17d…`, the
+DUT of the item-5 campaign of record). The client was pinned to the fleet
+image's runner (`KLT_CMD='uvx --from klayout-tools==0.10.0 klt'`):
+`runner_compatibility: match`, klt 0.10.0 on both sides, fleet ngspice 47 and
+open_pdks `f6eeac7d` on image `ami-001472b34c8e75632` — the November item-5
+toolchain's engine and models under a newer runner, not the item 9 pin
+(#488). Envelopes:
+[`…-cmrr-mid.klt.json`](../../manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-mid.klt.json)
+(job `klt-sim-8ac55b8c0d87`) and
+[`…-cmrr-window.klt.json`](../../manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json)
+(job `klt-sim-7875c16b43e0`).
+
+| CM point | Minimum at 1 Hz | Minimum at 1 kHz | Units ≥ 50 dB | Units ≥ 60 dB (stretch) |
+|---|---|---|---|---|
+| 0.5·VDD | 51.3675 dB @ FS / −40 °C / 1.62 V | **51.3674 dB @ FS / −40 °C / 1.62 V** | 45 / 45 | 39 / 45 |
+| 0.956 V | 62.1666 dB @ SF / −40 °C / 1.62 V | **62.1665 dB @ SF / −40 °C / 1.62 V** | 45 / 45 | 45 / 45 |
+
+- **Every graded value is at or above the proposed floor**, at both spots and
+  both biases: 180 values (45 tuples × 2 biases × 2 spots), smallest margin
+  **+1.3674 dB** at mid-rail FS / −40 °C / 1.62 V, 1 kHz. Each tuple carries
+  exactly one result per spot; the envelope's `param=` values equal the CSV's
+  `Adm − Acm` to within 1e-4 dB (the 6-significant-figure print floor), and the
+  record's own `klt_vs_python` check agrees at 90 points per spot (worst 1.9e-6
+  relative).
+- **The stretch (≥ 60 dB) is unmet at 6 of 45 mid-rail points, all at
+  1.62 V**: TT / −40 °C 59.71 dB, SS / −40 °C 55.11 dB, SS / 27 °C 58.40 dB,
+  FS / −40 °C 51.37 dB, FS / 27 °C 54.73 dB and FS / 125 °C 56.81 dB. Every
+  window-centre point is at or above 60 dB (best 97.79 dB; mid-rail best
+  77.47 dB).
+- **CMRR is flat across the proposed band**: |1 Hz − 1 kHz| ≤ 0.0001 dB at all
+  90 bias-tuples, so the 1 kHz minimum is the lower one by a print digit.
+- **The values are those of the ungraded Cartesian record**: at both spots the
+  90 bias-tuples equal `20261011-200341-046fe81-f7ce78` to every printed digit
+  (that record ran the fleet's ngspice-46 under runner klt 0.5.0). The graded
+  minima are therefore the 51.37 dB and 62.17 dB that record already reported,
+  now carried by envelopes that grade them.
+- **The row stays a declared gap.** This is nominal-device, schematic (R+C
+  typical, pre-layout) CMRR against a proposed target: the corner grid does
+  not model mismatch, and post-layout CMRR is unmeasured. Both are disclosures
+  for DR-008's ratification, not results of this campaign.
+
+Getting the campaign onto the fleet took four attempts. The first was
+refused by the fleet's shared vCPU budget before any unit ran and is recorded
+as such ([`20261223-173826-7b824fd8-70e07c`](records/20261223-173826-7b824fd8-70e07c.json);
+both staged jobs cancelled). The next two are not committed: one lost a
+request to the dispatch host's credential blip (2am#9953) and had the other
+refused capacity, the other ran the window-centre request (job
+`klt-sim-7092dd24ac2e`, identical values) and lost the mid-rail one to the
+blip — a record with one failed request does not satisfy the committed-record
+shape test, and the earlier one's revision stamp was taken after HEAD had
+moved. Both failure modes are now retried by
+`_timed_klt_submit`: a capacity refusal (`is_capacity_refusal`, the shared vCPU
+budget as well as the concurrency cap) and a blip before any launch
+(`is_prelaunch_credential_blip`, guarded by the absence of klt's
+`batch-receipt.json`, so an accepted launch is never submitted twice).
 
 ### PSRR and noise benches (issue #54)
 
@@ -840,7 +953,10 @@ amplifier is in its linear region; wherever the local slope
 `d(v(out))/d(v(inp))` falls outside `[0.8, 1.2]`, some device has left
 saturation. `bin/pvt_sweep.py` walks outward from the point nearest
 mid-supply and reports the largest contiguous unity-slope run's `v(out)`
-bounds as the output swing. **Stated limitation, not hidden**: this is a
+bounds as the output swing; since klt 0.10.0 the same request also reduces
+that run natively (`measurements[].slope_band`), which is the reading the
+signoff manifest cites (see "Output swing is graded natively"). **Stated
+limitation, not hidden**: this is a
 combined output-swing/closed-loop-compliance measurement (both the input
 pair's own valid common-mode range and the output stage's own saturation
 headroom can bound it — whichever binds first). It is **not** an independent
@@ -1675,7 +1791,8 @@ re-reading of archived data, not a new simulation. 1 MHz CMRR should not be
 treated as flat relative to 1 Hz.
 
 [`DR-008`](../../spec/decision-records/DR-008-cmrr-target.md) proposes a CMRR
-target of >= 50 dB over DC - 1 kHz only, partly for this reason. DR-008 is
+target of >= 50 dB at the 1 Hz and 1 kHz spot frequencies, partly for this
+reason. DR-008 is
 **proposed, not ratified**: the CMRR row in `spec/target-spec.md` stays OPEN until
 a separate ratification PR, so no ratified CMRR target exists yet.
 

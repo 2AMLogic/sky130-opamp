@@ -18,8 +18,9 @@ the resistor heads, see `opamp_comp/README.md`).**
 klt DRC clean, klt LVS match against the whole `opamp_core` netlist, negative
 control mismatches, `--check` reproduces it. The PDK's Magic `drc(full)` of
 the assembled core **fails**: it inherits the unfixed `opamp_comp` resistor-head
-finding (`drc_total` 2, `licon.1c`), and netgen's pin lists differ because Magic
-exports the internal labelled nets as ports (devices and nets match uniquely);
+finding (`drc_total` 2, `licon.1c`); netgen matches the Magic extraction with
+equivalent pin lists, because `magic-signoff.py` promotes only the six declared
+`lvs.pins` to ports (#540; devices and nets match uniquely);
 see `opamp_core/README.md`. It is not foundry-DRC-clean. The assembled core
 is cited: `manifests/sky130-opamp.json` holds five `layout/opamp_core/`
 evidence citations (`extract.json`, `drc.json` and `lvs.json` for T1 items
@@ -79,6 +80,21 @@ python3 layout/bin/magic-signoff.py layout/<cell>/cell.json                 # se
 - `magic-signoff.py` checks the committed GDS with the PDK's own Magic
   `drc(full)` deck and netgen LVS. This is needed because klt's curated deck
   has no implant, `npc` or poly-endcap rules (see `opamp_stage1/README.md`).
+  Before flattening it reads the original GDS top-cell TEXT elements and
+  checks every declared `pins` endpoint at its placed coordinates and layer
+  from `compose.response.json`. A missing or wrong pad label fails signoff,
+  with the expected location and actual label names in
+  `magic.json`'s `boundary_label_errors`, even if a routing or child-cell
+  label supplies the correct net name. Before extraction it promotes exactly
+  the cell's `lvs.pins` labels to Magic ports by name
+  (`port <pin> make <index>`); other labels keep naming their nets (#540).
+  `--negative-control PIN=WRONG` changes the name promoted to a port, testing
+  netgen's independent pin comparison on the original, correctly labelled GDS.
+  It requires valid pad labels, a unique topology match, an explicit pin-list
+  mismatch for the compared cells, and all required Magic device types. If
+  netgen omits its pin verdict, `pins_matched` is `null` in `magic.json`
+  and the check fails. Control evidence goes to
+  `<cell>/magic-signoff/negative-control/` only.
 
 ### The LVS reference comes from the design netlist
 
@@ -168,7 +184,7 @@ given `--allow-unpinned`. The klt pin is newer than the sibling's
 provisions, and the evidence was produced and re-checked on it.
 
 This pin is an untagged source commit, and so is deliberately **not** the
-`klayout-tools==0.8.0` release `.github/workflows/signoff.yml` pins. Issue
+`klayout-tools==0.10.9` release `.github/workflows/signoff.yml` pins. Issue
 #281 regenerated `opamp_comp/` on `v0.8.0` and measured it: every klt-level
 gate passed, but the PDK's Magic `drc(full)` went from 2 errors to 7, so the
 bump was rejected and the divergence kept. CI never re-derives `layout/`

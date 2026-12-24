@@ -1,0 +1,1307 @@
+{
+  "record_id": "20261223-173018-18555ca5-713e54",
+  "timestamp": "2026-12-23T18:49:53.878095+00:00",
+  "git": {
+    "sha": "18555ca5-dirty"
+  },
+  "dut": {
+    "source_path": "design/netlist/opamp_core.spice",
+    "snapshot_path": "sim/opamp-characterization/netlist-snapshots/20261223-173018-18555ca5-713e54/opamp_core.spice",
+    "sha256": "sha256:e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+  },
+  "experiment": {
+    "slug": "opamp-characterization",
+    "title": "opamp_core PVT-corner open-loop AC / slew-rate / output-swing bench",
+    "claim": "Op-amp-level (not bare-device) closed-loop/open-loop AC and transient measurements of design/netlist/opamp_core.spice against DR-002's schematic-level sizing estimates, over the confirmed 5-corner MOS grid at -40/27/125 C."
+  },
+  "matrix": {
+    "corners": [
+      "tt",
+      "ff",
+      "ss",
+      "sf",
+      "fs"
+    ],
+    "temps_c": [
+      -40.0,
+      27.0,
+      125.0
+    ],
+    "analyses": [
+      "ac",
+      "tran_sr",
+      "dc_swing",
+      "icmr",
+      "tran_sr_icmr"
+    ],
+    "vdd_by_corner": {
+      "tt": 1.8,
+      "ff": 1.98,
+      "ss": 1.62,
+      "sf": 1.8,
+      "fs": 1.8
+    },
+    "cl_f": "2p",
+    "ibias_a": "5u",
+    "supply_mode": "paired",
+    "supplies_v": [
+      1.62,
+      1.8,
+      1.98
+    ],
+    "expected_tuples": [
+      {
+        "corner": "tt",
+        "temp_c": -40.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "tt",
+        "temp_c": 27.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "tt",
+        "temp_c": 125.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "ff",
+        "temp_c": -40.0,
+        "vdd_v": 1.98
+      },
+      {
+        "corner": "ff",
+        "temp_c": 27.0,
+        "vdd_v": 1.98
+      },
+      {
+        "corner": "ff",
+        "temp_c": 125.0,
+        "vdd_v": 1.98
+      },
+      {
+        "corner": "ss",
+        "temp_c": -40.0,
+        "vdd_v": 1.62
+      },
+      {
+        "corner": "ss",
+        "temp_c": 27.0,
+        "vdd_v": 1.62
+      },
+      {
+        "corner": "ss",
+        "temp_c": 125.0,
+        "vdd_v": 1.62
+      },
+      {
+        "corner": "sf",
+        "temp_c": -40.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "sf",
+        "temp_c": 27.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "sf",
+        "temp_c": 125.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "fs",
+        "temp_c": -40.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "fs",
+        "temp_c": 27.0,
+        "vdd_v": 1.8
+      },
+      {
+        "corner": "fs",
+        "temp_c": 125.0,
+        "vdd_v": 1.8
+      }
+    ],
+    "n_expected_tuples_per_analysis": 15,
+    "n_runs": 75,
+    "n_failed": 13,
+    "execution": {
+      "klt_analyses": [
+        "ac",
+        "tran_sr",
+        "dc_swing",
+        "icmr",
+        "tran_sr_icmr"
+      ],
+      "local_ngspice_analyses": [],
+      "fleet_flag": true,
+      "backend": "batch",
+      "solver_settings": {
+        "policy": "DR-006",
+        "option_scale": "1u",
+        "reltol": "default",
+        "abstol": "default",
+        "vntol": "default",
+        "overrides": "none"
+      }
+    },
+    "klt_backend": "batch",
+    "icmr_cmrr_floors_db": {
+      "40db": 40.0,
+      "30db": 30.0,
+      "50db": 50.0
+    },
+    "icmr_dv_v": 0.01,
+    "icmr_vstep_v": 0.005,
+    "target_icmr_v": [
+      0.888,
+      1.024
+    ],
+    "consumer_sense_v": 0.73,
+    "cmrr_cm_points": {
+      "mid": "0.5*v(vdd)",
+      "window": "0.956"
+    },
+    "tran_sr_icmr": {
+      "guard_v": 0.05,
+      "min_span_v": 0.2,
+      "stimulus": "standard 0.3..0.7*VDD intersected with [ICMR_low+guard, ICMR_high-guard] of the same point",
+      "end_margin_s": 1e-08,
+      "timing": {
+        "delay_s": 2e-07,
+        "edge_s": 1e-09,
+        "pw_s": 1e-06,
+        "stop_s": 2.2e-06
+      },
+      "reach_tol": 0.1,
+      "settle_tol": 0.01,
+      "rate_window_s": 6e-09,
+      "plateau_frac_of_peak": 0.9,
+      "slew_limited_min_fraction": 0.4,
+      "linear_max_fraction": 0.15,
+      "tail_vds_loss_v": 0.1,
+      "pair_vds_loss_v": 0.1,
+      "gain_ratio": 1.1,
+      "same_band_ratio": 0.9,
+      "solver_settings": {
+        "policy": "DR-006",
+        "option_scale": "1u",
+        "reltol": "default",
+        "abstol": "default",
+        "vntol": "default",
+        "overrides": "none"
+      }
+    }
+  },
+  "pdk": {
+    "variant": "sky130A",
+    "root": "/home/ubuntu/.volare",
+    "installed_commit": "c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+    "pinned_commit": "c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+    "matches_pin": true,
+    "rc_corner": "typical"
+  },
+  "tools": {
+    "ngspice": "not invoked (klt/fleet execution)",
+    "python": "3.12.3",
+    "platform": "Linux 7.0.0-1018-aws x86_64",
+    "klt": "klt 0.10.11.dev670+ge2af956e0845",
+    "klt_cmd": "klt"
+  },
+  "klt_jobs": [
+    {
+      "tag": "ac-iq",
+      "backend": "batch",
+      "status": "fail",
+      "corner_count": 15,
+      "wall_s": 702.3,
+      "remote": {
+        "provider": "aws-batch-fleet",
+        "job_id": "klt-sim-f1527d49f183",
+        "capacity": "spot",
+        "image_profile": "sim",
+        "region": "us-east-1",
+        "instance_type": "c7i.4xlarge",
+        "lifecycle": "spot",
+        "spot": true,
+        "state": "failed",
+        "exit_code": "3",
+        "concurrency": "1",
+        "physical_cores": "8",
+        "elapsed_seconds": 34,
+        "client_submitted_at": "2026-12-23T17:30:20.154506Z",
+        "client_launched_at": "2026-12-23T17:40:56.804123Z",
+        "client_status_terminal_at": "2026-12-23T17:41:59.334638Z",
+        "client_collected_at": "2026-12-23T17:42:00.505631Z",
+        "capacity_wait": {
+          "requested_s": 600.0,
+          "source": "request",
+          "waited_s": 521.865,
+          "attempts": 5
+        },
+        "requested_max_workers": null,
+        "worker_max_workers": 8,
+        "runner_netlist_closure": [
+          {
+            "sha256": "6fd9c6846571b515abb536a2461d2c55b810d2cabde2a1b3c95822bd5ef815dc"
+          },
+          {
+            "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+          }
+        ],
+        "netlist_closure_verified_by": "worker",
+        "runner_klt_version": "0.10.0",
+        "client_klt_version": "0.10.11.dev670+ge2af956e0845",
+        "runner_compatibility": "match",
+        "worker_environment": {
+          "capture": "ok",
+          "simulator": {
+            "requested_binary": "ngspice",
+            "binary_source": "PATH",
+            "selected_path": "/usr/local/bin/ngspice",
+            "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+            "version_probe": "ok",
+            "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+          },
+          "pdk": {
+            "variant": "sky130A",
+            "root": "/opt/pdk",
+            "stamp_scheme": "sources-sha256",
+            "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+            "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "models_staged": false,
+            "stamp_scope": "executed",
+            "install": null,
+            "store_layout": "flat"
+          },
+          "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+          "omp_num_threads": null,
+          "image_manifest": null,
+          "model_inputs": null,
+          "model_inputs_closure": null,
+          "diagnostics": [],
+          "pdk_stamp_comparison": {
+            "status": "match"
+          },
+          "ngspice_init": {
+            "source": "thread_pin",
+            "lines": [
+              "set num_threads=1"
+            ],
+            "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+          },
+          "threads_per_worker": 1,
+          "engine_build_comparison": {
+            "status": "mismatch",
+            "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+            "digest": "mismatch"
+          }
+        },
+        "runner_model_inputs": null,
+        "exit_reason": {
+          "exit_code": 3,
+          "report_status": "fail",
+          "nothing_checked": false,
+          "nothing_checked_reasons": [],
+          "message": "klt sim exited 3 (a corner or measurement failed): aggregate status 'fail'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+          "units": {
+            "total": 15,
+            "by_status": {
+              "fail": 13,
+              "pass": 2
+            },
+            "first_not_passed": [
+              {
+                "corner_id": "tt/1.800V/-40C",
+                "status": "fail",
+                "code": null,
+                "message": null
+              },
+              {
+                "corner_id": "tt/1.800V/27C",
+                "status": "fail",
+                "code": "nonconvergence",
+                "message": "Warning: Dynamic gmin stepping failed"
+              },
+              {
+                "corner_id": "tt/1.800V/125C",
+                "status": "fail",
+                "code": "nonconvergence",
+                "message": "Warning: Dynamic gmin stepping failed"
+              },
+              {
+                "corner_id": "ff/1.980V/-40C",
+                "status": "fail",
+                "code": "nonconvergence",
+                "message": "Warning: Dynamic gmin stepping failed"
+              },
+              {
+                "corner_id": "ff/1.980V/27C",
+                "status": "fail",
+                "code": "nonconvergence",
+                "message": "Warning: Dynamic gmin stepping failed"
+              }
+            ]
+          }
+        },
+        "runner_models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+        "runner_corner_section_libs": null,
+        "runner_osdi_preload": null,
+        "job_ceiling": {
+          "basis": "conservative_serial_bound",
+          "unit_count": 15,
+          "job_unit_count": 15,
+          "per_unit_timeout_s": 1200,
+          "overhead_s": 120.0,
+          "job_bound_s": 18120.0,
+          "max_job_seconds": 3600.0,
+          "max_job_seconds_source": "fleet_config",
+          "exceeds_ceiling": true,
+          "check": "warn",
+          "max_units_per_job": 2,
+          "recommended_hosts": 8,
+          "warning": "batch job bound 18120s (options.timeout_s 1200s x 15 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and units without completion records are reported batch_job_timeout. Set request.remote.hosts to at least 8 to run one job per shard of at most 2 units, each within the ceiling",
+          "image_profile": "sim"
+        },
+        "models_lib_comparison": {
+          "status": "match"
+        }
+      },
+      "diagnostic_counts": {
+        "by_code": {
+          "nonconvergence": 12,
+          "dc_homotopy_recovery": 12
+        },
+        "by_severity": {
+          "warning": 12,
+          "info": 12
+        },
+        "corners_with_diagnostics": 12
+      },
+      "request": "sim/opamp-characterization/netlist-snapshots/20261223-173018-18555ca5-713e54/ac-iq-request.json",
+      "response": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-713e54/klt-ac-iq-response.json"
+    },
+    {
+      "tag": "tran-sr",
+      "backend": "batch",
+      "status": "fail",
+      "corner_count": 15,
+      "wall_s": 109.0,
+      "remote": {
+        "provider": "aws-batch-fleet",
+        "job_id": "klt-sim-c8ea3e0d6ff4",
+        "capacity": "spot",
+        "image_profile": "sim",
+        "region": "us-east-1",
+        "instance_type": "m6i.4xlarge",
+        "lifecycle": "spot",
+        "spot": true,
+        "state": "failed",
+        "exit_code": "3",
+        "concurrency": "1",
+        "physical_cores": "8",
+        "elapsed_seconds": 39,
+        "client_submitted_at": "2026-12-23T17:37:43.490667Z",
+        "client_launched_at": "2026-12-23T17:38:27.551001Z",
+        "client_status_terminal_at": "2026-12-23T17:39:29.842630Z",
+        "client_collected_at": "2026-12-23T17:39:30.864764Z",
+        "capacity_wait": {
+          "requested_s": 600.0,
+          "source": "request",
+          "waited_s": 0.0,
+          "attempts": 0
+        },
+        "requested_max_workers": null,
+        "worker_max_workers": 8,
+        "runner_netlist_closure": [
+          {
+            "sha256": "63c40d90cae4a995e593fa703da970ed971b84d2562b43e3e8d2bde34396f98e"
+          },
+          {
+            "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+          }
+        ],
+        "netlist_closure_verified_by": "worker",
+        "runner_klt_version": "0.10.0",
+        "client_klt_version": "0.10.11.dev670+ge2af956e0845",
+        "runner_compatibility": "match",
+        "worker_environment": {
+          "capture": "ok",
+          "simulator": {
+            "requested_binary": "ngspice",
+            "binary_source": "PATH",
+            "selected_path": "/usr/local/bin/ngspice",
+            "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+            "version_probe": "ok",
+            "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+          },
+          "pdk": {
+            "variant": "sky130A",
+            "root": "/opt/pdk",
+            "stamp_scheme": "sources-sha256",
+            "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+            "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "models_staged": false,
+            "stamp_scope": "executed",
+            "install": null,
+            "store_layout": "flat"
+          },
+          "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+          "omp_num_threads": null,
+          "image_manifest": null,
+          "model_inputs": null,
+          "model_inputs_closure": null,
+          "diagnostics": [],
+          "pdk_stamp_comparison": {
+            "status": "match"
+          },
+          "ngspice_init": {
+            "source": "thread_pin",
+            "lines": [
+              "set num_threads=1"
+            ],
+            "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+          },
+          "threads_per_worker": 1,
+          "engine_build_comparison": {
+            "status": "mismatch",
+            "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+            "digest": "mismatch"
+          }
+        },
+        "runner_model_inputs": null,
+        "exit_reason": {
+          "exit_code": 3,
+          "report_status": "fail",
+          "nothing_checked": false,
+          "nothing_checked_reasons": [],
+          "message": "klt sim exited 3 (a corner or measurement failed): aggregate status 'fail'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+          "units": {
+            "total": 15,
+            "by_status": {
+              "fail": 15
+            },
+            "first_not_passed": [
+              {
+                "corner_id": "tt/1.800V/-40C",
+                "status": "fail",
+                "code": null,
+                "message": null
+              },
+              {
+                "corner_id": "tt/1.800V/27C",
+                "status": "fail",
+                "code": "dc_homotopy_recovery",
+                "message": "DC operating point recovered via dynamic gmin stepping"
+              },
+              {
+                "corner_id": "tt/1.800V/125C",
+                "status": "fail",
+                "code": "dc_homotopy_recovery",
+                "message": "DC operating point recovered via dynamic gmin stepping"
+              },
+              {
+                "corner_id": "ff/1.980V/-40C",
+                "status": "fail",
+                "code": "dc_homotopy_recovery",
+                "message": "DC operating point recovered via dynamic gmin stepping"
+              },
+              {
+                "corner_id": "ff/1.980V/27C",
+                "status": "fail",
+                "code": "dc_homotopy_recovery",
+                "message": "DC operating point recovered via dynamic gmin stepping"
+              }
+            ]
+          }
+        },
+        "runner_models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+        "runner_corner_section_libs": null,
+        "runner_osdi_preload": null,
+        "job_ceiling": {
+          "basis": "conservative_serial_bound",
+          "unit_count": 15,
+          "job_unit_count": 15,
+          "per_unit_timeout_s": 1200,
+          "overhead_s": 120.0,
+          "job_bound_s": 18120.0,
+          "max_job_seconds": 3600.0,
+          "max_job_seconds_source": "fleet_config",
+          "exceeds_ceiling": true,
+          "check": "warn",
+          "max_units_per_job": 2,
+          "recommended_hosts": 8,
+          "warning": "batch job bound 18120s (options.timeout_s 1200s x 15 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and units without completion records are reported batch_job_timeout. Set request.remote.hosts to at least 8 to run one job per shard of at most 2 units, each within the ceiling",
+          "image_profile": "sim"
+        },
+        "models_lib_comparison": {
+          "status": "match"
+        }
+      },
+      "diagnostic_counts": {
+        "by_code": {
+          "dc_homotopy_recovery": 13
+        },
+        "by_severity": {
+          "info": 13
+        },
+        "corners_with_diagnostics": 13
+      },
+      "request": "sim/opamp-characterization/netlist-snapshots/20261223-173018-18555ca5-713e54/tran-sr-request.json",
+      "response": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-713e54/klt-tran-sr-response.json"
+    },
+    {
+      "tag": "dc-swing",
+      "backend": "batch",
+      "status": "pass",
+      "corner_count": 15,
+      "wall_s": 141.4,
+      "remote": {
+        "provider": "aws-batch-fleet",
+        "job_id": "klt-sim-90ed9c53e95b",
+        "capacity": "spot",
+        "image_profile": "sim",
+        "region": "us-east-1",
+        "instance_type": "c7i.4xlarge",
+        "lifecycle": "spot",
+        "spot": true,
+        "state": "done",
+        "exit_code": "0",
+        "concurrency": "1",
+        "physical_cores": "8",
+        "elapsed_seconds": 71,
+        "client_submitted_at": "2026-12-23T17:39:32.537093Z",
+        "client_launched_at": "2026-12-23T17:40:18.172099Z",
+        "client_status_terminal_at": "2026-12-23T17:41:51.166000Z",
+        "client_collected_at": "2026-12-23T17:41:52.210548Z",
+        "capacity_wait": {
+          "requested_s": 600.0,
+          "source": "request",
+          "waited_s": 0.0,
+          "attempts": 0
+        },
+        "requested_max_workers": null,
+        "worker_max_workers": 8,
+        "runner_netlist_closure": [
+          {
+            "sha256": "563b2969f053009b8b03d71eed9c51fe4436ceebbddbfe109f5a27d2e8709510"
+          },
+          {
+            "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+          }
+        ],
+        "netlist_closure_verified_by": "worker",
+        "runner_klt_version": "0.10.0",
+        "client_klt_version": "0.10.11.dev670+ge2af956e0845",
+        "runner_compatibility": "match",
+        "worker_environment": {
+          "capture": "ok",
+          "simulator": {
+            "requested_binary": "ngspice",
+            "binary_source": "PATH",
+            "selected_path": "/usr/local/bin/ngspice",
+            "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+            "version_probe": "ok",
+            "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+          },
+          "pdk": {
+            "variant": "sky130A",
+            "root": "/opt/pdk",
+            "stamp_scheme": "sources-sha256",
+            "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+            "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "models_staged": false,
+            "stamp_scope": "executed",
+            "install": null,
+            "store_layout": "flat"
+          },
+          "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+          "omp_num_threads": null,
+          "image_manifest": null,
+          "model_inputs": null,
+          "model_inputs_closure": null,
+          "diagnostics": [],
+          "pdk_stamp_comparison": {
+            "status": "match"
+          },
+          "ngspice_init": {
+            "source": "thread_pin",
+            "lines": [
+              "set num_threads=1"
+            ],
+            "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+          },
+          "threads_per_worker": 1,
+          "engine_build_comparison": {
+            "status": "mismatch",
+            "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+            "digest": "mismatch"
+          }
+        },
+        "runner_model_inputs": null,
+        "runner_models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+        "runner_corner_section_libs": null,
+        "runner_osdi_preload": null,
+        "job_ceiling": {
+          "basis": "conservative_serial_bound",
+          "unit_count": 15,
+          "job_unit_count": 15,
+          "per_unit_timeout_s": 1200,
+          "overhead_s": 120.0,
+          "job_bound_s": 18120.0,
+          "max_job_seconds": 3600.0,
+          "max_job_seconds_source": "fleet_config",
+          "exceeds_ceiling": true,
+          "check": "warn",
+          "max_units_per_job": 2,
+          "recommended_hosts": 8,
+          "warning": "batch job bound 18120s (options.timeout_s 1200s x 15 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and units without completion records are reported batch_job_timeout. Set request.remote.hosts to at least 8 to run one job per shard of at most 2 units, each within the ceiling",
+          "image_profile": "sim"
+        },
+        "models_lib_comparison": {
+          "status": "match"
+        }
+      },
+      "diagnostic_counts": {
+        "by_code": {
+          "nonconvergence": 3
+        },
+        "by_severity": {
+          "warning": 3
+        },
+        "corners_with_diagnostics": 3
+      },
+      "request": "sim/opamp-characterization/netlist-snapshots/20261223-173018-18555ca5-713e54/dc-swing-request.json",
+      "response": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-713e54/klt-dc-swing-response.json"
+    },
+    {
+      "tag": "icmr-ff",
+      "backend": "batch",
+      "status": "pass",
+      "corner_count": 3,
+      "wall_s": 308.9,
+      "remote": {
+        "provider": "aws-batch-fleet",
+        "job_id": "klt-sim-ed044a278325",
+        "capacity": "spot",
+        "image_profile": "sim",
+        "region": "us-east-1",
+        "instance_type": "c7i.4xlarge",
+        "lifecycle": "spot",
+        "spot": true,
+        "state": "done",
+        "exit_code": "0",
+        "concurrency": "1",
+        "physical_cores": "8",
+        "elapsed_seconds": 64,
+        "client_submitted_at": "2026-12-23T17:42:02.333477Z",
+        "client_launched_at": "2026-12-23T17:45:34.859250Z",
+        "client_status_terminal_at": "2026-12-23T17:47:08.462459Z",
+        "client_collected_at": "2026-12-23T17:47:09.409609Z",
+        "capacity_wait": {
+          "requested_s": 600.0,
+          "source": "request",
+          "waited_s": 123.906,
+          "attempts": 3
+        },
+        "requested_max_workers": null,
+        "worker_max_workers": 8,
+        "runner_netlist_closure": [
+          {
+            "sha256": "4f9cfe2147262384620b42582feaa884005fd2e429d19af8a8e3ef2b759a86d4"
+          },
+          {
+            "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+          }
+        ],
+        "netlist_closure_verified_by": "worker",
+        "runner_klt_version": "0.10.0",
+        "client_klt_version": "0.10.11.dev670+ge2af956e0845",
+        "runner_compatibility": "match",
+        "worker_environment": {
+          "capture": "ok",
+          "simulator": {
+            "requested_binary": "ngspice",
+            "binary_source": "PATH",
+            "selected_path": "/usr/local/bin/ngspice",
+            "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+            "version_probe": "ok",
+            "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+          },
+          "pdk": {
+            "variant": "sky130A",
+            "root": "/opt/pdk",
+            "stamp_scheme": "sources-sha256",
+            "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+            "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "models_staged": false,
+            "stamp_scope": "executed",
+            "install": null,
+            "store_layout": "flat"
+          },
+          "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+          "omp_num_threads": null,
+          "image_manifest": null,
+          "model_inputs": null,
+          "model_inputs_closure": null,
+          "diagnostics": [],
+          "pdk_stamp_comparison": {
+            "status": "match"
+          },
+          "ngspice_init": {
+            "source": "thread_pin",
+            "lines": [
+              "set num_threads=1"
+            ],
+            "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+          },
+          "threads_per_worker": 1,
+          "engine_build_comparison": {
+            "status": "mismatch",
+            "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+            "digest": "mismatch"
+          }
+        },
+        "runner_model_inputs": null,
+        "runner_models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+        "runner_corner_section_libs": null,
+        "runner_osdi_preload": null,
+        "job_ceiling": {
+          "basis": "conservative_serial_bound",
+          "unit_count": 3,
+          "job_unit_count": 3,
+          "per_unit_timeout_s": 1200,
+          "overhead_s": 120.0,
+          "job_bound_s": 3720.0,
+          "max_job_seconds": 3600.0,
+          "max_job_seconds_source": "fleet_config",
+          "exceeds_ceiling": true,
+          "check": "warn",
+          "max_units_per_job": 2,
+          "recommended_hosts": 2,
+          "warning": "batch job bound 3720s (options.timeout_s 1200s x 3 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and units without completion records are reported batch_job_timeout. Set request.remote.hosts to at least 2 to run one job per shard of at most 2 units, each within the ceiling",
+          "image_profile": "sim"
+        },
+        "models_lib_comparison": {
+          "status": "match"
+        }
+      },
+      "diagnostic_counts": {
+        "by_code": {
+          "nonconvergence": 3,
+          "dc_homotopy_recovery": 3
+        },
+        "by_severity": {
+          "warning": 3,
+          "info": 3
+        },
+        "corners_with_diagnostics": 3
+      },
+      "request": "sim/opamp-characterization/netlist-snapshots/20261223-173018-18555ca5-713e54/icmr-ff-request.json",
+      "response": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-713e54/klt-icmr-ff-response.json"
+    },
+    {
+      "tag": "icmr-ss",
+      "backend": "batch",
+      "status": "pass",
+      "corner_count": 3,
+      "wall_s": 621.9,
+      "remote": {
+        "provider": "aws-batch-fleet",
+        "job_id": "klt-sim-a907d78a1827",
+        "capacity": "spot",
+        "image_profile": "sim",
+        "region": "us-east-1",
+        "instance_type": "m6i.4xlarge",
+        "lifecycle": "spot",
+        "spot": true,
+        "state": "done",
+        "exit_code": "0",
+        "concurrency": "1",
+        "physical_cores": "8",
+        "elapsed_seconds": 107,
+        "client_submitted_at": "2026-12-23T17:47:11.088694Z",
+        "client_launched_at": "2026-12-23T17:55:26.368694Z",
+        "client_status_terminal_at": "2026-12-23T17:57:30.452512Z",
+        "client_collected_at": "2026-12-23T17:57:31.393248Z",
+        "capacity_wait": {
+          "requested_s": 600.0,
+          "source": "request",
+          "waited_s": 388.99,
+          "attempts": 4
+        },
+        "requested_max_workers": null,
+        "worker_max_workers": 8,
+        "runner_netlist_closure": [
+          {
+            "sha256": "c87f03ba4f19010acc528364b9c0c3fbff91b4e1ee5a40c2b281e1c825c58f0f"
+          },
+          {
+            "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+          }
+        ],
+        "netlist_closure_verified_by": "worker",
+        "runner_klt_version": "0.10.0",
+        "client_klt_version": "0.10.11.dev670+ge2af956e0845",
+        "runner_compatibility": "match",
+        "worker_environment": {
+          "capture": "ok",
+          "simulator": {
+            "requested_binary": "ngspice",
+            "binary_source": "PATH",
+            "selected_path": "/usr/local/bin/ngspice",
+            "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+            "version_probe": "ok",
+            "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+          },
+          "pdk": {
+            "variant": "sky130A",
+            "root": "/opt/pdk",
+            "stamp_scheme": "sources-sha256",
+            "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+            "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "models_staged": false,
+            "stamp_scope": "executed",
+            "install": null,
+            "store_layout": "flat"
+          },
+          "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+          "omp_num_threads": null,
+          "image_manifest": null,
+          "model_inputs": null,
+          "model_inputs_closure": null,
+          "diagnostics": [],
+          "pdk_stamp_comparison": {
+            "status": "match"
+          },
+          "ngspice_init": {
+            "source": "thread_pin",
+            "lines": [
+              "set num_threads=1"
+            ],
+            "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+          },
+          "threads_per_worker": 1,
+          "engine_build_comparison": {
+            "status": "mismatch",
+            "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+            "digest": "mismatch"
+          }
+        },
+        "runner_model_inputs": null,
+        "runner_models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+        "runner_corner_section_libs": null,
+        "runner_osdi_preload": null,
+        "job_ceiling": {
+          "basis": "conservative_serial_bound",
+          "unit_count": 3,
+          "job_unit_count": 3,
+          "per_unit_timeout_s": 1200,
+          "overhead_s": 120.0,
+          "job_bound_s": 3720.0,
+          "max_job_seconds": 3600.0,
+          "max_job_seconds_source": "fleet_config",
+          "exceeds_ceiling": true,
+          "check": "warn",
+          "max_units_per_job": 2,
+          "recommended_hosts": 2,
+          "warning": "batch job bound 3720s (options.timeout_s 1200s x 3 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and units without completion records are reported batch_job_timeout. Set request.remote.hosts to at least 2 to run one job per shard of at most 2 units, each within the ceiling",
+          "image_profile": "sim"
+        },
+        "models_lib_comparison": {
+          "status": "match"
+        }
+      },
+      "diagnostic_counts": {
+        "by_code": {
+          "nonconvergence": 3,
+          "dc_homotopy_recovery": 3
+        },
+        "by_severity": {
+          "warning": 3,
+          "info": 3
+        },
+        "corners_with_diagnostics": 3
+      },
+      "request": "sim/opamp-characterization/netlist-snapshots/20261223-173018-18555ca5-713e54/icmr-ss-request.json",
+      "response": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-713e54/klt-icmr-ss-response.json"
+    },
+    {
+      "tag": "icmr-sf",
+      "backend": "batch",
+      "status": "pass",
+      "corner_count": 3,
+      "wall_s": 155.2,
+      "remote": {
+        "provider": "aws-batch-fleet",
+        "job_id": "klt-sim-a525fc747b8f",
+        "capacity": "spot",
+        "image_profile": "sim",
+        "region": "us-east-1",
+        "instance_type": "c7i.4xlarge",
+        "lifecycle": "spot",
+        "spot": true,
+        "state": "done",
+        "exit_code": "0",
+        "concurrency": "1",
+        "physical_cores": "8",
+        "elapsed_seconds": 41,
+        "client_submitted_at": "2026-12-23T17:52:17.046979Z",
+        "client_launched_at": "2026-12-23T17:53:41.876233Z",
+        "client_status_terminal_at": "2026-12-23T17:54:44.322916Z",
+        "client_collected_at": "2026-12-23T17:54:50.119816Z",
+        "capacity_wait": {
+          "requested_s": 600.0,
+          "source": "request",
+          "waited_s": 24.886,
+          "attempts": 1
+        },
+        "requested_max_workers": null,
+        "worker_max_workers": 8,
+        "runner_netlist_closure": [
+          {
+            "sha256": "e5a9fb5fcac223b0669a1f8a0815e7cad30fef309bdf5b39a717d77057fa580b"
+          },
+          {
+            "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+          }
+        ],
+        "netlist_closure_verified_by": "worker",
+        "runner_klt_version": "0.10.0",
+        "client_klt_version": "0.10.11.dev670+ge2af956e0845",
+        "runner_compatibility": "match",
+        "worker_environment": {
+          "capture": "ok",
+          "simulator": {
+            "requested_binary": "ngspice",
+            "binary_source": "PATH",
+            "selected_path": "/usr/local/bin/ngspice",
+            "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+            "version_probe": "ok",
+            "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+          },
+          "pdk": {
+            "variant": "sky130A",
+            "root": "/opt/pdk",
+            "stamp_scheme": "sources-sha256",
+            "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+            "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "models_staged": false,
+            "stamp_scope": "executed",
+            "install": null,
+            "store_layout": "flat"
+          },
+          "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+          "omp_num_threads": null,
+          "image_manifest": null,
+          "model_inputs": null,
+          "model_inputs_closure": null,
+          "diagnostics": [],
+          "pdk_stamp_comparison": {
+            "status": "match"
+          },
+          "ngspice_init": {
+            "source": "thread_pin",
+            "lines": [
+              "set num_threads=1"
+            ],
+            "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+          },
+          "threads_per_worker": 1,
+          "engine_build_comparison": {
+            "status": "mismatch",
+            "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+            "digest": "mismatch"
+          }
+        },
+        "runner_model_inputs": null,
+        "runner_models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+        "runner_corner_section_libs": null,
+        "runner_osdi_preload": null,
+        "job_ceiling": {
+          "basis": "conservative_serial_bound",
+          "unit_count": 3,
+          "job_unit_count": 3,
+          "per_unit_timeout_s": 1200,
+          "overhead_s": 120.0,
+          "job_bound_s": 3720.0,
+          "max_job_seconds": 3600.0,
+          "max_job_seconds_source": "fleet_config",
+          "exceeds_ceiling": true,
+          "check": "warn",
+          "max_units_per_job": 2,
+          "recommended_hosts": 2,
+          "warning": "batch job bound 3720s (options.timeout_s 1200s x 3 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and units without completion records are reported batch_job_timeout. Set request.remote.hosts to at least 2 to run one job per shard of at most 2 units, each within the ceiling",
+          "image_profile": "sim"
+        },
+        "models_lib_comparison": {
+          "status": "match"
+        }
+      },
+      "diagnostic_counts": {
+        "by_code": {
+          "nonconvergence": 3,
+          "dc_homotopy_recovery": 3
+        },
+        "by_severity": {
+          "warning": 3,
+          "info": 3
+        },
+        "corners_with_diagnostics": 3
+      },
+      "request": "sim/opamp-characterization/netlist-snapshots/20261223-173018-18555ca5-713e54/icmr-sf-request.json",
+      "response": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-713e54/klt-icmr-sf-response.json"
+    }
+  ],
+  "klt_crosscheck": null,
+  "spec_row_grading": {
+    "rows": {
+      "quiescent_power": {
+        "status": "fail",
+        "graded_measurement_points": 15,
+        "measurements": [
+          {
+            "envelope": "ac-iq",
+            "name": "iq_a",
+            "unit": "A",
+            "limits": {
+              "max": 6.5e-05
+            },
+            "status": "fail",
+            "worst_case": {
+              "corner_id": "ff/1.980V/125C",
+              "value": 6.66284e-05,
+              "margin": -1.6284000000000063e-06
+            }
+          }
+        ],
+        "binding": {
+          "envelope": "ac-iq",
+          "measurement": "iq_a",
+          "corner_id": "ff/1.980V/125C",
+          "value": 6.66284e-05,
+          "margin": -1.6284000000000063e-06,
+          "unit": "A"
+        }
+      },
+      "slew_rate": {
+        "status": "fail",
+        "graded_measurement_points": 30,
+        "measurements": [
+          {
+            "envelope": "tran-sr",
+            "name": "sr_rise_v_per_us",
+            "unit": "V/us",
+            "limits": {
+              "min": 20.0
+            },
+            "status": "fail",
+            "worst_case": {
+              "corner_id": "ss/1.620V/-40C",
+              "value": 19.8773,
+              "margin": -0.12269999999999825
+            }
+          },
+          {
+            "envelope": "tran-sr",
+            "name": "sr_fall_v_per_us",
+            "unit": "V/us",
+            "limits": {
+              "min": 20.0
+            },
+            "status": "fail",
+            "worst_case": {
+              "corner_id": "ss/1.620V/-40C",
+              "value": 11.038,
+              "margin": -8.962
+            }
+          }
+        ],
+        "binding": {
+          "envelope": "tran-sr",
+          "measurement": "sr_fall_v_per_us",
+          "corner_id": "ss/1.620V/-40C",
+          "value": 11.038,
+          "margin": -8.962,
+          "unit": "V/us"
+        }
+      },
+      "input_common_mode_range": {
+        "status": "pass",
+        "graded_measurement_points": 18,
+        "measurements": [
+          {
+            "envelope": "icmr-ff",
+            "name": "lo_40db",
+            "unit": "V",
+            "limits": {
+              "max": 0.888
+            },
+            "status": "pass",
+            "worst_case": {
+              "corner_id": "ff/1.980V/-40C",
+              "value": 0.680131,
+              "margin": 0.20786899999999997
+            }
+          },
+          {
+            "envelope": "icmr-ff",
+            "name": "hi_40db",
+            "unit": "V",
+            "limits": {
+              "min": 1.024
+            },
+            "status": "pass",
+            "worst_case": {
+              "corner_id": "ff/1.980V/-40C",
+              "value": 1.62086,
+              "margin": 0.59686
+            }
+          },
+          {
+            "envelope": "icmr-ss",
+            "name": "lo_40db",
+            "unit": "V",
+            "limits": {
+              "max": 0.888
+            },
+            "status": "pass",
+            "worst_case": {
+              "corner_id": "ss/1.620V/-40C",
+              "value": 0.716772,
+              "margin": 0.17122800000000005
+            }
+          },
+          {
+            "envelope": "icmr-ss",
+            "name": "hi_40db",
+            "unit": "V",
+            "limits": {
+              "min": 1.024
+            },
+            "status": "pass",
+            "worst_case": {
+              "corner_id": "ss/1.620V/-40C",
+              "value": 1.16864,
+              "margin": 0.14463999999999988
+            }
+          },
+          {
+            "envelope": "icmr-sf",
+            "name": "lo_40db",
+            "unit": "V",
+            "limits": {
+              "max": 0.888
+            },
+            "status": "pass",
+            "worst_case": {
+              "corner_id": "sf/1.800V/-40C",
+              "value": 0.659673,
+              "margin": 0.22832700000000006
+            }
+          },
+          {
+            "envelope": "icmr-sf",
+            "name": "hi_40db",
+            "unit": "V",
+            "limits": {
+              "min": 1.024
+            },
+            "status": "pass",
+            "worst_case": {
+              "corner_id": "sf/1.800V/-40C",
+              "value": 1.36617,
+              "margin": 0.3421700000000001
+            }
+          }
+        ],
+        "binding": {
+          "envelope": "icmr-ss",
+          "measurement": "hi_40db",
+          "corner_id": "ss/1.620V/-40C",
+          "value": 1.16864,
+          "margin": 0.14463999999999988,
+          "unit": "V"
+        }
+      }
+    },
+    "klt_vs_python": [
+      {
+        "measurement": "pq_w",
+        "python_column": "ac.pq_w",
+        "points": 0,
+        "max_rel_delta": 0.0,
+        "at": null,
+        "rel_tol": 0.001,
+        "agrees": false
+      },
+      {
+        "measurement": "sr_rise_v_per_us",
+        "python_column": "tran_sr.sr_rise_v_per_us",
+        "points": 15,
+        "max_rel_delta": 3.5833333333996196e-05,
+        "at": "ff/27C",
+        "rel_tol": 0.001,
+        "agrees": true
+      },
+      {
+        "measurement": "sr_fall_v_per_us",
+        "python_column": "tran_sr.sr_fall_v_per_us",
+        "points": 15,
+        "max_rel_delta": 0.00027290698293095696,
+        "at": "fs/-40C",
+        "rel_tol": 0.001,
+        "agrees": true
+      }
+    ],
+    "klt_vs_python_agrees": false,
+    "ungraded_rows": {
+      "output_swing": "the ratified grading rule is a contiguous-run reduction over a swept waveform (largest run around mid-supply with local slope in [0.8, 1.2]); no `klt sim` measurement form expresses it (klayout-tools#5518), so the row is measured (dc_swing waveform, -dc-swing.csv) but graded by no envelope",
+      "input_referred_noise": "DR-003 thermal-floor compliance remains open; DR-018 documents the sampled-minimum diagnostic and source comparison (#274)",
+      "psrr": "[TBD] in spec/target-spec.md, not ratified: no bound to grade",
+      "input_referred_offset": "statistical row (T1 item 6, a Monte Carlo campaign, not a corner envelope); target proposed by DR-009, not ratified",
+      "cmrr": "target proposed by DR-008, not ratified: no ratified bound to grade",
+      "area": "not a PVT-simulated row (post-layout quantity, [TBD])"
+    },
+    "all_graded_rows_present": false
+  },
+  "tran_sr_icmr_summary": {
+    "points": 0,
+    "verdict_counts": {},
+    "fall_class_counts": {
+      "slew_limited": 0,
+      "linear": 0,
+      "inconclusive": 0,
+      "invalid": 0
+    },
+    "note": "diagnostic metric only; no target closure or topology adoption is implied"
+  },
+  "links": {
+    "tran_sr_csv": "sim/opamp-characterization/records/20261223-173018-18555ca5-713e54-tran-sr.csv",
+    "dc_swing_csv": "sim/opamp-characterization/records/20261223-173018-18555ca5-713e54-dc-swing.csv",
+    "icmr_csv": "sim/opamp-characterization/records/20261223-173018-18555ca5-713e54-icmr.csv"
+  },
+  "artifacts": {
+    "manifest": "manifests/artifacts/opamp-characterization-20261223-173018-18555ca5-713e54.manifest.json"
+  },
+  "errors": [
+    "ac: klt sim exit 1: no JSON report on stdout (klt: batch job klt-sim-2f3e1dc25210 submitting to s3://<bucket>/jobs/klt-sim-2f3e1dc25210\nklt sim: batch job klt-sim-2f3e1dc25210: submitted\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"sim\",\n    \"message\": \"batch backend failed: AWS credential resolution failed during batch-fleet-provision.sh launch (exit 1): EC2 instance metadata (IMDS) request failed or timed out. Check host IMDS availability and consider raising AWS_METADATA_SERVICE_TIMEOUT or AWS_METADATA_SERVICE_NUM_ATTEMPTS.\",\n  )",
+    "icmr-tt: klt sim exit 1: no JSON report on stdout (klt: batch job klt-sim-4e1e96e6dcff submitting to s3://<bucket>/jobs/klt-sim-4e1e96e6dcff\nklt sim: batch job klt-sim-4e1e96e6dcff: submitted\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"sim\",\n    \"message\": \"batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 64 vCPU already running + 224 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -64 vCPU lef)",
+    "icmr-fs: klt sim exit 1: no JSON report on stdout (klt: batch job klt-sim-6f2f2fa4bf26 submitting to s3://<bucket>/jobs/klt-sim-6f2f2fa4bf26\nklt sim: batch job klt-sim-6f2f2fa4bf26: submitted\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"sim\",\n    \"message\": \"batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 64 vCPU already running + 192 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -32 vCPU lef)",
+    "tran_sr_icmr: no icmr row (failed or absent) for tt/-40C/1.8V, tt/27C/1.8V, tt/125C/1.8V, fs/-40C/1.8V, fs/27C/1.8V, fs/125C/1.8V -- skipped",
+    "tran-sr-icmr-ff--40C-1.98V: klt sim exit 1: no JSON report on stdout (klt: batch job klt-sim-ab551e5bd4df submitting to s3://<bucket>/jobs/klt-sim-ab551e5bd4df\nklt sim: batch job klt-sim-ab551e5bd4df: submitted\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"sim\",\n    \"message\": \"batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 32 vCPU already running + 192 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the 0 vCPU left )",
+    "tran-sr-icmr-ff-27C-1.98V: klt sim exit 1: no JSON report on stdout (klt: batch job klt-sim-57fe16e5ae7c submitting to s3://<bucket>/jobs/klt-sim-57fe16e5ae7c\nklt sim: batch job klt-sim-57fe16e5ae7c: submitted\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"sim\",\n    \"message\": \"batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 32 vCPU already running + 192 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the 0 vCPU left )",
+    "tran-sr-icmr-ff-125C-1.98V: klt sim exit 1: no JSON report on stdout (klt: batch job klt-sim-49908b83d0fa submitting to s3://<bucket>/jobs/klt-sim-49908b83d0fa\nklt sim: batch job klt-sim-49908b83d0fa: submitted\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"sim\",\n    \"message\": \"batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 32 vCPU already running + 256 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -64 vCPU lef)",
+    "tran-sr-icmr-ss--40C-1.62V: klt sim exit 1: no JSON report on stdout (klt: batch job klt-sim-29d4f52b14e3 submitting to s3://<bucket>/jobs/klt-sim-29d4f52b14e3\nklt sim: batch job klt-sim-29d4f52b14e3: submitted\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"sim\",\n    \"message\": \"batch backend failed: AWS credential resolution failed during batch-fleet-provision.sh launch (exit 1): EC2 instance metadata (IMDS) request failed or timed out. Check host IMDS availability and consider raising AWS_METADATA_SERVICE_TIMEOUT or AWS_METADATA_SERVICE_NUM_ATTEMPTS.\",\n  )",
+    "tran-sr-icmr-ss-27C-1.62V: klt sim exit 1: no JSON report on stdout (klt: batch job klt-sim-9062465dde09 submitting to s3://<bucket>/jobs/klt-sim-9062465dde09\nklt sim: batch job klt-sim-9062465dde09: submitted\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"sim\",\n    \"message\": \"batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 32 vCPU already running + 192 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the 0 vCPU left )",
+    "tran-sr-icmr-ss-125C-1.62V: klt sim exit 1: no JSON report on stdout (klt: batch job klt-sim-61037a39a75f submitting to s3://<bucket>/jobs/klt-sim-61037a39a75f\nklt sim: batch job klt-sim-61037a39a75f: submitted\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"sim\",\n    \"message\": \"batch backend failed: AWS credential resolution failed during batch-fleet-provision.sh launch (exit 1): EC2 instance metadata (IMDS) request failed or timed out. Check host IMDS availability and consider raising AWS_METADATA_SERVICE_TIMEOUT or AWS_METADATA_SERVICE_NUM_ATTEMPTS.\",\n  )",
+    "tran-sr-icmr-sf--40C-1.8V: klt sim exit 1: no JSON report on stdout (klt: batch job klt-sim-6309614295d8 submitting to s3://<bucket>/jobs/klt-sim-6309614295d8\nklt sim: batch job klt-sim-6309614295d8: submitted\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"sim\",\n    \"message\": \"batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 64 vCPU already running + 192 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -32 vCPU lef)",
+    "tran-sr-icmr-sf-27C-1.8V: klt sim exit 1: no JSON report on stdout (klt: batch job klt-sim-44cea21700cc submitting to s3://<bucket>/jobs/klt-sim-44cea21700cc\nklt sim: batch job klt-sim-44cea21700cc: submitted\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"sim\",\n    \"message\": \"batch backend failed: batch-fleet-provision.sh launch failed (exit 75): WARNING: stale image for profile=sim: resolved AMI ami-001472b34c8e75632 (created 2026-12-15T03:28:50.000Z) has PinDigest=e100670f5f37837a7df69b15422b6c8ef5a9852a32fdc17c668011f97677d898, expected bf6161d96c5ce5)",
+    "tran-sr-icmr-sf-125C-1.8V: klt sim exit 1: no JSON report on stdout (klt: batch job klt-sim-c58dc0f6fdf0 submitting to s3://<bucket>/jobs/klt-sim-c58dc0f6fdf0\nklt sim: batch job klt-sim-c58dc0f6fdf0: submitted\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"sim\",\n    \"message\": \"batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 32 vCPU already running + 224 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -32 vCPU lef)"
+  ],
+  "elapsed_s": 4719.4
+}

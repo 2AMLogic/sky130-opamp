@@ -9,6 +9,15 @@
     "drc_style": "drc(full)",
     "netgen_setup": "sky130A_setup.tcl"
   },
+  "boundary_pins": [
+    "vdd",
+    "vss",
+    "inn",
+    "inp",
+    "out",
+    "ibias"
+  ],
+  "boundary_label_errors": [],
   "magic_types_seen": [
     "nwell",
     "pwell",
@@ -48,7 +57,7 @@
   ],
   "netgen": {
     "netlists_match_uniquely": true,
-    "pins_matched": false,
+    "pins_matched": true,
     "result_lines": [
       "Circuits match uniquely.",
       "Netlists match uniquely.",

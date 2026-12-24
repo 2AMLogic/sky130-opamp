@@ -15,17 +15,31 @@ Validate also resolves every non-null artifact path against the repo root
 file, and rejects any `gds` that resolves into layout/opamp_stage1 (a partial
 layout, not the full core), including `..` and symlink aliases.
 
+When the manifest carries `area_record`, validate also requires that record's
+`gds` to be the manifest's `gds`, its `gds_sha256` to equal the SHA-256 of that
+file, its `block` to be the published GDS top cell, and its bbox width x height (rounded to 0.01 um2) to equal both its own
+`area_um2` and the manifest's `area_um2`. A re-routed GDS therefore fails the
+check until the record is re-measured (`klt stats --format json`). The record path
+is confined to the repository root like the other artifact paths. The record's bbox
+coordinates themselves are compared with the routed cell by
+layout/opamp_core/check_area.py (KLayout), which this stdlib-only check cannot run.
+
 Snapshot semantics: the manifest describes the current checkout. It does not
 embed its own resulting commit SHA; `evaluated_at` is a disclosed historical
 stamp and is not compared.
 """
 import argparse
+import hashlib
 import json
 import re
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(REPO / "layout" / "bin"))
+from _gds_import import BuildError, gds_top_cell_names
+
 MANIFEST = "manifests/integrator.json"
 SIGNOFF = "manifests/sky130-opamp.signoff.json"
 PARTIAL_DIR = "layout/opamp_stage1"
@@ -112,7 +126,58 @@ def check(root):
             errs.append(f"{field}: expected existing path, actual {p!r} (missing)")
         elif field == "gds" and not res.is_file():
             errs.append(f"gds: expected regular file, actual {p!r} (not a regular file)")
+    if man.get("area_record") is not None:
+        try:
+            load_area_record(root, man)
+        except (OSError, ValueError, BuildError) as exc:
+            errs.append(str(exc))
     return errs
+
+
+def area_artifact(root, field, rel):
+    if not isinstance(rel, str) or not rel.strip() or "\0" in rel:
+        raise ValueError(f"{field}: expected non-empty path string, actual {rel!r} (malformed)")
+    try:
+        path = (root / rel).resolve()
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ValueError(f"{field}: expected resolvable path, actual {rel!r} ({exc})") from exc
+    if not path.is_relative_to(root):
+        raise ValueError(f"{field}: expected path inside repository root, actual {rel!r} (escapes root)")
+    return path
+
+
+def load_area_record(root, man):
+    """Read the published measurement and verify its identity and footprint."""
+    root = Path(root).resolve()
+    path = area_artifact(root, "area_record", man.get("area_record"))
+    try:
+        rec = json.loads(path.read_text(encoding="utf-8"), parse_float=Decimal)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"area_record: expected readable JSON at {path} ({exc})") from exc
+    if not isinstance(rec, dict):
+        raise ValueError(f"area_record: expected a JSON object at {path}")
+    top = man.get("top_cell")
+    if not isinstance(top, str) or not top or rec.get("block") != top:
+        raise ValueError(f"area_record.block: expected published top_cell {top!r}, actual {rec.get('block')!r}")
+    if rec.get("gds") != man.get("gds"):
+        raise ValueError(f"area_record.gds: expected {man.get('gds')!r}, actual {rec.get('gds')!r}")
+    gds = area_artifact(root, "area_record.gds", man.get("gds"))
+    data = gds.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if rec.get("gds_sha256") != digest:
+        raise ValueError(f"area_record.gds_sha256: expected {digest} (sha256 of GDS), actual {rec.get('gds_sha256')!r}")
+    if top not in gds_top_cell_names(gds, data):
+        raise ValueError(f"top_cell: {top!r} is not a GDS top cell in {man['gds']}")
+    bb = rec.get("bbox_um") or {}
+    try:
+        measured = round((bb["right"] - bb["left"]) * (bb["top"] - bb["bottom"]), 2)
+    except (KeyError, TypeError) as exc:
+        raise ValueError("area_record.bbox_um: expected left/right/bottom/top numbers") from exc
+    if rec.get("area_um2") != measured:
+        raise ValueError(f"area_record.area_um2: expected {measured} (bbox width x height), actual {rec.get('area_um2')!r}")
+    if man.get("area_um2") != float(measured):
+        raise ValueError(f"area_um2: expected {measured} (bbox width x height), actual {man.get('area_um2')!r}")
+    return rec
 
 
 def refresh(root):

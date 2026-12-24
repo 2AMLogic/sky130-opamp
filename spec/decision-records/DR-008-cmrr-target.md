@@ -23,8 +23,9 @@
 - **Decided by**: Loom Builder agent, issue #66 (proposal only)
 - **Related**: [`DR-003`](DR-003-target-spec-ratification.md) (left CMRR
   OPEN because no common-mode bench existed),
-  [`DR-013`](DR-013-grid-legal-mos-widths.md) (the sizing that was
-  measured in the cited record; DR-007 sized the original issue #53 run), issue #53 (the bench and record), issue #66 (this spec
+  [`DR-013`](DR-013-grid-legal-mos-widths.md) (the measured sizing of
+  the 45-point grading record `20261011-200341-046fe81-f7ce78`; DR-007 sized
+  the historical 15-point slice of the original issue #53 run), issue #53 (the bench and record), issue #66 (this spec
   reconciliation)
 
 ## Context
@@ -55,7 +56,7 @@ committed record
 [`20261011-200341-046fe81-f7ce78`](../../sim/opamp-characterization/records/20261011-200341-046fe81-f7ce78.json)
 (`-cmrr.csv`) runs the same two CM points over the full cartesian grid,
 5 process × 3 temperature × {1.62, 1.8, 1.98} V = 45 points per CM point,
-on a DUT whose sha256 (`e954d17d…`) matches `design/netlist/opamp_core.spice`
+on the DR-013 sizing, a DUT whose sha256 (`e954d17d…`) matches `design/netlist/opamp_core.spice`
 at this record's head. Re-read from that CSV (worst of the 1 Hz and 1 kHz
 values):
 
@@ -129,12 +130,12 @@ Proposed `spec/target-spec.md` §2 CMRR row:
 The 50 dB figure is set below the measured worst case rather than at it,
 for two reasons. First, the two independent methods disagree by about
 0.07 dB at the binding point. Second, the post-layout and mismatch effects
-listed below are not covered by the schematic grid, and for a worst-case
-floor they can only move the lower tail down. A random, roughly zero-mean
-mismatch common-mode gain adds in power to the systematic one, so the
-population's lower tail can only extend below the schematic worst case. (A
-signed mismatch term on a single device can cancel the systematic gain, but
-that is not the lower-tail question a population floor asks.) The penalty
+listed below are not covered by the schematic grid. Both penalties stay open
+pending CMRR-specific mismatch Monte Carlo and extracted measurements. A
+random, roughly zero-mean mismatch common-mode gain adds in power to the
+systematic one in the mean square, but that does not determine a percentile of
+|Adm/Acm| or the direction of a post-layout shift. (A signed mismatch term on
+a single device can also cancel the systematic gain.) The penalty
 depends on mismatch gain relative to systematic common-mode gain. The
 51.37 dB AC minimum and its 1.37 dB margin describe the nominal schematic.
 At the same tuple, the local DC bench places mid-rail 7.3 mV above the

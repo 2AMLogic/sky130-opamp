@@ -18,15 +18,12 @@ Subcircuit pins:
 Circuit 1: opamp_core                      |Circuit 2: opamp_core                      
 -------------------------------------------|-------------------------------------------
 vdd                                        |vdd                                        
-tail                                       |(no matching pin)                          
 out                                        |out                                        
 inp                                        |inp                                        
 inn                                        |inn                                        
 vss                                        |vss                                        
-cz                                         |(no matching pin)                          
-d1                                         |(no matching pin)                          
-d2                                         |(no matching pin)                          
 ibias                                      |ibias                                      
 ---------------------------------------------------------------------------------------
-Cell pin lists for opamp_core and opamp_core altered to match.
+Cell pin lists are equivalent.
+Device classes opamp_core and opamp_core are equivalent.
 Circuits match uniquely.
