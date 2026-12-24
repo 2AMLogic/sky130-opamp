@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-23
 
+- **PR #562**: docs: correct output-swing low-edge failing-corner count to 11 of 15
+- **Issue #560** (closed): ROADMAP: output-swing low-edge failing-corner count should be 11 of 15, not 12
 - **PR #559**: feat(signoff): grade output swing natively and pin klt 0.10.9
 - **PR #558**: feat(sim): add class-AB fleet evidence and mismatch driver
 - **PR #557**: feat: commit CMRR envelopes graded against DR-008's proposed floor
