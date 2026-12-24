@@ -1,0 +1,83 @@
+{
+  "issue": 196,
+  "date": "2026-12-23",
+  "kind": "campaign_decision",
+  "status": "APPROVED FOR EXECUTION. This file transcribes the decision that authorizes the PE1-first continuation of the #196 offset-drift screen, so that the amendment's first stop rule (no step without a decision naming the amendment's sha256, the ceilings used and the capacity gate result) is checked by the driver from a committed record. It adds no authority and no scope: everything below is quoted from the operator's ruling, its recorded resolution and the G0 observation on issue #196.",
+  "amendment": {
+    "path": "sim/offset-capability/records/offset-drift-plan-196-amendment.json",
+    "sha256": "sha256:3f177e4781e48eea73a4ec918e244f93e4725a0ee40ee65fb215d58fcaed8dfc",
+    "approved_revision": "origin/main b2c854ce (issue body, Revision 2026-12-06); the file is unchanged on main at 54d44a93 and hashes to the same value on 2026-12-23",
+    "immutable": "The amendment is not edited by the continuation. A change to its bytes stops the run (the driver compares the file to this pin) instead of re-baselining."
+  },
+  "operator_ruling": {
+    "date": "2026-12-06",
+    "round": "20261206-r27",
+    "question": "r27-slates-A-I",
+    "option": "a",
+    "text": "Approve the amendment as written, with the PE1 pairing probe first. Authorized: 3 batches, 300 samples, 1 pairing probe first, at most 8 requests, at most 2 attempts per batch, at most 602 sample runs (about 84 instance-minutes at ceiling).",
+    "ruling_comment": "https://github.com/2AMLogic/sky130-opamp/issues/196#issuecomment-7464939353",
+    "recorded_resolution_comment": "https://github.com/2AMLogic/sky130-opamp/issues/196#issuecomment-7465534302",
+    "champion_review_comment": "https://github.com/2AMLogic/sky130-opamp/issues/196#issuecomment-7464989979"
+  },
+  "ceilings": {
+    "source": "the amendment's budget_ceilings, as approved; the driver refuses to run if the two disagree",
+    "max_attempts_per_step": 2,
+    "max_attempts_probe": 2,
+    "max_requests": 8,
+    "max_sample_runs_including_retries": 602,
+    "max_attempt_wait_s": 900,
+    "attempt_definition": "One `klt sim` invocation of one request: its request, report and summary records are one attempt whether it was accepted, refused by the fleet before launch, failed, or interrupted (a request file with no summary is an orphan attempt). A retry resubmits the SAME request and sample IDs. Nothing is redrawn.",
+    "sample_run_definition": "Every submitted attempt counts its full n sample runs, executed or refused (3 batches x 2 attempts x 100 + 1 probe x 2 attempts x 1 = 602)."
+  },
+  "g0": {
+    "observed_at": "2026-12-23T13:29:34Z",
+    "source": "infra/aws/batch-fleet-provision.sh status --json (2AMLogic/2am), operator-side observation recorded on issue #196 by the attended fleet-decide session (round 20261223-r48, question r48-x02)",
+    "running_instances": 6,
+    "required_below": 8,
+    "instance_cap": 50,
+    "vcpus_in_use": 96,
+    "vcpus_reserved": 96,
+    "vcpu_budget": 224,
+    "result": "headroom for one more 16-vCPU instance",
+    "comment": "https://github.com/2AMLogic/sky130-opamp/issues/196#issuecomment-7994499951"
+  },
+  "headroom_check": {
+    "rule": "Re-checked immediately before EVERY submission (issue body, G0; Champion review of 2026-12-23). No readable check, no submission. The check is read-only and consumes nothing; a submission the fleet refuses consumes an attempt.",
+    "commands": [
+      "$KLT_BATCH_PROVISION_SCRIPT status --json --profile batch-runner-submit",
+      "$KLT_BATCH_PROVISION_SCRIPT admission --image-profile sim --instances 1 --profile batch-runner-submit"
+    ],
+    "admitted_when": "status exits 0 with JSON whose instance_count is below g0.required_below, AND admission exits 0 with status == \"admitted\". Anything else (non-zero exit, unreadable JSON, capacity_refused, inventory_unavailable) is no room.",
+    "wait": "With no room the driver polls the two read-only commands and submits nothing, for at most ceilings.max_attempt_wait_s per submission, then stops with HEADROOM_UNAVAILABLE (nothing submitted, resumable). The pinned client (klt 0.7.0) has no --wait-for-capacity; its request-level batch.capacity_wait_s covers a Spot-pool refusal only."
+  },
+  "label": "drift196c",
+  "sequence": [
+    "PE1_env_replay",
+    "B2",
+    "B3",
+    "B4"
+  ],
+  "reference": {
+    "label": "drift196",
+    "records": "the amendment's pinned_identities.reference_records (accepted B0_ref, P0_replay and B1 jobs); no new reference batch is run",
+    "dut_snapshot": "sim/offset-capability/records/dut-drift196/ (the original run's snapshot; nothing is captured anew)"
+  },
+  "client": {
+    "command": "uvx --from klayout-tools==0.7.0 klt",
+    "public_version": "0.7.0",
+    "environment": "KLT_CMD carries the command; KLT_SIM_BACKEND=batch and --backend batch. The host klt (0.10.x) is not used and not changed.",
+    "accepted_jobs_client": "klt 0.7.0+gfc35718e4add"
+  },
+  "ledger": {
+    "attempts": "records/<UTC stamp>-offset-drift196c-<step>[-r<attempt>]-<token>.{request,klt,summary}.json with step one of PE1_env_replay, B2, B3, B4; each summary is tagged drift.label = drift196c",
+    "reports": "records/<UTC stamp>-drift-drift196c-<token>.drift.json, one per `report --write`; never overwritten",
+    "append_only": "The continuation ledger is separate from the original drift196 ledger. The original plan, its attempts, the B0-B4 and P0 records and the study are not edited."
+  },
+  "claims_not_made": [
+    "offset compliance (the 0.275 mV allocation remains proposed)",
+    "adoption of any trim architecture, or rejection of every trim architecture",
+    "an unconditional physical-drift conclusion: B1 keeps its conditional FAIL_SCREEN (sigma 1.006 mV, CI [0.883, 1.169] mV) and B2-B4 verdicts are conditional on the amendment's pairing evidence",
+    "behaviour at process corners other than TT, or at N >= 300 per corner",
+    "closure of issue #196 (the four-condition experimental acceptance stays open to review; the PR is a partial increment)"
+  ]
+}

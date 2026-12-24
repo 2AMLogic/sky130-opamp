@@ -1,6 +1,6 @@
 * NGSPICE file created from opamp_out.ext - technology: sky130A
 
-.subckt opamp_out ibias d2 vss vdd out
+.subckt opamp_out out d2 ibias vdd vss
 X0 out ibias vss vss sky130_fd_pr__nfet_01v8 ad=3.2844 pd=16.48 as=3.2844 ps=16.48 w=7.82 l=1.2
 X1 out ibias vss vss sky130_fd_pr__nfet_01v8 ad=3.2844 pd=16.48 as=3.2844 ps=16.48 w=7.82 l=1.2
 X2 out ibias vss vss sky130_fd_pr__nfet_01v8 ad=3.2844 pd=16.48 as=3.2844 ps=16.48 w=7.82 l=1.2

@@ -9,6 +9,48 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #564**: chore(loom): resync installed Loom to v0.20.176
+
+### 2026-12-23
+
+- **PR #562**: docs: correct output-swing low-edge failing-corner count to 11 of 15
+- **Issue #560** (closed): ROADMAP: output-swing low-edge failing-corner count should be 11 of 15, not 12
+- **PR #559**: feat(signoff): grade output swing natively and pin klt 0.10.9
+- **PR #558**: feat(sim): add class-AB fleet evidence and mismatch driver
+- **PR #557**: feat: commit CMRR envelopes graded against DR-008's proposed floor
+- **Issue #358** (closed): T1 item 5: grade the output-swing row with klt sim's slope_band form now that klayout-tools#5518 is closed
+- **PR #555**: feat(offset): add PE1-first drift continuation driver and records
+
+### 2026-12-22
+
+- **PR #553**: chore(loom): resync installed Loom to v0.20.165
+- **PR #547**: docs: record klt 0.10.0 Magic-clean regeneration of both layout cells
+- **Issue #545** (closed): Test the upstream resistor-head fix on opamp_comp and opamp_core
+- **PR #548**: chore(loom): resync installed Loom to v0.20.164
+
+### 2026-12-21
+
+- **PR #544**: fix: promote only declared lvs.pins to Magic ports in signoff
+- **PR #543**: fix: reject stale layout evidence in the regenerated signoff record
+- **PR #537**: docs: refresh the roadmap to 2026-12-21
+- **PR #539**: chore: prune 262 spent entries from the append-only allowlist
+- **Issue #540** (closed): Use the six declared core pins for Magic extraction
+- **Issue #541** (closed): Reject stale GDS evidence when regenerating the T1 verdict
+- **Issue #536** (closed): Remove the 262 spent #298 entries from sim/append-only-allowlist.txt: each is a standing edit/delete exemption for a path that no longer exists
+- **Issue #188** (closed): Auditor: refine worktree-write-confinement for sweep checkpoint writes
+- **PR #304**: Layout: record the measured opamp_core extent and validate its published GDS
+- **Issue #178** (closed): Auditor Capability Request: Python interpreter for simulator-free local validation
+
+### 2026-12-19
+
+- **Issue #367** (closed): Ratification-lane verdict comments are truncated at posting, losing findings
+
+### 2026-12-18
+
+- **PR #528**: Bump Repo Skills 0.27.8 -> 0.29.20
+
 ### 2026-12-17
 
 - **PR #531**: refactor: write PVT klt responses and job entries in one function
@@ -279,14 +321,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - **PR #244**: feat: attest T1 items 9 and 10 with klt 0.8.0 envelopes
 - **Issue #223** (closed): T1 items 9/10: produce attestation envelopes once a klt release has --attest (phase B of #221)
-
-### 2026-10-23
-
-- **PR #241**: feat(sim): store new evidence bytes in the artifact store, commit manifests
-- **Issue #240** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-
-### 2026-10-20
-
-- **PR #234**: chore: remove unreferenced constants and dead alias in sim scripts
-- **Issue #233** (closed): Remove unreferenced constants and dead alias in sim scripts (two look like enforced tolerances)
 

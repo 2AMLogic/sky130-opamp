@@ -19,6 +19,11 @@ spec or target changed, so no new PVT campaign was run.
 finding, reported below as a blocker for Magic signoff. It is not hidden or
 waived.
 
+A regeneration on klt 0.10.0 measures Magic `drc(full)` clean on this block
+and on `opamp_core` (2026-12-22, "klt 0.10.0 evaluated" below). That is a
+recorded experiment, not the committed evidence: this directory still holds
+the klt 0.7.0 stream, so the status above is unchanged.
+
 ## Result
 
 | Step | Result | Evidence |
@@ -73,8 +78,8 @@ python3 layout/bin/magic-signoff.py layout/opamp_comp/cell.json                 
   draws all three itself -- but that revision is evaluated and NOT adopted
   here, for reasons measured under "Magic DRC blocker" below, so the block
   stays.
-- `Rz` x origin is 2.005 um. Magic resolves a 9.765 um body only when its
-  edges sit at a 5 nm offset from its 10 nm input scale; at x = 2.000 it
+- With the committed `Rz` at x = 2.005 um, Magic extracts the 9.765 um
+  resistor between `d2` and `cz`. At x = 2.000 um it
   extracts a generic `res_high_po w=0.705 l=10.47` with both terminals on
   `d2`. `pin_cz` is placed at x = 20.0 so the cz backbone (centred midway
   between the two pins) lands on the 0.005 um grid (klayout-tools#3079).
@@ -121,6 +126,8 @@ tap pass Magic DRC. Closing the blocker needs a resistor head geometry with
 a 2.0 um contact bar and 2.16 um extension (the klt generator, or a
 hand-drawn head, which this directory deliberately does not do because it
 would replace the generator output the DR-010 geometry decision rests on).
+klt `v0.10.0` now draws such a head, and its measured effect on this block is
+recorded below ("klt 0.10.0 evaluated"); it is not the committed stream.
 Until then this block must not be described as foundry-DRC-clean. The
 generator-side gap is tracked upstream as klayout-tools#5659; the revision
 that closed klayout-tools#3077 was evaluated and rejected, below.
@@ -237,3 +244,198 @@ reports `provenance.pdk.compatibility.status: "mismatch"` in every generated
 JSON; that is cosmetic and must *not* be "fixed" by moving to the `~/.ciel`
 PDK, because `layout/pdk.json`'s `open_pdks_commit` has to equal
 `sim/gm-id-characterization/pdk.json`'s.
+
+### klt 0.10.0 evaluated: Magic `drc(full)` clean on both cells, not adopted (issue #545, measured 2026-12-22)
+
+klayout-tools#5659 closed on 2026-11-17 and the head fix merged on
+2026-11-20 as klayout-tools#6356, merge commit
+`032b17fd9dc4d86a42adac25474b1eb41df53012`: 2.16 um end heads and 3.54 um
+more unit length. **The first release carrying it is klt `v0.10.0`**, git
+`9152898a2cde84ba0ec2d95b1053ba3274053108` (`klt version --format json`:
+`is_release: true`, `git_tag: v0.10.0`, bundled KLayout 0.30.14 against a
+`klayout_version_expected` of 0.30.13, so its reports say
+`klayout_version_mismatch: true`). GitHub's compare confirms the fix merge is
+an ancestor: 0 commits ahead of `v0.10.0` and 4,875 behind.
+
+**Regenerated on a scratch copy of this recipe, `opamp_comp` and the
+reassembled `opamp_core` are both Magic `drc(full)` clean.** Nothing here is
+adopted: this directory, `layout/pdk.json`, the published streams and the T1
+citations are unchanged, and the status at the top of this file still
+describes the committed evidence.
+
+#### Method
+
+- Input: `main` at `2aae2cba11ae0819381cb69556983cf373b48b06`. Since the
+  issue's baseline `ed39a0e1`, #540 reshaped `magic-signoff.py` and made
+  `opamp_core`'s `pins_matched` `true`.
+- klt: `v0.10.0` in a throwaway venv (`klayout-tools==0.10.0`). The
+  host-wide klt was not changed.
+- PDK: sky130A open_pdks `c6d73a35f524070e85faff4a6a9eef49553ebc2b`, the
+  `layout/pdk.json` pin, staged in scratch from the official volare release
+  `sky130-c6d73a35f524070e85faff4a6a9eef49553ebc2b` (`efabless/volare`):
+  `common.tar.zst` `8a7f06212c6d9fa5...`, `sky130_fd_pr.tar.zst`
+  `dcb49c7450dfb55c...` and `sky130_fd_pr_reram.tar.zst` `a39613c02da54095...`,
+  each matching the sha256 the release publishes. The staged `sky130A.tech`
+  says `version 1.0.532-2-gc6d73a3`. `~/.volare` does not exist on the
+  worker and was not created.
+- `klt pdk find`: `root` is the scratch directory, `resolved_via` is
+  `PDK_ROOT environment variable`, `version` is `null` (the release bytes
+  carry no `SOURCES` stamp) and `~/.ciel` is listed under `ambiguous_roots`.
+  So `compose-cell.py` ran with `--allow-unpinned`; its warning names both
+  differences, klt `9152898a...` against the pinned `4cbdfa76...` and
+  `PDK version None`.
+- Magic 8.3.683, netgen 1.5.133 and KLayout CLI 0.30.12 (the flatten step
+  only), the versions the committed reports name.
+- Baseline: the **committed** GDS of both cells was re-run first in this
+  environment. `drc_total`, `drc_by_rule` and `magic_types_seen` equal the
+  committed `magic.json`, and `netgen.out` and `*.magic.spice` are
+  byte-identical to the committed files.
+
+#### Results
+
+Magic 8.3.683 `drc(full)` on `sky130A.tech`, from `magic-signoff.py`:
+
+| Cell | Committed GDS (klt 0.7.0), re-measured | klt 0.10.0 candidate |
+|---|---|---|
+| `opamp_comp` `drc_total` | 2 | **0** |
+| `opamp_comp` `drc_by_rule` | `licon.1c + li.5` extension: 2 boxes; `licon.1c` contact length: 1 box | `[]` |
+| `opamp_core` `drc_total` | 2 | **0** |
+| `opamp_core` `drc_by_rule` | `licon.1c + li.5` extension: 2 boxes | `[]` |
+
+The zero is not vacuous. Both candidate runs still see the resistor
+(`magic_types_seen` includes `xpolycontact ppolyres`, and `mimcap
+mimcapcontact`, in both), `missing_expected_types` and `boundary_label_errors`
+are `[]`, and netgen reports `Circuits match uniquely.` and `Netlists match
+uniquely.` with `pins_matched: true`. Magic still extracts
+`sky130_fd_pr__res_high_po_1p41 l=9.765` and
+`sky130_fd_pr__cap_mim_m3_1 l=15.62 w=15.62`. `magic-signoff.py` exits 0 on
+both candidates and 3 on both committed streams.
+
+The verdict does not depend on one Magic configuration. On the same flattened
+streams, `drc(full)` with `drc euclidean off`, `drc(fast)` and `drc(routing)`
+-- the three DRC styles `sky130A.tech` defines -- each report 0 for both
+candidates. The committed streams report 2, 2 and 1 (`opamp_comp`) and 2, 2
+and 0 (`opamp_core`) under those three styles. The same four streams give the
+same verdicts (2, 0, 2, 0) under the fleet's current `~/.ciel` tech (open_pdks
+`f6eeac7d...`, `version 1.0.588-52-gf6eeac7`), which differs from the pinned
+one in 10 lines: the version line, the `rpm_block` term of the derived
+`rpm_generate`, and one `contact xpc` line.
+
+The klt chain and the layout checks, per candidate cell. The committed
+numbers quoted beside them are the committed reports, which were not re-run.
+
+| Check | `opamp_comp` | `opamp_core` |
+|---|---|---|
+| Top-cell GDS SHA-256 | `ad60075587e60844ccd7f4e71cdf92457a90a14fd8541bc583c350cd11f234ae` | `3a250efb1adf05a55e12a9fe658aab44b8e6409d8dcc12dd19b603757b5520ea` |
+| `gen/rz.gds` SHA-256 | `4d0ea4b577632b228d662dea27e84d2361fa9f1888280526e776bc3093b89e7c` | `comp` is the `opamp_comp` candidate above |
+| `compose.response.json` `bbox_um` | -6.0 .. 39.5 x 0.0 .. 25.965, unchanged | -20.0 .. 141.5 x -32.41 .. 25.5, unchanged |
+| `klt drc --deck sky130` | `clean`, 0 violations, 85 rules (committed: 74) | `clean`, 0 violations, 99 rules (committed: 84) |
+| `klt extract` | 2 devices, 4 nets | 35 devices, 10 nets |
+| `klt lvs` | `match`, devices 2/2, nets 4/4 | `match`, devices 10/10, nets 10/10 |
+| `XRz` and `XCc` in `extract.json` | `l_um 9.765`, `w_um 1.41`; plate 243.9844 um2, perimeter 62.48 um | the same |
+| `compose-cell.py --check` | rebuild byte-identical | rebuild byte-identical |
+| LVS negative control | `XRz:w=d2`: `mismatch`, 12 | `XM6:g=vss`: `mismatch`, 10 |
+| Magic pin negative control | not run | `out=oout`: pin lists differ, exit 0 |
+
+`python3 design/bin/grid_check.py` passes. The DR-010 geometry is unchanged:
+`XRz` is still L = 9.765 um, W = 1.41 um, and `XCc`'s plate is still
+243.9844 um2 with a 62.48 um perimeter (15.62 x 15.62 um).
+
+Two report differences come from the klt version, not the layout. The sky130
+deck grew from 74 to 85 rules here (deck `content_hash` `sha256:f8f2c3f4...`
+to `sha256:325e3e39...`) and from 84 to 99 on the core. It now checks, among
+others, `rpm.width.1`, `poly.space.1`, `psdm.width.1`, `npc.width.1` and
+`tap.space.1`, and on the core also `poly.endcap.diff.1`. And `klt lvs` here
+reports `body_verification: "unchecked"` ("no MOS device was eligible for the
+body check") where klt 0.7.0 reported `"verified"`. The `XRz:w=d2` control
+still mismatches, so the substrate connection is still compared.
+
+#### Recipe review
+
+The recipe was not edited. Against the committed `gen/`, klt 0.10.0 draws:
+
+- `rz`: the 9.765 x 1.410 um `xhrpoly` body (66/13) moves from x 0.420 ..
+  10.185 to x 2.160 .. 11.925 in unit coordinates, between two heads 2.16 um
+  long and 2.2 um tall (poly and li1) that carry 0.19 x 2.0 um `licon1` end
+  contacts. RPM, PSDM and NPC are drawn over the whole unit with a 0.250 um
+  overhang (x -0.250 .. 14.335, y -0.595 .. 2.005). The unit grows from
+  10.605 to 14.585 um wide. In the cell `R0_A` moves to x = 3.085 and `R0_B`
+  to x = 15.010 um, and the `cz` via stack moves 2.610 um east with it.
+- `cc`: a different byte stream with identical geometry on every layer.
+- `tap`: now draws a ring-shaped PSDM (94/20) itself.
+- `rz_masks`: still sized for the 0.7.0 body, but now redundant. All three of
+  its rectangles lie inside the generator-drawn markers on their own layers
+  (uncovered area 0 um2), so keeping or deleting the block paints the same
+  geometry. It was kept. `tap_masks` is not redundant: the generator's PSDM
+  is a ring, and 32.3 um2 of that overlay is covered by nothing else.
+- With `rz` at x = 2.005 um, the regenerated 66/13 body's west edge is at
+  x = 4.165 um (5 nm off Magic's 10 nm input grid) and its east edge is at
+  x = 13.930 um (on the grid). The edges are 9.765 um apart. At this
+  placement Magic reports `drc_total` 0 on the composed cell and extracts
+  the DR-010 resistor length of 9.765 um.
+- The boundary did not move: `bbox_um` and all four placed ports (coordinates
+  and layers) equal the committed `compose.response.json`, so
+  `opamp_core/cell.json` needed no port update. A scan of every vertex of the
+  hierarchical stream found none off the 0.005 um grid (276 vertices).
+- Against the committed cell, the flattened per-layer difference is confined
+  to 66/13, 66/20, 66/44 and 67/20 (the body and heads), the via stack and
+  71/20 route of `cz`, and 86/20, 94/20 and 95/20 (+22.9679 um2 each, nothing
+  removed).
+
+A standalone `klt gen res_array` unit with this block's parameters, checked
+with the same flatten and Magic script, is not clean at its own origin:
+`drc_total` 2, which is 2 boxes under each of two `poly.2` rules ("Distance
+between precision resistors < 0.21um", "poly spacing < 0.21um"), all four in
+a 0.205 um wide sliver at the body's east end (x 11.85 .. 12.055 um). The
+two `licon.1c` findings from the committed block (contact extension and
+contact length) are absent. At the unit origin, the west edge (x = 2.160 um)
+is on Magic's 10 nm input grid and the east edge (x = 11.925 um) is 5 nm
+off it. Translating the unit by +0.005 um in x puts the west edge 5 nm off
+the grid and the east edge on it, as in the passing composed placement.
+Magic reports `drc_total` 0 there. At +0.010 um the two `poly.2` messages
+return and `drc_total` is 2. Upstream's PR reported `No errors
+found.` on the standalone reproducer at origin 0. That was not reproduced
+here, with the KLayout flatten or with Magic's own `gds flatten true` read
+(top cell with no types, total 4), and the difference was not traced.
+
+#### Reproduce
+
+Nothing below touches a host-wide install or `~/.volare`. Run the copy lines
+from the repository root at `2aae2cba`.
+
+```
+EXP=$(mktemp -d)                                   # scratch root
+mkdir -p "$EXP/repo/design"                        # scratch checkout
+cp -a layout lib "$EXP/repo/" && cp -a design/netlist "$EXP/repo/design/"
+uv venv "$EXP/klt"
+uv pip install --python "$EXP/klt/bin/python" "klayout-tools==0.10.0"
+REL=sky130-c6d73a35f524070e85faff4a6a9eef49553ebc2b
+mkdir "$EXP/pdk" && cd "$EXP/pdk"                  # the pinned PDK, official release bytes
+for a in common sky130_fd_pr sky130_fd_pr_reram; do
+  gh release download "$REL" --repo efabless/volare --pattern $a.tar.zst   # compare sha256
+  tar --use-compress-program=unzstd -xf $a.tar.zst
+done
+export PATH="$EXP/klt/bin:$PATH" PDK_ROOT="$EXP/pdk"
+cd "$EXP/repo"
+python3 layout/bin/compose-cell.py layout/opamp_comp/cell.json --allow-unpinned
+python3 layout/bin/compose-cell.py layout/opamp_comp/cell.json --check --allow-unpinned
+python3 layout/bin/magic-signoff.py layout/opamp_comp/cell.json                  # exits 0
+python3 layout/bin/compose-cell.py layout/opamp_core/cell.json --allow-unpinned
+python3 layout/bin/compose-cell.py layout/opamp_core/cell.json --check --allow-unpinned
+python3 layout/bin/magic-signoff.py layout/opamp_core/cell.json                  # exits 0
+```
+
+#### What this does not establish
+
+- The committed streams still fail Magic, so the blocker above and the
+  signoff caveat stand. A clean Magic result becomes a published verdict only
+  when the pin moves (`layout/pdk.json` to klt 0.10.0, `9152898a...`, and its
+  KLayout) and every T1-bound report is regenerated on the committed GDS
+  (`opamp_core/README.md`, "Freshness is CI-enforced").
+- Not run on the candidate: `klt erc`, `klt pex`, `check_area.py` and
+  `klt signoff`. `.github/workflows/signoff.yml` pins 0.10.9 independently of
+  this.
+- `klt pdk find` reads no revision from the staged PDK (`version: null`), so
+  the pin check is disabled rather than satisfied. The same commands pass the
+  pin check without `--allow-unpinned` only where the PDK carries its
+  `SOURCES` stamp and the scratch `layout/pdk.json` names klt `9152898a...`.

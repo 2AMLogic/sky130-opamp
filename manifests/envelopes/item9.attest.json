@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 22/22 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 42/42 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventory/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 22,
-    "passed_count": 22,
+    "check_count": 42,
+    "passed_count": 42,
     "checks": [
       {
         "check": "present",
@@ -66,7 +66,7 @@
         "role": "testbench",
         "path": "sim/offset-capability/README.md",
         "passed": true,
-        "content_hash": "sha256:98868cf57d42b567c64682e1f1e81aa4ba92fc0c9270307ef1e8ce834e260088"
+        "content_hash": "sha256:3003c3fc6066ed95450f5695d1b6f700f54058ca13efb0e4ed91fee364c04568"
       },
       {
         "check": "present",
@@ -94,7 +94,7 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/README.md",
         "passed": true,
-        "content_hash": "sha256:92730ef24a55b02733c8a5182809cd39d9504ce96a7c17aae1d326e9af01a351"
+        "content_hash": "sha256:9cc1870a03f2fa0557d3b25d623938e3348afcb866127f1a17bba9561744f291"
       },
       {
         "check": "present",
@@ -115,7 +115,7 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/bin/pvt_sweep.py",
         "passed": true,
-        "content_hash": "sha256:38775822e7965187f2ea2355b0b33c1296f0cef1cfce07bc9f0e5bffbab43442"
+        "content_hash": "sha256:a20ff501eddef99f4b749c61555bda495c5b4380593062f3c6689ac5010169f2"
       },
       {
         "check": "present",
@@ -163,6 +163,139 @@
         "passed": true
       },
       {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/gm-id-characterization/README.md",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/gm-id-characterization/bin/sweep.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/gm-id-characterization/pdk.json",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/gm-id-characterization/testbench/nfet_gmid.spice.tmpl",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/gm-id-characterization/testbench/pfet_gmid.spice.tmpl",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/lib/corners.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/lib/point_identity.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/offset-capability/README.md",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/offset-capability/bench/offset_dc.cir",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/offset-capability/bench/pair_diag.cir",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/offset-capability/bin/offset_probe.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/opamp-characterization/README.md",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/opamp-characterization/bin/check_noise_floor.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/opamp-characterization/bin/psrr_noise_sweep.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/opamp-characterization/bin/pvt_sweep.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/opamp-characterization/pdk.json",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/opamp-characterization/testbench/opamp_ac.klt.spice.tmpl",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/opamp-characterization/testbench/opamp_dc_swing.klt.spice.tmpl",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/opamp-characterization/testbench/opamp_tran_sr.klt.spice.tmpl",
+        "declared": 0,
+        "passed": true
+      },
+      {
         "check": "pin",
         "role": "pdk",
         "passed": true,
@@ -176,15 +309,25 @@
         "role": "tools",
         "passed": true,
         "value": {
-          "klayout-tools": "0.8.0",
+          "klayout-tools": "0.10.9",
           "ngspice": "42"
         }
+      },
+      {
+        "check": "pin",
+        "role": "unrecognized",
+        "key": "exceptions",
+        "passed": true,
+        "ignored": true
       }
-    ]
+    ],
+    "description": "T1 item 9 (Testbenches shipped) for sky130-opamp: the committed benches under sim/, their harnesses and their pinned PDK/tool versions. The cold start is the PDK-free harness check (see spec/decision-records/DR-014-t1-attestation-inventories.md); the full ngspice sweeps stay documented in each bench README."
   },
   "provenance": {
-    "klt_version": "0.8.0",
-    "klayout_version": null,
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
+    "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {
@@ -192,7 +335,7 @@
         "path": "manifests/inventory/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:1f156b32df03a1ea01449ff924af6780749951eeda13924374daa8e91762c785"
+      "content_hash": "sha256:ea0d91b55a73e35b9030f97d4784975437c3562a5a8516827a0ea50899bbc0f8"
     }
   }
 }
