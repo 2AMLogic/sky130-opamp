@@ -80,17 +80,21 @@ def check_toolchain(
     klt: str | Sequence[str] = "klt",
     cwd: Path | None = None,
     pin_path: Path = PDK_PIN,
+    cell: str | None = None,
 ) -> tuple[dict, dict]:
     """Assert the running ``klt``/PDK match ``layout/pdk.json``.
 
     Returns ``(tools, pdk)``: ``tools`` is the ``{"klt": ..., "pdk": ...}``
     shape committed into evidence indexes; ``pdk`` is the full ``klt pdk
     find`` response for callers that need its ``assets`` (e.g. the Magic
-    tech path).  *variant* defaults to the pin's own ``variant``.  On a
+    tech path).  *cell* selects the pin's ``cells.<cell>`` override, if any:
+    a directory whose committed evidence was not rebuilt when the shared klt
+    pin moved stays checkable on the build that produced it (#569).  *variant* defaults to the pin's own ``variant``.  On a
     mismatch, raise ``BuildError`` -- or, with *allow_unpinned*, warn on
     stderr and carry on.
     """
     pin = json.loads(pin_path.read_text())
+    pin = {**pin, **pin.get("cells", {}).get(cell, {})}
     version = run_klt(["version"], env=env, cwd=cwd, klt=klt)
     pdk = run_klt(
         ["pdk", "find", "--pdk", variant or pin["variant"]],

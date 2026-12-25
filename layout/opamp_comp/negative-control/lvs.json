@@ -1,8 +1,14 @@
 {
-  "schema_version": 1,
+  "schema_version": 3,
   "engine": "klayout",
-  "layout": "opamp_comp.gds",
-  "reference": "opamp_comp.negctl.ref.spice",
+  "layout": {
+    "path": null,
+    "scope": "external"
+  },
+  "reference": {
+    "path": null,
+    "scope": "external"
+  },
   "top": "opamp_comp",
   "reference_top": "OPAMP_COMP",
   "reference_conversion": {
@@ -14,7 +20,7 @@
   "options": {
     "combine_devices": false,
     "combine_devices_per_circuit": null,
-    "combine_devices_max_attempts": 5,
+    "combine_devices_max_attempts": 25,
     "flatten_layout": false,
     "flatten_reference": false,
     "netgen_setup": null,
@@ -22,6 +28,9 @@
     "compare_parameters": null,
     "power_connectivity": null,
     "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
     "supply_nets": [
       "GND",
       "VCC",
@@ -29,9 +38,12 @@
       "VGND",
       "VPWR",
       "VSS"
-    ]
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
   },
   "hints_applied": null,
+  "constant_nets_applied": null,
   "status": "mismatch",
   "power_connectivity": {
     "status": "unchecked",
@@ -41,16 +53,24 @@
     "instance_count": 0,
     "expected_nets": null,
     "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
     "findings": [],
     "finding_count": 0
   },
   "body_verification": {
-    "status": "verified",
-    "reason": null,
+    "status": "unchecked",
+    "reason": "no MOS device was eligible for the body check: the layout's top circuit extracted no 'nfet' or 'pfet' device, under either the deck's generic class names or their compare_mos_flavour-suffixed variants (e.g. 'nfet__<flavour>'), so there was no body terminal to inspect and this run verified nothing about the device bodies",
     "device_classes": [],
     "device_count": 0,
+    "inspected_count": 0,
     "findings": [],
     "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
   },
   "device_parameter_coverage": [
     {
@@ -104,6 +124,7 @@
       ]
     }
   ],
+  "mismatches_omitted": false,
   "mismatch_count": 12,
   "error_count": 5,
   "category_counts": {
@@ -138,33 +159,67 @@
       "matched": 6
     }
   },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [],
+    "layout_only_pins_count": 0,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [
+    {
+      "layer": 95,
+      "datatype": 20,
+      "shapes": 2
+    }
+  ],
+  "warnings": [],
   "device_classes": [
     "nfet",
     "pfet",
     "pnp",
     "sky130_fd_pr__model__cap_mim",
     "sky130_fd_pr__model__cap_mim_m4",
-    "resistor"
+    "resistor",
+    "diode_pw2nd_05v5",
+    "diode_pw2nd_05v5_lvt",
+    "diode_pw2nd_05v5_nvt",
+    "diode_pw2nd_11v0",
+    "diode_pd2nw_05v5",
+    "diode_pd2nw_05v5_lvt",
+    "diode_pd2nw_05v5_hvt",
+    "diode_pd2nw_11v0"
   ],
   "environment": {
     "engine": "klayout",
-    "engine_version": "0.30.12",
+    "engine_version": "0.30.14",
     "netgen_binary": null,
-    "layout_sha256": "0b882615ffe00b5f14e208cfeb43a17f0f7be97f63a5ad40b3b3facb2f6e7b9e",
+    "layout_sha256": "3a014b24748ec477d037ae4dce551c19cc4b295f5adca2f5136fb8be7f5e9674",
     "reference_sha256": "3765384fbacba740f7b973688104539139702f279063d18774b058bbb9e7ce2b",
+    "reference_netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "3765384fbacba740f7b973688104539139702f279063d18774b058bbb9e7ce2b"
+      }
+    ],
     "extracted_netlist": null
   },
   "provenance": {
-    "klt_version": "0.7.0+g4cbdfa769875",
-    "klayout_version": "0.30.12",
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
+    "klayout_version": "0.30.14",
     "pdk": null,
     "deck": {
       "name": "sky130",
-      "content_hash": "sha256:f8f2c3f48eada473dc34a7a8926c0b04fef446fb351a70a636ce43a9ca9c70ba",
+      "content_hash": "sha256:293a797ec83ffe99843aefb706a2af006bb4a99ebb918687cc7f4ada0c7fa257",
       "released": true
     },
     "input": {
-      "content_hash": "sha256:0b882615ffe00b5f14e208cfeb43a17f0f7be97f63a5ad40b3b3facb2f6e7b9e",
+      "content_hash": "sha256:3a014b24748ec477d037ae4dce551c19cc4b295f5adca2f5136fb8be7f5e9674",
       "role": "layout"
     },
     "klayout_version_mismatch": false
@@ -227,7 +282,7 @@
     {
       "category": "device.placeholder_value",
       "severity": "warning",
-      "description": "reference device class 'RES_HIGH_PO' was converted from a subcircuit call (request.reference.form: \"subckt-call\"), so its 'R' value is the literal 0 placeholder on all 1 reference instance(s) -- klt lvs has no PDK sheet-resistance/capacitance-per-area data to compute a real one. 'R' was therefore excluded from this compare on both sides (layout: 1 instance(s), R 2629.306592148936) and the two sides were paired on topology alone -- that dimension of the compare is not independently verified. Supply a reference in the plain-element form carrying real 'R' values to compare it (see docs/cli/lvs.md, 'device.placeholder_value')",
+      "description": "reference device class 'RES_HIGH_PO' was converted from a subcircuit call (request.reference.form: \"subckt-call\"), so its 'R' value is the literal 0 placeholder on all 1 reference instance(s) -- klt lvs has no PDK sheet-resistance/capacitance-per-area data to compute a real one. 'R' was therefore excluded from this compare on both sides (layout: 1 instance(s), R 2521.5393206950353) and the two sides were paired on topology alone -- that dimension of the compare is not independently verified. Supply a reference in the plain-element form carrying real 'R' values to compare it (see docs/cli/lvs.md, 'device.placeholder_value')",
       "side": "reference",
       "net": null,
       "device": {
@@ -242,7 +297,7 @@
         "reference_devices": 1,
         "layout_devices": 1,
         "layout_values": [
-          2629.306592148936
+          2521.5393206950353
         ]
       },
       "circuit": null,
@@ -298,14 +353,36 @@
       "side": "reference",
       "net": {
         "layout": null,
-        "reference": "D2"
+        "layout_id": null,
+        "layout_structural_id": null,
+        "layout_circuit": null,
+        "layout_anchor": null,
+        "reference": "D2",
+        "reference_id": 0,
+        "reference_structural_id": "Z.b,Z.w",
+        "reference_circuit": "OPAMP_COMP",
+        "reference_anchor": null
       },
       "device": null,
       "property": null,
       "details": null,
       "circuit": null,
       "instance": null,
-      "subcircuit": null
+      "subcircuit": null,
+      "layout_locations": [
+        {
+          "net": "cz",
+          "cell": "opamp_comp",
+          "layer": 66,
+          "datatype": 20,
+          "bbox_um": {
+            "left": 13.93,
+            "bottom": 21.605,
+            "right": 16.09,
+            "top": 23.805
+          }
+        }
+      ]
     },
     {
       "category": "net.split",
@@ -314,14 +391,58 @@
       "side": "layout",
       "net": {
         "layout": "d2",
-        "reference": null
+        "layout_id": 0,
+        "layout_structural_id": "$2.a",
+        "layout_circuit": "opamp_comp",
+        "layout_anchor": {
+          "cell": "opamp_comp",
+          "layer": 66,
+          "datatype": 20,
+          "bbox_um": {
+            "left": 2.005,
+            "bottom": 21.605,
+            "right": 4.165,
+            "top": 23.805
+          }
+        },
+        "reference": null,
+        "reference_id": null,
+        "reference_structural_id": null,
+        "reference_circuit": null,
+        "reference_anchor": null
       },
       "device": null,
       "property": null,
       "details": null,
       "circuit": null,
       "instance": null,
-      "subcircuit": null
+      "subcircuit": null,
+      "layout_locations": [
+        {
+          "net": "d2",
+          "cell": "opamp_comp",
+          "layer": 66,
+          "datatype": 20,
+          "bbox_um": {
+            "left": 2.005,
+            "bottom": 21.605,
+            "right": 4.165,
+            "top": 23.805
+          }
+        },
+        {
+          "net": "cz",
+          "cell": "opamp_comp",
+          "layer": 66,
+          "datatype": 20,
+          "bbox_um": {
+            "left": 13.93,
+            "bottom": 21.605,
+            "right": 16.09,
+            "top": 23.805
+          }
+        }
+      ]
     },
     {
       "category": "net.split",
@@ -330,14 +451,58 @@
       "side": "layout",
       "net": {
         "layout": "vss",
-        "reference": null
+        "layout_id": 3,
+        "layout_structural_id": "$2.w",
+        "layout_circuit": "opamp_comp",
+        "layout_anchor": {
+          "cell": "opamp_comp",
+          "layer": 66,
+          "datatype": 44,
+          "bbox_um": {
+            "left": 22.125,
+            "bottom": 22.935,
+            "right": 22.295,
+            "top": 23.105
+          }
+        },
+        "reference": null,
+        "reference_id": null,
+        "reference_structural_id": null,
+        "reference_circuit": null,
+        "reference_anchor": null
       },
       "device": null,
       "property": null,
       "details": null,
       "circuit": null,
       "instance": null,
-      "subcircuit": null
+      "subcircuit": null,
+      "layout_locations": [
+        {
+          "net": "vss",
+          "cell": "opamp_comp",
+          "layer": 66,
+          "datatype": 44,
+          "bbox_um": {
+            "left": 22.125,
+            "bottom": 22.935,
+            "right": 22.295,
+            "top": 23.105
+          }
+        },
+        {
+          "net": "cz",
+          "cell": "opamp_comp",
+          "layer": 66,
+          "datatype": 20,
+          "bbox_um": {
+            "left": 13.93,
+            "bottom": 21.605,
+            "right": 16.09,
+            "top": 23.805
+          }
+        }
+      ]
     },
     {
       "category": "net.unmatched",
@@ -346,7 +511,15 @@
       "side": "reference",
       "net": {
         "layout": null,
-        "reference": "VSS"
+        "layout_id": null,
+        "layout_structural_id": null,
+        "layout_circuit": null,
+        "layout_anchor": null,
+        "reference": "VSS",
+        "reference_id": 3,
+        "reference_structural_id": null,
+        "reference_circuit": "OPAMP_COMP",
+        "reference_anchor": null
       },
       "device": null,
       "property": null,
@@ -358,10 +531,14 @@
     {
       "category": "topology",
       "severity": "warning",
-      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'nfet'",
       "side": "layout",
       "net": null,
-      "device": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "nfet"
+      },
       "property": null,
       "details": null,
       "circuit": null,
@@ -371,10 +548,14 @@
     {
       "category": "topology",
       "severity": "warning",
-      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'pfet'",
       "side": "layout",
       "net": null,
-      "device": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "pfet"
+      },
       "property": null,
       "details": null,
       "circuit": null,
@@ -384,10 +565,14 @@
     {
       "category": "topology",
       "severity": "warning",
-      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'pnp'",
       "side": "layout",
       "net": null,
-      "device": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "pnp"
+      },
       "property": null,
       "details": null,
       "circuit": null,
@@ -398,7 +583,25 @@
   "net_correspondence": [
     {
       "layout": "out",
+      "layout_id": 2,
+      "layout_structural_id": "$1.a",
+      "layout_circuit": "opamp_comp",
+      "layout_anchor": {
+        "cell": "opamp_comp",
+        "layer": 70,
+        "datatype": 20,
+        "bbox_um": {
+          "left": -6.0,
+          "bottom": 8.1,
+          "right": -4.5,
+          "top": 8.52
+        }
+      },
       "reference": "OUT",
+      "reference_id": 1,
+      "reference_structural_id": "C.b",
+      "reference_circuit": "OPAMP_COMP",
+      "reference_anchor": null,
       "pin": true
     }
   ]

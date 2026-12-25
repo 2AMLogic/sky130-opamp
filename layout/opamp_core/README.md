@@ -8,33 +8,41 @@ whole of `design/netlist/opamp_core.spice` (all 10 device cards) with pins
 `vdd vss inn inp out ibias`; `d1`, `d2`, `tail` and `cz` are
 `lvs.internal_nets`.
 
-**Status: klt DRC, extraction and LVS pass; the PDK's Magic `drc(full)` does
-NOT pass.** The Magic failure is the `opamp_comp` resistor-head finding
-(`opamp_comp/README.md`, "Magic DRC blocker"), inherited unchanged. It was not
-fixed here and is not waived: this layout must not be described as
-foundry-DRC-clean. A reassembly on klt 0.10.0 measures Magic `drc(full)` clean
-(2026-12-22, "klt 0.10.0 reassembly, not adopted" below). It is not the
-committed stream, so this status is unchanged. No schematic, spec or sizing changed, so no new PVT
-campaign was run. `manifests/sky130-opamp.json` cites `extract.json`, `drc.json`, `lvs.json` and `erc.json` for T1 items 2, 3, 4 and 11 (#222).
+**Status: the PDK's Magic `drc(full)`, netgen, klt extraction and LVS pass;
+klt DRC is `clean_partial` (0 violations, 10 `capm` rules unchecked); the
+PDK's KLayout deck reports 3 `capm.10` violations.** This layout is Magic
+DRC clean. It is **not** clean under every deck the PDK ships, so it must not
+be described as foundry-DRC-clean. T1 item 3 grades `unmet` /
+`partial_coverage` on `drc.json`. The stream was rebuilt on klt 0.10.9
+(issue #569), which draws the resistor heads Magic accepts. No schematic,
+spec or sizing changed. `manifests/sky130-opamp.json` cites `extract.json`,
+`drc.json`, `lvs.json` and `erc.json` for T1 items 2, 3, 4 and 11.
 
 ## Result
 
 | Step | Result | Evidence |
 |---|---|---|
-| `klt drc --deck sky130` | `status: "clean"`, `violation_count: 0` | `drc.json` |
+| `klt drc --deck sky130` | **`status: "clean_partial"`**, `violation_count: 0`, 100 rules run; skipped: `drc.unmodeled_family:["capm"]` (10 rules) | `drc.json` |
+| PDK KLayout decks, front-end checks on (`capm-drc.py`) | **`capm.10` ("capm must not straddle nwell, diff, tap, poly, li1, met1"): 3 violations.** Every other `capm` rule in both decks: 0. See "MiM-capacitor rules" below | `capm-drc/capm-drc.json` |
 | `klt extract --deck sky130` | `extracted`: 35 unit devices (10 + 3 + 20 + 2 from the sub-blocks), 10 nets | `extract.json`, `opamp_core.spice` |
 | Geometry checks (`compose-cell.py`) | every reference card's `L`, summed `W` (MOS), resistor and capacitor geometry match the extraction | run it |
 | `klt lvs` vs the full `opamp_core` reference | `status: "match"`: devices 10/10, nets 10/10; boundary pins `vdd vss inn inp out ibias` | `lvs.json` |
-| LVS negative control (`XM6` gate `d2` -> `vss`) | `status: "mismatch"`, `mismatch_count: 10`; nets 6/10, devices 9/10 matched | `negative-control/` |
-| `klt erc` (`erc-spec.json`, `--deck sky130 --findings-only`) | `erc_status: "clean"`, no findings; `vdd`/`vss` one island each, n-well tap tie checked. The p-substrate tie is disclosed, not graded (no pwell drawn) | `erc.json` |
+| LVS negative control (`XM6` gate `d2` -> `vss`) | `status: "mismatch"`, `mismatch_count: 10` | `negative-control/` |
+| `klt erc` (`erc-spec.json`, `--deck sky130 --pdk sky130`) | `status: "clean_partial"`, `erc_status: "clean"`, no findings; all 5 gates `pass_partial`. See "Antenna" below | `erc.json` |
 | `compose-cell.py --check` | rebuild is byte-identical (SHA-256 of `opamp_core.gds`, every `gen/*.gds`, import records, reference, verdicts) | run it |
-| Magic 8.3.683 `drc(full)`, `sky130A.tech` | **FAIL: `drc_total` 2** (Magic `drc listall count total`; `drc listall why`: 2 boxes in 1 message), rule `poly contact extends poly resistor by < 2.16um (licon.1c + li.5)`, the inherited `opamp_comp` finding. The `opamp_comp` run also reported the contact-length rule (1 box); it is absent here. Not investigated. Non-vacuous: types seen include `nmos pmos ppolyres mimcap metal1-4` | `magic-signoff/magic.json` |
-| netgen 1.5.133 + `sky130A_setup.tcl` (Magic extraction vs the same reference) | `Circuits match uniquely.`, `Netlists match uniquely.`, `Cell pin lists are equivalent.` (#540): `magic-signoff.py` promotes exactly the six `lvs.pins` labels to Magic ports (`port <pin> make <index>`), so the extraction is `.subckt opamp_core vdd vss inn inp out ibias`. `d1 d2 tail cz` stay labels and still name their nets (10/10 nets, 10/10 devices); `pins_matched` is `true`, and the exit 3 below is DRC only. Before #540 a bare `port makeall` also exported those four internal nets as ports and netgen altered the pin lists to match | `magic-signoff/netgen.out`, `magic-signoff/opamp_core.magic.spice` |
-| Magic pin negative control (`--negative-control out=oout`: `out` promoted under a name no label has) | **Rejected**: devices and nets still match (`Circuits match uniquely.`) but netgen reports `(no matching pin)` for `out` and `Cell pin lists ... altered to match.`; `pins_matched` is `false`, so the pin comparison alone fails the signoff. The control command exits 0 | `magic-signoff/negative-control/` |
+| Magic 8.3.683 `drc(full)`, `sky130A.tech` | **PASS: `drc_total` 0**, `drc_by_rule: []`. Non-vacuous: types seen include `nmos pmos xpolycontact ppolyres mimcap metal1-4` | `magic-signoff/magic.json` |
+| netgen 1.5.133 + `sky130A_setup.tcl` (Magic extraction vs the same reference) | `Circuits match uniquely.`, `Cell pin lists are equivalent.` | `magic-signoff/netgen.out`, `magic-signoff/opamp_core.magic.spice` |
+| Magic pin negative control (`--negative-control out=oout`) | **Rejected**: netgen pin lists differ; the control command exits 0 | `magic-signoff/negative-control/` |
 
-The layout verification used klt `0.7.0+g4cbdfa769875`, KLayout 0.30.12 and sky130A open_pdks
-`c6d73a35f524070e85faff4a6a9eef49553ebc2b` (`layout/pdk.json`). The SHA-256 of [the top-cell GDS](opamp_core.gds) is
-`59f900e1dcbb088a7b9da9aad761685def2208f7139a671db2f0fbe5d46bf25a`.
+The layout verification used klt `0.10.9`
+(`af4268097dde4c1abbd3bc862dd3fa95b6c5e952`), KLayout 0.30.14 (the Python
+module klt runs on; the KLayout binary used for the Magic flatten and the PDK
+decks is 0.30.12) and sky130A open_pdks
+`c6d73a35f524070e85faff4a6a9eef49553ebc2b` (`layout/pdk.json`). The PDK was
+installed with `volare enable` into a scratch root, whose `SOURCES` file
+names that commit, so the pin check ran and `--allow-unpinned` was not used.
+The SHA-256 of [the top-cell GDS](opamp_core.gds) is
+`d82fe3a57aacb046b1cb42ddb95e12684960af45d4df312775489981f746409b`.
 
 Across all layers of `opamp_core` and its instances, the drawn geometry
 spans (−20.0, −32.41) to (141.5, 28.15) µm, including pin stubs. The
@@ -48,33 +56,71 @@ With the KLayout Python bindings installed, run
 the published top cell, its bounding box at database-unit precision, and both
 secondary areas in the [manifest’s](../../manifests/integrator.json) selected
 [measurement record](area.json). Merging polygons within
-each layer and summing yields 2668.48 µm². Merging again across layers counts
-each covered location once and yields 1205.30 µm².
+each layer and summing yields 2754.79 µm². Merging again across layers counts
+each covered location once and yields 1224.15 µm².
 
 ## Regenerate and check
 
 ```
-uv venv /tmp/klt-4cbdfa7
-uv pip install --python /tmp/klt-4cbdfa7/bin/python \
-  "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@4cbdfa7698752b720c0e627163867de1e23475f3"
-export PATH=/tmp/klt-4cbdfa7/bin:$PATH
-export PDK_ROOT=$HOME/.volare PDK=sky130A   # the pinned PDK; a host may default to another install
+uv venv /tmp/klt-0.10.9
+uv pip install --python /tmp/klt-0.10.9/bin/python "klayout-tools==0.10.9"
+export PATH=/tmp/klt-0.10.9/bin:$PATH
+export PDK_ROOT=/tmp/pdk-c6d73a35 PDK=sky130A
+uvx volare enable --pdk sky130 --pdk-root "$PDK_ROOT" c6d73a35f524070e85faff4a6a9eef49553ebc2b
 python3 layout/bin/compose-cell.py layout/opamp_core/cell.json                       # regenerate
 python3 layout/bin/compose-cell.py layout/opamp_core/cell.json --check               # reproduce
 python3 layout/bin/compose-cell.py layout/opamp_core/cell.json --negative-control XM6:g=vss
-python3 layout/bin/magic-signoff.py layout/opamp_core/cell.json                      # exits 3: Magic DRC only, pins equivalent
+python3 layout/bin/magic-signoff.py layout/opamp_core/cell.json                      # exits 0
 python3 layout/bin/magic-signoff.py layout/opamp_core/cell.json --negative-control out=oout   # exits 0: pin mismatch caught
+python3 layout/bin/capm-drc.py layout/opamp_core/cell.json                           # exits 3: capm.10
+python3 layout/bin/capm-drc.py layout/opamp_core/cell.json --negative-control        # exits 0: seeded capm.1 caught
 klt erc layout/opamp_core/opamp_core.gds layout/opamp_core/erc-spec.json \
-  --deck sky130 --findings-only --format json > layout/opamp_core/erc.json   # klt 0.7.0 (rc 4: no antenna limits checked)
+  --deck sky130 --pdk sky130 --format json > layout/opamp_core/erc.json
 ```
 
+`capm-drc.py --negative-control` needs the KLayout Python bindings (run it
+with the venv's `python`).
+
 After a re-route, the committed `drc.json`, `lvs.json`, `extract.json`,
-`erc.json` and the `klt pex` record describe the *previous* GDS. Under the
-pinned klt that keeps the T1 items `met` with `input_verified: false`, so
-`signoff.yml` refuses the record (`design/bin/signoff_input_check.py` names
-the item and report) until every cited report is re-run on the committed
-GDS, the manifest's pins are updated, and the signoff record is regenerated
-— see "Freshness is CI-enforced" in `manifests/README.md`.
+`erc.json`, `capm-drc/` and the `klt pex` record describe the *previous* GDS.
+`signoff.yml` refuses a `met` item on a stale report
+(`design/bin/signoff_input_check.py` names it) until every cited report is
+re-run on the committed GDS, the manifest's pins are updated, and the signoff
+record is regenerated; see "Freshness is CI-enforced" in
+`manifests/README.md`.
+
+## MiM-capacitor rules
+
+klt 0.10.9's sky130 deck transcribes `capm.1`, `capm.2a`, `capm.3`, `capm.4`
+and `capm.5` and reports the other ten checks it lacks, so `drc.json` is
+`clean_partial`. `layout/bin/capm-drc.py` covers them with the PDK's own
+decks, front-end checks enabled: `sky130A_mr.drc` (includes `capm.2b`,
+`capm.2b_a`, `capm.11`) and `sky130A.lydrc` (adds `capm.6`, `capm.7`,
+`capm.8`, `capm.10`; its `FEOL` constant is flipped in a scratch copy).
+
+**Finding: `capm.10`, 3 violations.** A met1 route of the assembled core
+passes under the `XCc` plate and its edges cross the plate region. The
+standalone `opamp_comp` cell has none. The stream committed before #569 (klt
+0.7.0) reports the same 3, so the rebuild did not introduce them; no check run
+then saw them. Magic's deck and klt's deck do not check `capm.10`. It is not
+fixed or waived here.
+
+The `.lydrc` run also reports `licon.7` (2, on the resistor head contacts)
+and `m3.3ab` (1). They are recorded in `capm-drc.json` `other_violations` and
+have not been adjudicated; `sky130A_mr.drc` reports nothing on this stream.
+
+## Antenna
+
+`erc.json` checks the published sky130 antenna limits on the five gates
+(nets `d2`, `ibias`, `d1`, `inn`, `inp`):
+
+| Level | Verdict, each of the 5 gates |
+|---|---|
+| poly | **unchecked** (gate reference level, no published limit applied) |
+| li1, met1, met2 | pass |
+| met3, met4 | **unchecked** (`missing_antenna_limit`) |
+
+So each gate is `pass_partial` and the run is `clean_partial`.
 
 ## Floorplan and conventions
 
@@ -111,46 +157,13 @@ GDS, the manifest's pins are updated, and the signoff record is regenerated
 - This is a layout-versus-schematic result only. No post-layout simulation
   was run.
 
-## klt 0.10.0 reassembly, not adopted (issue #545, measured 2026-12-22)
+## klt version choice (#569)
 
-Rebuilt in scratch on klt `v0.10.0` (`9152898a2cde84ba0ec2d95b1053ba3274053108`)
-with the `opamp_comp` that revision regenerates, which Magic measures clean
-(`opamp_comp/README.md`, "klt 0.10.0 evaluated", which also holds the
-environment, the baseline and the reproduction commands). `opamp_bias`,
-`opamp_stage1` and `opamp_out` are the committed GDS files: `gen/*.import.json`
-records the same `source_sha256` for them, and `ad600755...` for `comp`.
-Nothing is adopted, and the status at the top of this file is unchanged.
-
-| Check | Committed (klt 0.7.0) | klt 0.10.0 candidate |
-|---|---|---|
-| Top-cell GDS SHA-256 | `59f900e1dcbb088a7b9da9aad761685def2208f7139a671db2f0fbe5d46bf25a` | `3a250efb1adf05a55e12a9fe658aab44b8e6409d8dcc12dd19b603757b5520ea` |
-| `bbox_um` / drawn extent | -20.0 .. 141.5 x -32.41 .. 25.5 / (-20.0, -32.41) .. (141.5, 28.15) | identical |
-| Boundary ports | six, as declared | coordinates and layers identical |
-| `klt drc --deck sky130` | `clean`, 0 (84 rules) | `clean`, 0 (99 rules) |
-| `klt extract` / `klt lvs` | 35 devices, 10 nets; `match` 10/10, 10/10 | the same |
-| `compose-cell.py --check` | byte-identical (as committed) | rebuild byte-identical |
-| `XM6:g=vss` | `mismatch`, 10 | `mismatch`, 10 (nets 6/10, devices 9/10) |
-| Magic pin negative control `out=oout` | pin lists differ | pin lists differ, netlists match, exit 0 |
-| Magic 8.3.683 `drc(full)` | **FAIL: `drc_total` 2** (`licon.1c + li.5`, 2 boxes) | **`drc_total` 0**, `drc_by_rule: []` |
-| netgen | match, pins equivalent | `Circuits match uniquely.`, `Cell pin lists are equivalent.` |
-| `magic-signoff.py` exit | 3 | 0 |
-
-The Magic and netgen rows of the committed column were re-measured in the
-candidate's environment on the committed GDS; the klt rows and the two
-negative controls are the committed evidence, which was not re-run.
-
-- No port coordinate needed updating: the regenerated `opamp_comp` has the
-  same `bbox_um` and the same four placed ports, so `cell.json` was not
-  edited.
-- The flattened per-layer difference against the committed core lies inside
-  the `comp` instance (x 96.755 .. 112.655, y -11.94 .. -5.995 um) only: the
-  resistor body, heads and markers, and the `cz` via stack 2.610 um further
-  east. No vertex of the hierarchical stream is off the 0.005 um grid (8,080
-  vertices), and the drawn extent, hence the footprint, is unchanged.
-- The zero is not vacuous: `magic_types_seen` still includes `xpolycontact
-  ppolyres`, and Magic still extracts `l=9.765`. The verdict is the same
-  under `drc(fast)`, `drc(routing)`, `drc euclidean off` and the `~/.ciel`
-  tech.
-- The same caveat applies: this is a measured candidate. `klt erc`,
-  `klt pex`, `check_area.py` and `klt signoff` were not run on it, and the
-  T1 citations still describe the committed stream.
+The head fix is in every release from klt 0.10.0 (measured on a scratch
+reassembly under #545). 0.10.9 is used because it is the release
+`signoff.yml` grades with, and its deck says which `capm` rules it does not
+check. The trade-off: 0.10.0 reports `clean` on the same recipe, which would
+have kept item 3 `met`, but its report is silent about rules it does not run,
+including the `capm.10` rule this layout violates. 0.10.9 also routes the
+`cz` via stack about 0.5 um differently from the 0.10.0 candidate.
+`opamp_bias`, `opamp_stage1` and `opamp_out` are unchanged klt 0.7.0 streams.

@@ -469,6 +469,9 @@
     "layout_input": "gds"
   },
   "expect": {
+    "drc_unmodeled_families": [
+      "capm"
+    ],
     "extracted_devices": 2,
     "magic_types": [
       "ppolyres",

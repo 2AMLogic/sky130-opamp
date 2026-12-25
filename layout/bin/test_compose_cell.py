@@ -425,5 +425,40 @@ class ImportedCells(unittest.TestCase):
             cc.gds_cell_names(bad)
 
 
+def _partial(*ids: str, count: int = 0, reason: str = "unmodeled_rule_family") -> dict:
+    return {
+        "status": "clean_partial",
+        "violation_count": count,
+        "coverage": {"skipped": [{"id": i, "reason": reason} for i in ids]},
+    }
+
+
+CAPM = 'drc.unmodeled_family:["capm"]'
+
+
+class DrcGate(unittest.TestCase):
+    def test_clean_passes(self):
+        self.assertEqual(cc.drc_problems({"status": "clean", "violation_count": 0}, []), [])
+
+    def test_named_family_passes(self):
+        self.assertEqual(cc.drc_problems(_partial(CAPM), ["capm"]), [])
+
+    def test_violations_rejected_even_with_named_family(self):
+        self.assertTrue(cc.drc_problems(_partial(CAPM, count=1), ["capm"]))
+        self.assertTrue(cc.drc_problems({"status": "clean", "violation_count": 2}, []))
+        self.assertTrue(cc.drc_problems({"status": "violations", "violation_count": 0}, ["capm"]))
+
+    def test_unnamed_family_rejected(self):
+        self.assertTrue(cc.drc_problems(_partial(CAPM), []))
+        other = 'drc.unmodeled_family:["hvntm"]'
+        self.assertTrue(cc.drc_problems(_partial(CAPM, other), ["capm"]))
+
+    def test_other_skip_reason_rejected(self):
+        self.assertTrue(cc.drc_problems(_partial(CAPM, reason="rule_error"), ["capm"]))
+
+    def test_partial_without_skip_list_rejected(self):
+        self.assertTrue(cc.drc_problems(_partial(), ["capm"]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -14,47 +14,43 @@ XCc cz out    sky130_fd_pr__cap_mim_m3_1     W=15.62 L=15.62 MF=1 m=1
 unqualified, and nothing in `manifests/` cites this directory. No schematic,
 spec or target changed, so no new PVT campaign was run.
 
-**Status: klt DRC, extraction, LVS and netgen pass; the PDK's Magic
-`drc(full)` does NOT pass.** The Magic DRC failure is a resistor-head
-finding, reported below as a blocker for Magic signoff. It is not hidden or
-waived.
-
-A regeneration on klt 0.10.0 measures Magic `drc(full)` clean on this block
-and on `opamp_core` (2026-12-22, "klt 0.10.0 evaluated" below). That is a
-recorded experiment, not the committed evidence: this directory still holds
-the klt 0.7.0 stream, so the status above is unchanged.
+**Status: the PDK's Magic `drc(full)`, netgen, klt extraction and LVS pass;
+klt DRC is `clean_partial` (0 violations, 10 `capm` rules unchecked).** The
+PDK's KLayout decks report no `capm` violation on this cell
+(`capm-drc/capm-drc.json`); the assembled `opamp_core` does have `capm.10`
+findings (`opamp_core/README.md`). Rebuilt on klt 0.10.9 (issue #569); the
+resistor-head failure described under "Magic DRC blocker" below is resolved.
 
 ## Result
 
 | Step | Result | Evidence |
 |---|---|---|
-| `klt drc --deck sky130` | `status: "clean"`, `violation_count: 0` | `drc.json` |
+| `klt drc --deck sky130` | **`status: "clean_partial"`**, `violation_count: 0`, 85 rules; skipped: `drc.unmodeled_family:["capm"]` | `drc.json` |
+| PDK KLayout decks, front-end checks on | 0 `capm` violations; `.lydrc` also reports `licon.7` (2) and `m3.3ab` (1), not adjudicated | `capm-drc/` |
 | `klt extract --deck sky130` | `extracted`: 1 `res_high_po` + 1 `cap_mim`, 4 nets | `extract.json`, `opamp_comp.spice` |
-| Passive geometry check (`compose-cell.py`) | resistor `l_um 9.765`, `w_um 1.41`, 1 body; capacitor plate area 243.9844 um2 and perimeter 62.48 um (= `W*L*MF*m`, `2(W+L)`) | `extract.json` |
-| `klt lvs` (subckt-call reference, inline extraction) | `status: "match"`: devices 2/2, nets 4/4, pins 4/4; `body_verification: "verified"` | `lvs.json` |
-| LVS negative control (`XRz` substrate `vss` -> `d2`, scratch reference) | `status: "mismatch"`, `mismatch_count: 12`; devices 1/2 and nets 1/4 matched | `negative-control/` |
-| `compose-cell.py --check` | rebuild is byte-identical (SHA-256 of `opamp_comp.gds` and every `gen/*.gds`, reference text, verdict fields) | run it |
-| Magic 8.3.683 `drc(full)`, `sky130A.tech` | **FAIL: `drc_total` 2** (Magic `drc listall count total`; `drc listall why`: 3 boxes in 2 messages), all on the resistor heads: `licon.1c` "poly resistor contact length < 2.0um" and "poly contact extends poly resistor by < 2.16um". Non-vacuous: types seen include `xpolycontact ppolyres mimcap mimcapcontact metal1-4` | `magic-signoff/magic.json` |
-| netgen 1.5.133 + `sky130A_setup.tcl` (Magic extraction vs. the same reference) | `Circuits match uniquely.`, `Netlists match uniquely.`; pins `cz d2 out vss` equivalent. Magic extracts `X1 d2 cz vss sky130_fd_pr__res_high_po_1p41 l=9.765` and `X0 cz out sky130_fd_pr__cap_mim_m3_1 l=15.62 w=15.62` | `magic-signoff/netgen.out`, `magic-signoff/opamp_comp.magic.spice` |
+| Passive geometry check (`compose-cell.py`) | resistor `l_um 9.765`, `w_um 1.41`, 1 body; capacitor plate area 243.9844 um2 and perimeter 62.48 um | `extract.json` |
+| `klt lvs` (subckt-call reference, inline extraction) | `status: "match"`: devices 2/2, nets 4/4; `body_verification: "unchecked"` (no MOS in the cell) | `lvs.json` |
+| LVS negative control (`XRz` substrate `vss` -> `d2`) | `status: "mismatch"`, `mismatch_count: 12` | `negative-control/` |
+| `compose-cell.py --check` | rebuild is byte-identical | run it |
+| Magic 8.3.683 `drc(full)`, `sky130A.tech` | **PASS: `drc_total` 0**; types seen include `xpolycontact ppolyres mimcap` | `magic-signoff/magic.json` |
+| netgen 1.5.133 + `sky130A_setup.tcl` | `Circuits match uniquely.`, pins equivalent | `magic-signoff/netgen.out`, `magic-signoff/opamp_comp.magic.spice` |
 
-Toolchain: klt `0.7.0+g4cbdfa769875`, KLayout 0.30.12, sky130A open_pdks
+Toolchain: klt `0.10.9`, KLayout 0.30.14, sky130A open_pdks
 `c6d73a35f524070e85faff4a6a9eef49553ebc2b` (`layout/pdk.json`). Bounding box
--6.0 .. 39.5 x 0.0 .. 25.965 um (includes the pin stubs). Top-cell GDS
-SHA-256 `0b882615ffe00b5f14e208cfeb43a17f0f7be97f63a5ad40b3b3facb2f6e7b9e`.
+-6.0 .. 39.5 x 0.0 .. 25.965 um. Top-cell GDS SHA-256
+`3a014b24748ec477d037ae4dce551c19cc4b295f5adca2f5136fb8be7f5e9674`.
 
 ## Regenerate and check
 
-Use the pinned klt in a throwaway venv (no host-wide install is touched):
+Set up klt 0.10.9 and the pinned PDK as in `opamp_core/README.md`,
+"Regenerate and check", then:
 
 ```
-uv venv /tmp/klt-4cbdfa7
-uv pip install --python /tmp/klt-4cbdfa7/bin/python \
-  "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@4cbdfa7698752b720c0e627163867de1e23475f3"
-export PATH=/tmp/klt-4cbdfa7/bin:$PATH
 python3 layout/bin/compose-cell.py layout/opamp_comp/cell.json                       # regenerate
 python3 layout/bin/compose-cell.py layout/opamp_comp/cell.json --check               # reproduce
 python3 layout/bin/compose-cell.py layout/opamp_comp/cell.json --negative-control XRz:w=d2
-python3 layout/bin/magic-signoff.py layout/opamp_comp/cell.json                      # exits 3 today (Magic DRC)
+python3 layout/bin/magic-signoff.py layout/opamp_comp/cell.json                      # exits 0
+python3 layout/bin/capm-drc.py layout/opamp_comp/cell.json                           # exits 0
 ```
 
 ## Floorplan and conventions
@@ -110,6 +106,10 @@ python3 layout/bin/magic-signoff.py layout/opamp_comp/cell.json                 
   step and `magic-signoff/` is regenerated by running it.
 
 ## Magic DRC blocker
+
+**Resolved by the klt 0.10.9 rebuild (#569).** The rest of this section and
+its two subsections are the history of the klt 0.7.0 stream; "committed",
+"today" and "not adopted" in them refer to the time they were written.
 
 With the markers above Magic recognises the resistor as `xhrpoly`
 (`ppolyres`/`xpolycontact`) and applies the precision-resistor rules. The

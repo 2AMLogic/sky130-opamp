@@ -97,7 +97,7 @@ class KltCmd(unittest.TestCase):
 
     def test_default_reads_the_committed_pin(self):
         argv = pp.klt_cmd()
-        pin = json.loads(pp.PDK_PIN.read_text())
+        pin = json.loads(pp.PDK_PIN.read_text())["cells"]["passive_probes"]
         self.assertEqual(argv[0], "uvx")
         self.assertEqual(argv[-1], "klt")
         self.assertIn(f"@{pin['klt_commit']}", " ".join(argv))
