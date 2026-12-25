@@ -1,3 +1,4 @@
+import csv
 import json
 import shutil
 import tempfile
@@ -756,6 +757,25 @@ class CommittedTests(unittest.TestCase):
     def test_committed_spec_agrees_with_records(self):
         self.assertEqual(sf.check(_paths.REPO), [])
 
+    def test_cmrr_1hz_only_regression_changes_minimum_and_binding(self):
+        mapping = json.loads((_paths.REPO / sf.MAPPING).read_text(encoding="utf-8"))
+        for bias in ("mid", "window"):
+            with self.subTest(bias=bias):
+                fig, = (f for f in mapping["figures"]
+                        if f["csv"] == "cmrr" and f["where"]["cm_point"] == bias)
+                record = _paths.RECORDS / f"{fig['record']}-cmrr.csv"
+                with record.open(newline="", encoding="utf-8") as f:
+                    rows = list(csv.DictReader(f))
+                point, = (row for row in rows if row["cm_point"] == bias
+                          and row["corner"] == "tt" and float(row["temp_c"]) == 27
+                          and float(row["vdd_v"]) == 1.8)
+                point["cmrr_1hz_db"] = "49"
+                point["acm_1hz_db"] = str(float(point["adm_1hz_db"]) - 49)
+                minimum, tied, count = sf.worst(fig, rows)
+                self.assertEqual(count, 45)
+                self.assertEqual(minimum, 49)
+                self.assertEqual(tied, [point])
+
     def test_committed_scopes_are_explicit(self):
         m = json.loads((_paths.REPO / sf.MAPPING).read_text(encoding="utf-8"))
         allf = m["figures"] + m["campaign_figures"]
@@ -763,15 +783,16 @@ class CommittedTests(unittest.TestCase):
         # Offset evidence has no canonical campaign: it must stay explicitly historical.
         self.assertTrue(all(f["scope"] == "historical" and f.get("legacy_unverified")
                             for f in m["campaign_figures"]))
-        # Deterministic current claims cite the DR-013 canonical records, the
-        # issue-#110 independent-supply (cartesian) campaign, or the issue-#282
-        # PSRR re-run -- all on the same canonical DUT snapshot.
+        # Deterministic current claims cite the DR-013 paired records, the
+        # issue #110 independent-supply campaigns, or the issue #282 PSRR
+        # re-run, all on the same canonical DUT snapshot.
         for f in m["figures"]:
             if f["scope"] == "current":
                 self.assertIn(f["record"], (
                     "20261011-140526-04489d4-7e5893",  # DR-013 paired ac/tran-sr/dc-swing
                     "20261011-141126-04489d4-b4ac6f",  # DR-013 paired icmr/cmrr/tran-step
                     "20261011-194651-046fe81-86146b",  # issue #110 cartesian fleet campaign
+                    "20261011-200341-046fe81-f7ce78",  # DR-008 45-point CMRR grid
                     "20261114-032827-96d9fbc-288af8",  # issue #282 PSRR+/PSRR- re-run
                     "20261119-030444-02cc663-b6d61e",  # issue #506 November integrated-noise campaign
                 ))
