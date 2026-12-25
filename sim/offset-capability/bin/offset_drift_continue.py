@@ -40,8 +40,11 @@ Each request is the accepted B1 request with only the corner values changed
 (klt 0.7.0) has no ``--wait-for-capacity`` and its request-level wait covers a
 Spot-pool refusal only, so the driver itself reads the fleet's headroom
 (read-only ``status --json`` and ``admission``) immediately before every
-submission and submits nothing while there is no room for one instance. The
-read-only check consumes nothing; a refused, failed or interrupted submission
+submission and submits nothing while there is no room for one instance: fewer
+than eight instances running, vCPU budget for one more 16-vCPU instance (in use
+plus reserved) and an ``admitted`` preview. The preview alone is not enough: on
+2026-12-25 it answered ``admitted`` while the launch refused on the vCPU budget.
+The read-only check consumes nothing; a refused, failed or interrupted submission
 consumes one attempt.
 
 Outcome (`report` exit code): VERDICTS_ISSUED 0 | VERDICTS_PARTIAL 2 |
@@ -677,16 +680,46 @@ def _run(argv: list[str], timeout: float) -> tuple[int | None, str, str]:
     return p.returncode, p.stdout, p.stderr
 
 
+ONE_INSTANCE_VCPU = 16               # the pool's smallest type (c7i/c6i/m7i/m6i.4xlarge): what one more instance needs
+
+
+def _int(x) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
 def headroom_ok(obs: dict, below: int | None = None) -> bool:
     """The amendment's G0 criterion, as a function of one read-only observation:
-    a readable inventory with fewer than `below` instances running AND an
-    admission that would be admitted. Anything else is no room."""
+    a readable inventory with fewer than `below` instances running AND vCPU
+    room for one more instance (in use + reserved against the budget the launch
+    enforces, BATCH_MAX_VCPU) AND an admission that would be admitted. Anything
+    else, including a missing vCPU figure, is no room.
+
+    The vCPU term is what the fleet's launch refuses on. On 2026-12-25 the
+    first B2 submissions were made on an ``admitted`` preview with 112 vCPU in
+    use + 480 and + 256 reserved against a budget of 224; both were refused
+    before launch and consumed B2's two attempts."""
     below = MAX_RUNNING_INSTANCES if below is None else below
     if obs.get("problems"):
         return False
     n = obs.get("instance_count")
-    return (isinstance(n, int) and not isinstance(n, bool) and n < below
+    used, reserved, budget = (obs.get(k) for k in ("vcpus_in_use", "vcpus_reserved", "vcpu_budget"))
+    room = all(_int(x) for x in (used, reserved, budget)) and used + reserved + ONE_INSTANCE_VCPU <= budget
+    return (_int(n) and n < below and room
             and obs.get("admission_status") == "admitted" and bool(obs.get("observed_at")))
+
+
+def no_room_reason(obs: dict) -> str:
+    """Why one read-only observation is no room, for the log."""
+    if obs.get("problems"):
+        return "; ".join(obs["problems"])
+    out = [f"{obs.get('instance_count')} instance(s) running, admission {obs.get('admission_status')!r}"]
+    used, reserved, budget = (obs.get(k) for k in ("vcpus_in_use", "vcpus_reserved", "vcpu_budget"))
+    if not all(_int(x) for x in (used, reserved, budget)):
+        out.append(f"vCPU figures unreadable (in use {used!r}, reserved {reserved!r}, budget {budget!r})")
+    elif used + reserved + ONE_INSTANCE_VCPU > budget:
+        out.append(f"{used} vCPU in use + {reserved} reserved of a {budget} budget: no room for one more "
+                   f"{ONE_INSTANCE_VCPU}-vCPU instance")
+    return "; ".join(out)
 
 
 def fleet_headroom(script: str | None = None, profile: str = FLEET_PROFILE, timeout: float = 150.0) -> dict:
@@ -735,8 +768,7 @@ def wait_for_headroom(headroom, wait_s: float, poll_s: float, sleep, clock, log,
         obs = headroom()
         if headroom_ok(obs, below):
             return obs
-        why = "; ".join(obs.get("problems") or [f"{obs.get('instance_count')} instance(s) running, "
-                                                f"admission {obs.get('admission_status')!r}"])
+        why = no_room_reason(obs)
         elapsed = clock() - started
         if elapsed >= wait_s:
             log(f"STOP {what}: no fleet headroom within {wait_s:g}s ({why})")

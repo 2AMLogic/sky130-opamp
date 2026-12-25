@@ -7,6 +7,7 @@ import io
 import json
 import math
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -141,11 +142,11 @@ def preflight(tmp, acceptance=None):
     return oc.preflight(AMD, CAMP, records=Path(tmp), acceptance=acceptance)
 
 
-def run_plan(fleet, tmp, headroom=lambda: dict(OK_HEADROOM), acceptance=None, **kw):
+def run_plan(fleet, tmp, headroom=lambda: dict(OK_HEADROOM), acceptance=None, log=None, **kw):
     pre = preflight(tmp, acceptance)
     clock = Clock()
     return oc.execute(pre["plan"], CAMP, pre["reference"], LABEL, None, submit=fleet, records=Path(tmp),
-                      log=lambda *_: None, headroom=headroom, sleep=clock.sleep, clock=clock, **kw)
+                      log=log or (lambda *_: None), headroom=headroom, sleep=clock.sleep, clock=clock, **kw)
 
 
 def _indepsample(i, T, V):
@@ -248,6 +249,7 @@ class CommittedContinuation(unittest.TestCase):
     """The committed continuation ledger, recomputed from the raw records."""
 
     COMMITTED_GAP = "20261223-135839-drift-drift196c-933b68.drift.json"
+    B2_REFUSED = ("20261225-202229-offset-drift196c-B2-448cb6", "20261225-202310-offset-drift196c-B2-r2-1443c2")
 
     def _as_committed(self, rep, committed):
         """The recomputed report restricted to the keys of the record written on
@@ -263,8 +265,11 @@ class CommittedContinuation(unittest.TestCase):
         self.assertEqual(mine, {k: committed[k] for k in mine})
 
     def test_without_a_ruling_the_recorded_pe1_is_the_committed_capability_gap(self):
-        pre = preflight(oc.RECORDS)                      # no version-acceptance record
-        rep = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, oc.RECORDS)
+        with tempfile.TemporaryDirectory() as tmp:          # the ledger as it stood on 2026-12-23: PE1 only
+            seed_original(tmp)
+            seed_pe1(tmp)
+            pre = preflight(tmp)                            # no version-acceptance record
+            rep = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, Path(tmp))
         committed = json.loads((oc.RECORDS / self.COMMITTED_GAP).read_text())
         self._as_committed(rep, committed)
         self.assertEqual(rep["outcome"], "CAPABILITY_GAP_NO_VERDICT")
@@ -309,6 +314,36 @@ class CommittedContinuation(unittest.TestCase):
         self.assertIn("does not show that device mismatch draws match", va["limitation"])
         self.assertEqual(rep["b1"]["verdict"], "FAIL_SCREEN")
         self.assertAlmostEqual(rep["b1"]["sigma_mv"], 1.006, places=3)
+
+    def test_b2_s_two_attempts_are_recorded_fleet_capacity_refusals(self):
+        """B2 (2026-12-25): both attempts were refused by the fleet's vCPU budget
+        before launch, on headroom reads whose preview said ``admitted``."""
+        metas = [json.loads((oc.RECORDS / f"{rid}.summary.json").read_text()) for rid in self.B2_REFUSED]
+        self.assertEqual([(m["drift"]["step"], m["drift"]["attempt"]) for m in metas], [("B2", 1), ("B2", 2)])
+        self.assertEqual(metas[0]["git_sha"], metas[1]["git_sha"])
+        rec = subprocess.run(["git", "cat-file", "-e",
+                              f"{metas[0]['git_sha']}:sim/offset-capability/records/{oc.ACCEPTANCE_PATH.name}"],
+                             cwd=REPO, capture_output=True)
+        self.assertEqual(rec.returncode, 0)                # the decision record was committed before any submission
+        for m in metas:
+            self.assertEqual((m["client_klt_version"], m["exit_code"]), ("klt 0.7.0", 1))
+            self.assertEqual(m["drift"]["version_acceptance"], oc.ACCEPTANCE_PATH.name)
+            hr = m["headroom"]
+            self.assertEqual((hr["problems"], hr["instance_count"], hr["admission_status"]), ([], 7, "admitted"))
+            self.assertGreater(hr["vcpus_in_use"] + hr["vcpus_reserved"], hr["vcpu_budget"])
+            self.assertIn("exceeds BATCH_MAX_VCPU=224", m["stderr"])
+            self.assertIsNone(json.loads((oc.RECORDS / f"{m['record_id']}.klt.json").read_text()))
+        first, second = (json.loads((oc.RECORDS / f"{rid}.request.json").read_text()) for rid in self.B2_REFUSED)
+        self.assertEqual(first, second)                    # the retry was the identical request
+        pre = preflight(oc.RECORDS, ACC)
+        rep = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, oc.RECORDS)
+        self.assertEqual(rep["step_status"]["B2"], "FAILED_BATCH")
+        self.assertEqual([a["failure_kind"] for a in rep["accounting"]["attempts"]["B2"]],
+                         ["capacity_refusal"] * 2)
+        self.assertEqual(rep["accounting"]["capacity_refusals"], 2)
+        self.assertIn("B2", rep["conditions_not_measured"])
+        self.assertFalse(oc.headroom_ok(metas[0]["headroom"]))   # what let them through is now no room
+        self.assertFalse(oc.headroom_ok(metas[1]["headroom"]))
 
 
 # ------------------------------------------------------ version acceptance --
@@ -533,6 +568,54 @@ class VersionAcceptance(unittest.TestCase):
         self.assertIn("| Sample runs (every attempt counts its full n) | **301** | 602 |", text)
         self.assertIn("| Attempts, PE1 / B2 / B3 / B4 | 1 / 1 / 1 / 1 | 2 each |", text)
         self.assertIn("| — | — | none: every returned sample paired |", text)
+
+    def test_headroom_needs_vcpu_room_not_only_an_admitted_preview(self):
+        ok = lambda **kw: oc.headroom_ok(dict(OK_HEADROOM, **kw))
+        self.assertTrue(ok())                                        # 96 + 96 + 16 of 224: the G0 observation
+        self.assertTrue(ok(vcpus_in_use=96, vcpus_reserved=112))     # exactly room for one more instance
+        self.assertFalse(ok(vcpus_in_use=96, vcpus_reserved=113))
+        # the two reads that preceded B2's refused submissions on 2026-12-25
+        self.assertFalse(ok(instance_count=7, vcpus_in_use=112, vcpus_reserved=480))
+        self.assertFalse(ok(instance_count=7, vcpus_in_use=112, vcpus_reserved=256))
+        for missing in ("vcpus_in_use", "vcpus_reserved", "vcpu_budget"):
+            self.assertFalse(oc.headroom_ok({k: v for k, v in OK_HEADROOM.items() if k != missing}), missing)
+        self.assertFalse(oc.headroom_ok(dict(OK_HEADROOM, vcpus_reserved=None)))
+        self.assertEqual(oc.no_room_reason(dict(OK_HEADROOM, instance_count=7, vcpus_in_use=112, vcpus_reserved=480)),
+                         "7 instance(s) running, admission 'admitted'; 112 vCPU in use + 480 reserved of a 224 "
+                         "budget: no room for one more 16-vCPU instance")
+        self.assertIn("vCPU figures unreadable", oc.no_room_reason(
+            {k: v for k, v in OK_HEADROOM.items() if k != "vcpu_budget"}))
+        self.assertEqual(oc.no_room_reason(dict(NO_HEADROOM)),
+                         "9 instance(s) running, admission 'capacity_refused'")
+        self.assertEqual(oc.no_room_reason({"problems": ["status --json exit 1"]}), "status --json exit 1")
+
+    def test_oversubscribed_vcpu_budget_waits_and_consumes_no_attempt(self):
+        fleet = self.fleet()
+        polls, logs = [], []
+        over = dict(OK_HEADROOM, instance_count=7, vcpus_in_use=112, vcpus_reserved=480)   # admitted, no vCPU room
+
+        def headroom():
+            polls.append(1)
+            return dict(over) if len(polls) < 3 else dict(OK_HEADROOM)
+        rep = run_plan(fleet, self.tmp.name, headroom=headroom, poll_s=15, headroom_wait_s=900, log=logs.append,
+                       acceptance=ACC)
+        self.assertEqual(len(polls), 2 + 3)                          # two reads without room, then one per submission
+        self.assertEqual([(s, a) for _, s, a, _ in fleet.calls], [("B2", 1), ("B3", 1), ("B4", 1)])
+        self.assertEqual(fleet.calls[0][3]["vcpus_reserved"], 96)    # the submission saw the read with room
+        self.assertEqual(rep["outcome"], "VERDICTS_ISSUED")
+        self.assertEqual((rep["accounting"]["requests_submitted"], rep["accounting"]["capacity_refusals"]), (4, 0))
+        self.assertEqual(logs[0], "B2 attempt 1: no fleet headroom (7 instance(s) running, admission 'admitted'; "
+                                  "112 vCPU in use + 480 reserved of a 224 budget: no room for one more 16-vCPU "
+                                  "instance); re-checking in 15s")
+        with tempfile.TemporaryDirectory() as t2:
+            f2 = self.fleet_in(t2)
+            rep2 = run_plan(f2, t2, headroom=lambda: dict(over), poll_s=100, headroom_wait_s=900, acceptance=ACC)
+            self.assertEqual(f2.calls, [])                           # an admitted preview never submits by itself
+            self.assertEqual(rep2["outcome"], "HEADROOM_UNAVAILABLE")
+            self.assertEqual((rep2["stopped_at"], rep2["stop_reason"]), ("B2", "headroom"))
+            self.assertEqual(rep2["accounting"]["requests_submitted"], 1)
+            self.assertEqual(sorted(p.relative_to(Path(t2)).as_posix() for p in Path(t2).rglob("*") if p.is_file()),
+                             seeded_names(with_pe1=True))
 
 
 # ----------------------------------------------------------------- driver ----
