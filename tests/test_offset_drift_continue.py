@@ -1,5 +1,6 @@
 """Simulator-free tests for sim/offset-capability/bin/offset_drift_continue.py
-(issue #196): the PE1-first continuation of the offset-drift screen."""
+(issue #196): the PE1-first continuation of the offset-drift screen, under the
+amendment's pins and under the operator's version acceptance of 2026-12-25."""
 import contextlib
 import copy
 import io
@@ -25,12 +26,15 @@ OPERATOR_SHA = "sha256:3f177e4781e48eea73a4ec918e244f93e4725a0ee40ee65fb215d58fc
 AMD = oc.load_amendment()
 CAMP = oc.load_campaign()
 ORIG = od.load_plan()
-PINNED = oc.pinned_provenance(AMD)
+PINNED = oc.pinned_provenance(AMD)                 # the original image: runner 0.5.0, ngspice 46
+ACC = oc.load_acceptance()                         # the operator's 2026-12-25 ruling, as committed
+ACCEPTED = oc.continuation_provenance(AMD, ACC)    # the continuation jobs: runner 0.10.0, ngspice 47
 SEED = AMD["sample_ids"]["seed"]
 IDS = [f"{SEED}/{i}" for i in range(100)]
 REFERENCE_RECORDS = [v["record_id"] for v in AMD["pinned_identities"]["reference_records"].values()]
 LABEL = CAMP["label"]
 PROBE = "PE1_env_replay"            # the amendment's name for the PE1 probe
+PE1_RECORD = ACC["accepted_pe1"]["record_id"]      # the exact replay the ruling accepted
 OK_HEADROOM = {"ok": True, "observed_at": "2026-12-23T14:00:00Z", "instance_count": 6, "instance_cap": 50,
                "vcpus_in_use": 96, "vcpus_reserved": 96, "vcpu_budget": 224,
                "admission_status": "admitted", "admission_reason": None}
@@ -51,17 +55,27 @@ def seed_original(tmp):
         shutil.copy(oc.RECORDS / rel, Path(tmp) / rel)
 
 
-def seeded_names():
-    return sorted([f"{rid}.{ext}" for rid in REFERENCE_RECORDS for ext in ("request.json", "summary.json", "klt.json")]
-                  + list(SNAPSHOT))
+def seed_pe1(tmp):
+    """The recorded PE1 attempt (the exact replay the ruling accepted), copied into the temp ledger."""
+    for ext in ("request.json", "summary.json", "klt.json"):
+        shutil.copy(oc.RECORDS / f"{PE1_RECORD}.{ext}", Path(tmp) / f"{PE1_RECORD}.{ext}")
+
+
+def seeded_names(with_pe1=False):
+    return sorted([f"{rid}.{ext}" for rid in REFERENCE_RECORDS + ([PE1_RECORD] if with_pe1 else [])
+                   for ext in ("request.json", "summary.json", "klt.json")] + list(SNAPSHOT))
 
 
 class FakeFleet:
     """Stands in for `klt sim` on the pinned client: PE1 returns the accepted B1
-    sample, a batch returns REF's realization plus ``drift_fn``, with REF's seeds."""
+    sample, a batch returns REF's realization plus ``drift_fn``, with REF's seeds.
+    ``runner``, ``engine`` and ``dut`` are what the fleet image reports."""
 
-    def __init__(self, records, ref, drift_fn=lambda i, T, V: 0.0, runner=PINNED["runner_klt_version"]):
+    def __init__(self, records, ref, drift_fn=lambda i, T, V: 0.0, runner=PINNED["runner_klt_version"],
+                 engine=PINNED["engine_version"],
+                 dut=dut_identity.sha256_file(oc.RECORDS / SNAPSHOT[0]).removeprefix("sha256:")):
         self.records, self.ref, self.drift_fn, self.runner = Path(records), ref, drift_fn, runner
+        self.engine, self.dut = engine, dut
         self.calls, self.n = [], 0
         self.fail_calls = set()        # 1-based call numbers returning no report
         self.mutators = []             # callables(payload, req, n) -> payload
@@ -84,9 +98,14 @@ class FakeFleet:
                                 "mismatch_seed": r["mismatch_seed"]}})
         return {"status": "pass", "corners": corners,
                 "environment": {"monte_carlo": {"n": n, "seed": mc["seed"], "vary": "mismatch"},
-                                "engine": "ngspice", "engine_version": PINNED["engine_version"],
+                                "engine": "ngspice", "engine_version": self.engine,
                                 "models_lib_sha256": PINNED["models_lib_sha256"],
                                 "netlist_sha256": PINNED["netlist_sha256"],
+                                "netlist_closure": [
+                                    {"path": "sim/offset-capability/records/dut-drift196/offset_dc.spice",
+                                     "sha256": PINNED["netlist_sha256"]},
+                                    {"path": "sim/offset-capability/records/dut-drift196/opamp_core.spice",
+                                     "sha256": self.dut}],
                                 "remote": {"job_id": f"job{self.n}", "runner_klt_version": self.runner}}}
 
     def __call__(self, req, label, backend, extra):
@@ -117,12 +136,13 @@ class Clock:
         self.t += s
 
 
-def preflight(tmp):
-    return oc.preflight(AMD, CAMP, records=Path(tmp))
+def preflight(tmp, acceptance=None):
+    """Without a version-acceptance record: the amendment's pins apply."""
+    return oc.preflight(AMD, CAMP, records=Path(tmp), acceptance=acceptance)
 
 
-def run_plan(fleet, tmp, headroom=lambda: dict(OK_HEADROOM), **kw):
-    pre = preflight(tmp)
+def run_plan(fleet, tmp, headroom=lambda: dict(OK_HEADROOM), acceptance=None, **kw):
+    pre = preflight(tmp, acceptance)
     clock = Clock()
     return oc.execute(pre["plan"], CAMP, pre["reference"], LABEL, None, submit=fleet, records=Path(tmp),
                       log=lambda *_: None, headroom=headroom, sleep=clock.sleep, clock=clock, **kw)
@@ -207,30 +227,46 @@ class CommittedRecords(unittest.TestCase):
     def test_preflight_refuses_a_changed_amendment_or_live_design(self):
         camp = copy.deepcopy(CAMP)
         camp["amendment"]["sha256"] = "sha256:" + "0" * 64
-        self.assertTrue(any("amendment" in p for p in oc.preflight(AMD, camp, records=oc.RECORDS)["problems"]))
+        probs = oc.preflight(AMD, camp, records=oc.RECORDS, acceptance=None)["problems"]
+        self.assertTrue(any("amendment" in p for p in probs), probs)
         camp = copy.deepcopy(CAMP)
         camp["ceilings"]["max_requests"] = 9
-        self.assertTrue(any("max_requests" in p for p in oc.preflight(AMD, camp, records=oc.RECORDS)["problems"]))
+        probs = oc.preflight(AMD, camp, records=oc.RECORDS, acceptance=None)["problems"]
+        self.assertTrue(any("max_requests" in p for p in probs), probs)
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             for rel in SNAPSHOT:
                 (tmp / rel).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(oc.RECORDS / rel, tmp / rel)
             tmp.joinpath("dut-drift196", "offset_dc.spice").write_text(".include opamp_core.spice\n")
-            probs = oc.preflight(AMD, CAMP, records=tmp, repo=tmp)["problems"]
+            probs = oc.preflight(AMD, CAMP, records=tmp, repo=tmp, acceptance=None)["problems"]
             self.assertTrue(any("bench netlist" in p for p in probs), probs)
             self.assertFalse(any("DUT snapshot" in p for p in probs), probs)
 
 
 class CommittedContinuation(unittest.TestCase):
-    """The committed continuation ledger (one PE1 attempt, 2026-12-23) recomputes to
-    the recorded capability gap: exact replay on a changed fleet image."""
+    """The committed continuation ledger, recomputed from the raw records."""
 
-    def test_committed_ledger_is_the_pe1_capability_gap(self):
-        pre = preflight(oc.RECORDS)
+    COMMITTED_GAP = "20261223-135839-drift-drift196c-933b68.drift.json"
+
+    def _as_committed(self, rep, committed):
+        """The recomputed report restricted to the keys of the record written on
+        2026-12-23, before `dut_sha256` was echoed from the netlist closure.
+        `label`, `dut`, `stopped_at` and `stop_reason` are added by the `run`
+        path, not by the report itself."""
+        rep = copy.deepcopy(rep)
+        for p in rep["provenance"].values():
+            p.pop("dut_sha256", None)
+        self.assertEqual(set(committed) - set(rep), {"label", "dut", "stopped_at", "stop_reason"})
+        self.assertEqual(committed["stop_reason"], "provenance_pinned")
+        mine = {k: rep[k] for k in committed if k in rep}
+        self.assertEqual(mine, {k: committed[k] for k in mine})
+
+    def test_without_a_ruling_the_recorded_pe1_is_the_committed_capability_gap(self):
+        pre = preflight(oc.RECORDS)                      # no version-acceptance record
         rep = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, oc.RECORDS)
-        committed = json.loads((oc.RECORDS / "20261223-135839-drift-drift196c-933b68.drift.json").read_text())
-        self.assertEqual(rep, {k: committed[k] for k in rep})
+        committed = json.loads((oc.RECORDS / self.COMMITTED_GAP).read_text())
+        self._as_committed(rep, committed)
         self.assertEqual(rep["outcome"], "CAPABILITY_GAP_NO_VERDICT")
         self.assertEqual(rep["pairing_evidence"]["failed_items"], ["pe1_replay", "provenance_pinned"])
         self.assertTrue(rep["pe1"]["seed_equal"])
@@ -246,9 +282,257 @@ class CommittedContinuation(unittest.TestCase):
         hr = rep["accounting"]["attempts"]["PE1_env_replay"][0]["headroom"]
         self.assertEqual((hr["instance_count"], hr["admission_status"]), (6, "admitted"))
         self.assertEqual(rep["b1"]["verdict"], "FAIL_SCREEN")
+        self.assertIsNone(rep["version_acceptance"])
+        self.assertEqual(rep["provenance_pins"], {"reference_records": PINNED, "continuation_jobs": PINNED})
+        self.assertEqual(rep["provenance"]["PE1_env_replay"]["dut_sha256"],
+                         AMD["pinned_identities"]["dut"]["opamp_core_sha256"].removeprefix("sha256:"))
         self.assertTrue(oc.is_capacity_refusal({"stderr": "9 instance(s) already running + 1 requested exceeds "
                                                           "BATCH_MAX_CONCURRENT_INSTANCES=8"}))
         self.assertFalse(oc.is_capacity_refusal({"stderr": "klt sim exit 1: no JSON report on stdout"}))
+
+    def test_under_the_ruling_the_recorded_pe1_is_accepted(self):
+        pre = preflight(oc.RECORDS, ACC)
+        self.assertEqual(pre["problems"], [])
+        rep = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, oc.RECORDS)
+        self.assertTrue(rep["pe1"]["ok"])
+        self.assertEqual(rep["pe1"]["provenance_problems"], [])
+        self.assertEqual((rep["pe1"]["record_id"], rep["pe1"]["job_id"]),
+                         (PE1_RECORD, ACC["accepted_pe1"]["job_id"]))
+        self.assertEqual(rep["pairing_evidence"]["failed_items"], [])
+        self.assertEqual(rep["accounting"]["attempts"]["PE1_env_replay"][0]["record_id"], PE1_RECORD)
+        self.assertEqual(rep["provenance_pins"], {"reference_records": PINNED, "continuation_jobs": ACCEPTED})
+        va = rep["version_acceptance"]
+        self.assertEqual(va["record"], oc.ACCEPTANCE_PATH.name)
+        self.assertEqual(va["change"], {"runner_klt_version": {"from": "0.5.0", "to": "0.10.0"},
+                                        "engine_version": {"from": "46", "to": "47"}})
+        self.assertEqual(va["operator_ruling"], ACC["operator_ruling"])
+        self.assertIn("does not show that device mismatch draws match", va["limitation"])
+        self.assertEqual(rep["b1"]["verdict"], "FAIL_SCREEN")
+        self.assertAlmostEqual(rep["b1"]["sigma_mv"], 1.006, places=3)
+
+
+# ------------------------------------------------------ version acceptance --
+
+class VersionAcceptance(unittest.TestCase):
+    """The operator's 2026-12-25 ruling: the recorded PE1 replay is accepted on
+    klt 0.10.0 / ngspice 47 and B2-B4 run at exactly that provenance."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        seed_original(self.tmp.name)
+        seed_pe1(self.tmp.name)
+
+    def fleet_in(self, tmp, **kw):
+        """A fake fleet at the accepted versions over a temp ledger holding the
+        original records and the recorded PE1 attempt."""
+        kw.setdefault("runner", ACCEPTED["runner_klt_version"])
+        kw.setdefault("engine", ACCEPTED["engine_version"])
+        seed_original(tmp)
+        seed_pe1(tmp)
+        return FakeFleet(tmp, preflight(tmp, ACC)["reference"], **kw)
+
+    def fleet(self, **kw):
+        return self.fleet_in(self.tmp.name, **kw)
+
+    def test_committed_record_names_the_ruling_and_the_change(self):
+        r = ACC["operator_ruling"]
+        self.assertEqual(r["text"], "Operator ruling, 2026-12-25: Accept the exact replay on klt 0.10.0 and "
+                                   "ngspice 47, and state the version change in the record. Continue within "
+                                   "the approved limit of 8 requests and 602 sample runs.")
+        self.assertEqual(r["ruling_comment"],
+                         "https://github.com/2AMLogic/sky130-opamp/issues/196#issuecomment-8069642008")
+        self.assertEqual((r["date"], r["author"]), ("2026-12-25", "rjwalters"))
+        self.assertEqual(ACC["amendment"]["sha256"], OPERATOR_SHA)
+        self.assertEqual(ACC["accepted_change"]["runner_klt_version"], {"from": "0.5.0", "to": "0.10.0"})
+        self.assertEqual(ACC["accepted_change"]["engine_version"], {"from": "46", "to": "47"})
+        self.assertEqual(ACC["accepted_pe1"]["record_id"], PE1_RECORD)
+        self.assertEqual(ACC["accepted_pe1"]["job_id"], "klt-sim-d6b67a1bcddc")
+
+    def test_ceilings_are_unchanged_and_the_ledger_accounting_is_cumulative(self):
+        for k in ("max_attempts_per_step", "max_attempts_probe", "max_requests", "max_sample_runs_including_retries"):
+            self.assertEqual(ACC["ceilings"][k], CAMP["ceilings"][k], k)
+        self.assertEqual((ACC["ceilings"]["max_requests"], ACC["ceilings"]["max_sample_runs_including_retries"]), (8, 602))
+        plan = preflight(self.tmp.name, ACC)["plan"]                # the plan the acceptance yields
+        self.assertEqual(plan["budget"], {"max_attempts_per_logical_batch": 2, "max_attempts_probe": 2,
+                                          "max_requests": 8})
+        self.assertEqual(plan["max_sample_runs"], 602)
+        led = od.load_ledger(LABEL, Path(self.tmp.name), frozenset(oc.STEPS))
+        self.assertEqual(oc.sample_runs(plan, led), 1)              # PE1, already spent, still counted
+        worst = {k: [{}, {}] for k in oc.STEPS}                     # two attempts of every step
+        self.assertEqual(oc.sample_runs(plan, worst), 2 + 3 * 200)  # 602: PE1's retries included
+
+    def test_record_passes_preflight_and_pe1_is_not_resubmitted(self):
+        pre = preflight(self.tmp.name, ACC)
+        self.assertEqual(pre["problems"], [])
+        self.assertEqual(pre["reference"]["pinned"], PINNED)                 # REF still checked against 0.5.0 / 46
+        self.assertEqual(pre["reference"]["continuation_pinned"], ACCEPTED)
+        fleet = self.fleet(drift_fn=lambda i, T, V: 5e-5 * math.sin(i) * (T / 100 + (V - 1.8)))
+        rep = run_plan(fleet, self.tmp.name, acceptance=ACC)
+        self.assertEqual([(s, a) for _, s, a, _ in fleet.calls], [("B2", 1), ("B3", 1), ("B4", 1)])
+        self.assertEqual(rep["outcome"], "VERDICTS_ISSUED")
+        self.assertEqual(rep["exit_code"], 0)
+        self.assertTrue(rep["pe1"]["ok"])
+        self.assertEqual(rep["pe1"]["record_id"], PE1_RECORD)
+        self.assertEqual(rep["conditions_measured"], ["B2", "B3", "B4"])
+        self.assertEqual({v["verdict"] for v in rep["verdicts"].values()}, {"PASS_SCREEN"})
+        self.assertEqual(rep["pairing_evidence"]["failed_items"] + rep["pairing_evidence"]["unevaluated_items"], [])
+        acc = rep["accounting"]
+        self.assertEqual((acc["requests_submitted"], acc["sample_runs"]), (4, 301))     # PE1 included
+        self.assertEqual((acc["max_requests"], acc["max_sample_runs"]), (8, 602))
+        for meta in (json.loads((Path(self.tmp.name) / f"{a['record_id']}.summary.json").read_text())
+                     for s in ("B2", "B3", "B4") for a in acc["attempts"][s]):
+            self.assertEqual(meta["drift"]["version_acceptance"], oc.ACCEPTANCE_PATH.name)
+        self.assertEqual(json.loads((Path(self.tmp.name) / f"{PE1_RECORD}.summary.json").read_text())["drift"]
+                         .get("version_acceptance"), None)               # the 2026-12-23 attempt predates the ruling
+        # the report recomputes identically from the records
+        pre = preflight(self.tmp.name, ACC)
+        again = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, Path(self.tmp.name))
+        self.assertEqual(json.dumps(rep, sort_keys=True), json.dumps(again, sort_keys=True))
+        self.assertEqual(oc.gate_stop(again), None)
+
+    def test_b2_b4_job_at_any_other_version_stops_the_campaign(self):
+        for runner, engine in (("0.10.9", "47"), ("0.5.0", "46"), ("0.10.0", "46"), ("0.10.0", "48"), ("0.10.0", "44.2")):
+            with self.subTest(runner=runner, engine=engine), tempfile.TemporaryDirectory() as t2:
+                fleet = self.fleet_in(t2, runner=runner, engine=engine)
+                rep = run_plan(fleet, t2, acceptance=ACC)
+                self.assertEqual([s for _, s, _, _ in fleet.calls], ["B2"], (runner, engine))
+                self.assertEqual(rep["outcome"], "CAPABILITY_GAP_NO_VERDICT")
+                self.assertEqual(rep["stop_reason"], "provenance_pinned")
+                self.assertIn("provenance_pinned", rep["pairing_evidence"]["failed_items"])
+                self.assertEqual(rep["verdicts"]["B2"], None)             # withheld, not failed, not passed
+                self.assertIn("B2", rep["verdicts_withheld"])
+                self.assertEqual(rep["conditions_not_measured"], ["B3", "B4"])
+                self.assertEqual(rep["accounting"]["requests_submitted"], 2)
+                self.assertEqual(rep["accounting"]["sample_runs"], 101)
+
+    def test_missing_or_other_hash_in_a_later_job_stops_at_that_step(self):
+        env_of = lambda payload: payload["environment"]
+        cases = {
+            "missing runner": lambda p: env_of(p)["remote"].pop("runner_klt_version"),
+            "missing engine": lambda p: env_of(p).pop("engine_version"),
+            "other models library": lambda p: env_of(p).update(models_lib_sha256="0" * 64),
+            "missing models library": lambda p: env_of(p).pop("models_lib_sha256"),
+            "other bench": lambda p: env_of(p).update(netlist_sha256="1" * 64),
+            "no DUT in the closure": lambda p: env_of(p).pop("netlist_closure"),
+            "other DUT in the closure": lambda p: env_of(p)["netlist_closure"][1].update(sha256="2" * 64),
+        }
+        for what, mutate in cases.items():
+            with self.subTest(what=what), tempfile.TemporaryDirectory() as t2:
+                fleet = self.fleet_in(t2)                               # calls are B2, B3, B4: 1, 2, 3
+
+                def break_b3(payload, req, n, m=mutate):
+                    if n == 2:
+                        m(payload)
+                    return payload
+                fleet.mutators.append(break_b3)
+                rep = run_plan(fleet, t2, acceptance=ACC)
+                self.assertEqual([s for _, s, _, _ in fleet.calls], ["B2", "B3"], what)
+                self.assertEqual(rep["outcome"], "CAPABILITY_GAP_NO_VERDICT")
+                self.assertEqual(rep["stop_reason"], "provenance_pinned", what)
+                self.assertIsNone(rep["verdicts"]["B3"], what)
+                self.assertIn("B3", rep["verdicts_withheld"], what)
+                self.assertIsNotNone(rep["verdicts"]["B2"], what)         # B2 was judged on its own evidence
+                self.assertTrue(rep["conditions"]["B3"]["job"]["provenance_problems"], what)
+                self.assertEqual(rep["accounting"]["sample_runs"], 201, what)
+
+    def test_reference_records_are_still_checked_against_the_amendment_pins(self):
+        rid = REFERENCE_RECORDS[2]                                   # accepted B1
+        path = Path(self.tmp.name) / f"{rid}.klt.json"
+        payload = json.loads(path.read_text())
+        payload["environment"]["remote"]["runner_klt_version"] = "0.10.0"
+        path.write_text(json.dumps(payload))
+        probs = preflight(self.tmp.name, ACC)["problems"]
+        self.assertEqual(probs, ["original B1: runner_klt_version '0.10.0' differs from the pinned '0.5.0'"])
+        self.assertEqual(oc.load_reference(AMD, ORIG, "drift196", oc.RECORDS)["problems"], [])
+
+    def test_record_naming_versions_other_than_the_recorded_pe1_is_refused(self):
+        acc = copy.deepcopy(ACC)
+        acc["required_job_provenance"]["runner_klt_version"] = "0.11.0"
+        acc["accepted_change"]["runner_klt_version"]["to"] = "0.11.0"
+        acc["operator_ruling"]["text"] = ACC["operator_ruling"]["text"].replace("klt 0.10.0", "klt 0.11.0")
+        probs = preflight(self.tmp.name, acc)["problems"]
+        self.assertEqual(probs, ["version acceptance: recorded PE1 echoes: runner_klt_version '0.10.0' differs "
+                                 "from the pinned '0.11.0'"])
+        acc["operator_ruling"]["text"] = "Operator ruling, 2026-12-25: continue."
+        self.assertIn("version acceptance: the quoted ruling does not name klt 0.11.0",
+                      preflight(self.tmp.name, acc)["problems"])
+        acc = copy.deepcopy(ACC)
+        acc["accepted_change"]["engine_version"]["from"] = "45"
+        self.assertTrue(any("accepted_change.engine_version '45' -> '47' is not the amendment's" in p
+                            for p in preflight(self.tmp.name, acc)["problems"]))
+
+    def test_record_with_another_amendment_ceilings_or_pe1_is_refused(self):
+        acc = copy.deepcopy(ACC)
+        acc["ceilings"]["max_requests"] = 9
+        self.assertIn("version acceptance: ceilings.max_requests=9 differs from the campaign's 8",
+                      preflight(self.tmp.name, acc)["problems"])
+        acc = copy.deepcopy(ACC)
+        acc["amendment"]["sha256"] = "sha256:" + "0" * 64
+        self.assertIn("version acceptance: names another amendment sha256 than the campaign decision",
+                      preflight(self.tmp.name, acc)["problems"])
+        acc = copy.deepcopy(ACC)
+        acc["required_job_provenance"]["opamp_core_sha256"] = "sha256:" + "3" * 64
+        self.assertIn("version acceptance: required_job_provenance.opamp_core_sha256 differs from the amendment's pin",
+                      preflight(self.tmp.name, acc)["problems"])
+        acc = copy.deepcopy(ACC)
+        acc["accepted_pe1"]["record_id"] = "20261223-135704-offset-drift196c-PE1_env_replay-000000"
+        acc["accepted_pe1"]["job_id"] = "klt-sim-000000000000"
+        probs = preflight(self.tmp.name, acc)["problems"]
+        self.assertTrue(any("the ledger's accepted PE1 is" in p for p in probs), probs)
+        self.assertTrue(any("is not the pinned 'klt-sim-000000000000'" in p for p in probs), probs)
+        acc = copy.deepcopy(ACC)
+        acc["accepted_pe1"]["summary_sha256"] = "sha256:" + "4" * 64
+        self.assertTrue(any("recorded PE1 summary record hashes to" in p
+                            for p in preflight(self.tmp.name, acc)["problems"]))
+        acc = copy.deepcopy(ACC)
+        acc["operator_ruling"]["ruling_comment"] = "https://github.com/2AMLogic/sky130-opamp/issues/196"
+        self.assertTrue(any("is not a comment of issue #196" in p for p in preflight(self.tmp.name, acc)["problems"]))
+
+    def test_record_without_the_recorded_pe1_in_the_ledger_refuses_everything(self):
+        with tempfile.TemporaryDirectory() as t2:
+            fleet = self.fleet_in(t2)
+            for p in Path(t2).glob(f"{PE1_RECORD}.*"):                 # a ledger with no PE1 attempt at all
+                p.unlink()
+            self.assertEqual(preflight(t2, ACC)["problems"], [
+                "version acceptance: the recorded PE1 attempt is not an accepted attempt of the ledger "
+                "(PE1 is not resubmitted)"])
+            with mock.patch.object(oc, "RECORDS", Path(t2)), \
+                    mock.patch.object(oc.sh, "klt_version", lambda: "klt 0.7.0+gfc35718e4add"), \
+                    mock.patch.object(oc, "default_submit") as submit, \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(oc.main(["run", "--backend", "batch"]), 1)
+            submit.assert_not_called()                                  # nothing submitted, not even PE1
+            self.assertIn("PREFLIGHT REFUSED: version acceptance: the recorded PE1 attempt", err.getvalue())
+
+    def test_no_record_leaves_the_amendment_pins_and_still_stops_at_the_recorded_pe1(self):
+        self.assertIsNone(oc.load_acceptance(Path(self.tmp.name) / "none.json"))
+        self.assertEqual(oc.continuation_provenance(AMD, None), PINNED)
+        pre = preflight(self.tmp.name, acceptance=None)
+        self.assertEqual(pre["problems"], [])
+        self.assertIsNone(pre["reference"]["acceptance"])
+        fleet = self.fleet()
+        rep = run_plan(fleet, self.tmp.name)                        # the fleet now reports the accepted image
+        self.assertEqual(fleet.calls, [])                           # PE1 is already in the ledger: not resubmitted
+        self.assertEqual(rep["outcome"], "CAPABILITY_GAP_NO_VERDICT")
+        self.assertEqual(rep["stop_reason"], "provenance_pinned")
+        self.assertEqual(rep["pairing_evidence"]["failed_items"], ["pe1_replay", "provenance_pinned"])
+        self.assertIsNone(rep["version_acceptance"])
+
+    def test_report_cli_states_the_accepted_versions_and_renders_the_tables(self):
+        fleet = self.fleet()                                         # B2-B4 at the accepted versions
+        run_plan(fleet, self.tmp.name, acceptance=ACC)
+        with mock.patch.object(oc, "RECORDS", Path(self.tmp.name)), contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(oc.main(["report", "--tables"]), 0)
+        text = out.getvalue()
+        summary = json.loads(text[:text.index("\n| Step | Condition")])
+        self.assertEqual(summary["outcome"], "VERDICTS_ISSUED")
+        self.assertEqual(summary["required_provenance"], ACCEPTED)
+        self.assertIn("| B2 | -40 °C / 1.98 V | ACCEPTED | `job1` | 100 of 100 (100 returned) |", text)
+        self.assertIn("| B1 (original run) | -40 °C / 1.62 V | measured | `klt-sim-9128edec529b` |", text)
+        self.assertIn("| Sample runs (every attempt counts its full n) | **301** | 602 |", text)
+        self.assertIn("| Attempts, PE1 / B2 / B3 / B4 | 1 / 1 / 1 / 1 | 2 each |", text)
+        self.assertIn("| — | — | none: every returned sample paired |", text)
 
 
 # ----------------------------------------------------------------- driver ----
@@ -392,7 +676,7 @@ class Execute(unittest.TestCase):
         camp["ceilings"]["max_requests"] = 3
         fleet = self.fleet()
         fleet.fail_calls = set(range(2, 9))
-        pre = oc.preflight(AMD, camp, records=Path(self.tmp.name))      # a tighter ceiling than the amendment's
+        pre = oc.preflight(AMD, camp, records=Path(self.tmp.name), acceptance=None)   # a tighter ceiling than the amendment's
         clock = Clock()
         rep = oc.execute(pre["plan"], camp, pre["reference"], LABEL, None, submit=fleet, records=Path(self.tmp.name),
                          log=lambda *_: None, headroom=lambda: dict(OK_HEADROOM), sleep=clock.sleep, clock=clock)
@@ -534,7 +818,9 @@ class Execute(unittest.TestCase):
         fleet = self.fleet()
         fleet.fail_calls = {2, 3}
         run_plan(fleet, self.tmp.name)
-        with mock.patch.object(oc, "RECORDS", Path(self.tmp.name)), contextlib.redirect_stdout(io.StringIO()) as out:
+        with mock.patch.object(oc, "RECORDS", Path(self.tmp.name)), \
+                mock.patch.object(oc, "load_acceptance", lambda path=None: None), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
             code = oc.main(["report"])
         self.assertEqual(code, 2)
         self.assertEqual(json.loads(out.getvalue())["outcome"], "VERDICTS_PARTIAL")
@@ -548,6 +834,7 @@ class Execute(unittest.TestCase):
         for version, wait, headroom in (("klt 0.10.11.dev670+ge2af956e0845", None, None),
                                         ("klt 0.7.0+gfc35718e4add", "0", lambda: dict(NO_HEADROOM))):
             with mock.patch.object(oc, "RECORDS", Path(pre)), \
+                    mock.patch.object(oc, "load_acceptance", lambda path=None: None), \
                     mock.patch.object(oc.sh, "klt_version", lambda v=version: v), \
                     mock.patch.object(oc, "default_submit") as submit, \
                     mock.patch.object(oc, "fleet_headroom", headroom or oc.fleet_headroom), \

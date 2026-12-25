@@ -13,7 +13,7 @@ amendment's sha256, the ceilings used and the capacity gate (G0) result.
   B4   batch, n=100   125 C / 1.98 V
 
   offset_drift_continue.py run    [--backend batch] [--dry-run] [--headroom-wait-s N]
-  offset_drift_continue.py report [--write]
+  offset_drift_continue.py report [--write] [--tables]
 
 Reference and DUT come from the ORIGINAL run (ledger label ``drift196``): the
 accepted B0_ref batch is the reference of every residual and every request is
@@ -22,6 +22,18 @@ A changed amendment, canonical netlist, bench, DUT, runner, engine or models
 library is a stop, never a re-baseline. The continuation keeps its own
 append-only ledger (label ``drift196c``); the original plan, its ledger and its
 records are read, never written.
+
+Version acceptance (2026-12-25). The fleet image changed between the original
+run and PE1, which stopped the campaign on 2026-12-23.
+``records/offset-drift-version-acceptance-196.json`` transcribes the operator's
+ruling of 2026-12-25: the recorded PE1 replay is accepted on runner klt 0.10.0
+and ngspice 47, and B2-B4 run within the same cumulative ceilings. Under that
+record the continuation jobs (PE1, B2-B4) must echo exactly the accepted runner
+and engine versions plus the amendment's models library, bench and DUT hashes;
+the original reference records stay checked against the amendment's 0.5.0 / 46.
+Without the record nothing changes: the amendment's pins apply and the recorded
+PE1 still stops the campaign. Any other or missing value in a B2-B4 job stops
+the campaign under the record too.
 
 Each request is the accepted B1 request with only the corner values changed
 (n=1 for PE1), plus the host-rule submit-side capacity wait. The pinned client
@@ -60,6 +72,8 @@ from spice_harness import allocate_record_id, write_new  # noqa: E402
 RECORDS, REPO = od.RECORDS, od.REPO
 AMENDMENT_PATH = RECORDS / "offset-drift-plan-196-amendment.json"
 CAMPAIGN_PATH = RECORDS / "offset-drift-campaign-196.json"
+ACCEPTANCE_PATH = RECORDS / "offset-drift-version-acceptance-196.json"
+_DEFAULT = object()                  # preflight(): load the committed acceptance record, if any
 PROBE = "PE1_env_replay"          # the amendment's step name for the PE1 pairing probe
 STEPS = (PROBE, "B2", "B3", "B4")
 BATCHES = ("B2", "B3", "B4")
@@ -82,6 +96,11 @@ def _sha(path: Path) -> str:
     return dut_identity.sha256_file(path) if path.is_file() else "<missing>"
 
 
+def _bare(v) -> str:
+    """klt reports hashes bare; the amendment and the acceptance record write "sha256:<hex>"."""
+    return str(v).removeprefix("sha256:")
+
+
 # --------------------------------------------------------------- the plan ----
 
 def load_amendment(path: Path = AMENDMENT_PATH) -> dict:
@@ -101,12 +120,39 @@ def load_campaign(path: Path = CAMPAIGN_PATH) -> dict:
 
 
 def pinned_provenance(amd: dict) -> dict:
+    """The amendment's pins: the provenance of the ORIGINAL reference jobs."""
     p = amd["pinned_identities"]
-    bare = lambda v: str(v).removeprefix("sha256:")   # klt reports hashes bare; the amendment writes "sha256:<hex>"
     return {"runner_klt_version": p["runner"]["runner_klt_version"],
             "engine_version": str(p["engine"]["version"]),
-            "models_lib_sha256": bare(p["models"]["models_lib_sha256"]),
-            "netlist_sha256": bare(p["dut"]["bench_netlist_sha256"])}
+            "models_lib_sha256": _bare(p["models"]["models_lib_sha256"]),
+            "netlist_sha256": _bare(p["dut"]["bench_netlist_sha256"])}
+
+
+def load_acceptance(path: Path | None = ACCEPTANCE_PATH) -> dict | None:
+    """The operator's 2026-12-25 version-acceptance ruling as the driver reads
+    it, or None when no such record is committed (the amendment's pins then
+    apply unchanged and the recorded PE1 still stops the campaign)."""
+    path = Path(path) if path else None
+    if path is None or not path.is_file():
+        return None
+    acc = json.loads(path.read_text())
+    for k in ("amendment", "operator_ruling", "accepted_change", "accepted_pe1", "ceilings", "required_job_provenance"):
+        if k not in acc:
+            raise od.DriftError(f"version-acceptance decision {path} lacks {k!r}")
+    return acc
+
+
+def continuation_provenance(amd: dict, acc: dict | None) -> dict:
+    """What every continuation job (PE1, B2-B4) must echo: the amendment's pins,
+    with the runner and engine versions the ruling accepted. The models library
+    and bench hash are the amendment's own; under the record the DUT hash the
+    report's netlist closure names is required as well."""
+    base = pinned_provenance(amd)
+    if acc is None:
+        return base
+    r = acc["required_job_provenance"]
+    return {**base, "runner_klt_version": str(r["runner_klt_version"]), "engine_version": str(r["engine_version"]),
+            "dut_sha256": _bare(r["opamp_core_sha256"])}
 
 
 def provenance_problems(prov: dict, pinned: dict) -> list[str]:
@@ -118,6 +164,94 @@ def provenance_problems(prov: dict, pinned: dict) -> list[str]:
             out.append(f"{k} missing from the report's provenance")
         elif str(got) != str(want):
             out.append(f"{k} {got!r} differs from the pinned {want!r}")
+    return out
+
+
+def closure_dut_sha256(payload) -> str | None:
+    """The DUT hash a report's ``netlist_closure`` names for the snapshot file,
+    or None when it names none."""
+    env = payload.get("environment") if isinstance(payload, dict) else None
+    for item in (env or {}).get("netlist_closure") or []:
+        if isinstance(item, dict) and Path(str(item.get("path", ""))).name == dut_identity.SNAPSHOT_NAME:
+            return item.get("sha256")
+    return None
+
+
+def resolve_steps(plan: dict, led: dict, records: Path | None = None) -> dict:
+    """od.resolve_steps, plus the DUT hash each usable report echoes. The
+    original driver's ``provenance`` is untouched, so ``offset_drift.py report``
+    still recomputes the original record."""
+    records = Path(records) if records else RECORDS
+    res = od.resolve_steps(plan, led, records)
+    for r in res.values():
+        for ev in r["attempts"]:
+            if not ev["samples"]:
+                continue
+            try:
+                payload = json.loads((records / f"{ev['record_id']}.klt.json").read_text())
+            except (OSError, ValueError):
+                payload = None
+            ev["provenance"]["dut_sha256"] = closure_dut_sha256(payload)
+    return res
+
+
+def acceptance_problems(acc: dict | None, amd: dict, camp: dict, plan: dict, ref: dict, records: Path) -> list[str]:
+    """Ways the committed version-acceptance record is not exactly what the
+    operator accepted on 2026-12-25: the same amendment, the same ceilings, a
+    change named from the amendment's pins to the versions the ruling quotes,
+    the amendment's models, bench and DUT, and the recorded PE1 attempt itself
+    in the ledger at the required provenance. An empty list (or no record)
+    lets the continuation proceed; otherwise preflight refuses and nothing is
+    submitted."""
+    if acc is None:
+        return []
+    out, p, pre = [], amd["pinned_identities"], "version acceptance: "
+    if acc.get("issue") != camp["issue"]:
+        out.append(pre + f"the record is for issue {acc.get('issue')!r}; the campaign is #{camp['issue']}")
+    if _bare(acc["amendment"].get("sha256")) != _bare(camp["amendment"]["sha256"]):
+        out.append(pre + "names another amendment sha256 than the campaign decision")
+    for k in ("max_attempts_per_step", "max_attempts_probe", "max_requests", "max_sample_runs_including_retries"):
+        if acc["ceilings"].get(k) != camp["ceilings"].get(k):
+            out.append(pre + f"ceilings.{k}={acc['ceilings'].get(k)!r} differs from the campaign's "
+                        f"{camp['ceilings'].get(k)!r}")
+    r, ch, want = acc["operator_ruling"], acc["accepted_change"], ref["continuation_pinned"]
+    text, link = str(r.get("text") or ""), str(r.get("ruling_comment") or "")
+    if not (text.strip() and r.get("date") and r.get("author")):
+        out.append(pre + "the operator ruling is not quoted with its date and author")
+    if f"/issues/{camp['issue']}#issuecomment-" not in link:
+        out.append(pre + f"ruling_comment {link!r} is not a comment of issue #{camp['issue']}")
+    for key, pin, named in (("runner_klt_version", p["runner"]["runner_klt_version"], f"klt {want['runner_klt_version']}"),
+                            ("engine_version", str(p["engine"]["version"]), f"ngspice {want['engine_version']}")):
+        c = ch.get(key) or {}
+        if c.get("from") != pin or str(c.get("to")) != str(want[key]):
+            out.append(pre + f"accepted_change.{key} {c.get('from')!r} -> {c.get('to')!r} is not the amendment's "
+                        f"{pin!r} -> the required {want[key]!r}")
+        if named not in text:
+            out.append(pre + f"the quoted ruling does not name {named}")
+    req = acc["required_job_provenance"]
+    for key, pin in (("models_lib_sha256", p["models"]["models_lib_sha256"]),
+                     ("bench_netlist_sha256", p["dut"]["bench_netlist_sha256"]),
+                     ("opamp_core_sha256", p["dut"]["opamp_core_sha256"])):
+        if _bare(req.get(key)) != _bare(pin):
+            out.append(pre + f"required_job_provenance.{key} differs from the amendment's pin")
+    rp = acc.get("reference_provenance") or {}
+    if (rp.get("runner_klt_version"), str(rp.get("engine_version"))) != (ref["pinned"]["runner_klt_version"],
+                                                                        ref["pinned"]["engine_version"]):
+        out.append(pre + "reference_provenance is not the amendment's runner and engine")
+    led = od.load_ledger(camp["label"], records, frozenset(STEPS))
+    pe1, pin = resolve_steps(plan, led, records)[PROBE]["accepted"], acc["accepted_pe1"]
+    if not pe1:
+        out.append(pre + "the recorded PE1 attempt is not an accepted attempt of the ledger (PE1 is not resubmitted)")
+        return out
+    if pe1["record_id"] != pin.get("record_id"):
+        out.append(pre + f"the ledger's accepted PE1 is {pe1['record_id']}; the record names {pin.get('record_id')}")
+    if pe1["provenance"].get("job_id") != pin.get("job_id"):
+        out.append(pre + f"the recorded PE1 job {pe1['provenance'].get('job_id')!r} is not the pinned {pin.get('job_id')!r}")
+    for kind in ("request", "klt", "summary"):
+        got = _sha(records / f"{pin.get('record_id')}.{kind}.json")
+        if got != pin.get(f"{kind}_sha256"):
+            out.append(pre + f"recorded PE1 {kind} record hashes to {got}; the record pins {pin.get(f'{kind}_sha256')}")
+    out += [pre + f"recorded PE1 echoes: {m}" for m in provenance_problems(pe1["provenance"], want)]
     return out
 
 
@@ -181,17 +315,21 @@ def load_reference(amd: dict, orig: dict, label: str, records: Path | None = Non
         b1_stats = paired_stats(ref["samples"], accepted["B1"]["samples"], ids, confidence=st["confidence_level"],
                                 min_pairs=st["minimum_valid_pairs"], screen_mv=sc["sigma_screen_mv"])
     return {"label": label, "accepted": accepted, "ids": ids, "ref_sigma_mv": sigma, "b1_stats": b1_stats,
-            "pinned": pinned, "problems": problems}
+            "pinned": pinned, "continuation_pinned": pinned, "acceptance": None, "problems": problems}
 
 
 def preflight(amd: dict, camp: dict, orig: dict | None = None, records: Path | None = None,
-              repo: Path | None = None) -> dict:
+              repo: Path | None = None, acceptance=_DEFAULT) -> dict:
     """Everything that must hold before any step starts (the amendment's stop
-    rules 1-3). Returns {"problems": [...], "plan", "reference"}; a non-empty
-    `problems` means the continuation is refused, nothing is submitted."""
+    rules 1-3, and the version-acceptance record when one is committed).
+    `acceptance` is the loaded record, None for none, or the default: the
+    committed ``offset-drift-version-acceptance-196.json`` if present. Returns
+    {"problems": [...], "plan", "reference"}; a non-empty `problems` means the
+    continuation is refused, nothing is submitted."""
     records = Path(records) if records else RECORDS
     repo = Path(repo) if repo else REPO
     orig = orig if orig is not None else od.load_plan()
+    acc = load_acceptance() if acceptance is _DEFAULT else acceptance
     problems = []
     rel = camp["amendment"]["path"]
     got = _sha(repo / rel)
@@ -227,6 +365,9 @@ def preflight(amd: dict, camp: dict, orig: dict | None = None, records: Path | N
                   "snapshot_path": f"{d['snapshot_dir']}/{dut_identity.SNAPSHOT_NAME}",
                   "sha256": d["opamp_core_sha256"]}
     ref["netlist"] = d["bench_netlist"]
+    ref["acceptance"] = acc
+    ref["continuation_pinned"] = continuation_provenance(amd, acc)
+    problems += acceptance_problems(acc, amd, camp, plan, ref, records)
     return {"problems": problems, "plan": plan, "reference": ref}
 
 
@@ -275,7 +416,8 @@ def failure_kind(evaluated: dict, meta: dict) -> str:
 
 def pe1_evidence(plan: dict, res: dict, ref: dict) -> dict:
     """Amendment pairing evidence (2): PE1 reproduces accepted B1 sample 0 with
-    equal seeds and |dVos| <= 40 uV, at the pinned provenance."""
+    equal seeds and |dVos| <= 40 uV, at the provenance the continuation jobs
+    must echo (the amendment's pins, or the versions the ruling accepted)."""
     sid = od.sample_id(od.step_table(plan)[PROBE]["seed"], 0)
     pe1 = res[PROBE]["accepted"]
     out = {"sample_id": sid, "tolerance_uv": od.SAMPLE_REPLAY_TOL_V * 1e6, "compared_to": "accepted B1 sample"}
@@ -289,7 +431,7 @@ def pe1_evidence(plan: dict, res: dict, ref: dict) -> dict:
         out.update(ok=False, detail="PE1 or the accepted B1 sample has no finite Vos")
         return out
     seeds_equal = all(b.get(k) is not None and a.get(k) == b.get(k) for k in SEED_KEYS)
-    pp = provenance_problems(pe1["provenance"], ref["pinned"])
+    pp = provenance_problems(pe1["provenance"], ref["continuation_pinned"])
     diff_v = b["vos_v"] - a["vos_v"]
     out.update(seed_equal=seeds_equal, seeds={k: {"b1": a.get(k), "pe1": b.get(k)} for k in SEED_KEYS},
                accepted_b1_vos_v=a["vos_v"], pe1_vos_v=b["vos_v"], vos_diff_uv=diff_v * 1e6,
@@ -299,7 +441,9 @@ def pe1_evidence(plan: dict, res: dict, ref: dict) -> dict:
 
 
 def provenance_evidence(res: dict, pinned: dict) -> dict:
-    """Amendment pairing evidence (3): every accepted job reports the pinned runner, engine, models and bench."""
+    """Amendment pairing evidence (3): every accepted continuation job reports
+    the required runner, engine, models library, bench (and, under a version
+    acceptance, DUT) identity."""
     used = [n for n, r in res.items() if r.get("accepted")]
     bad = {n: p for n, p in ((n, provenance_problems(r["accepted"]["provenance"], pinned))
                              for n, r in res.items() if n in used) if p}
@@ -326,7 +470,13 @@ def condition_entries(plan: dict, res: dict, ref: dict, orig: dict) -> dict:
                    if i in ref_acc["samples"] and any(s.get(k) != ref_acc["samples"][i].get(k) for k in SEED_KEYS)]
             missing = [i for i, s in acc["samples"].items() if s.get("seed") is None or s.get("mismatch_seed") is None]
             limit = 0.5 * ref["ref_sigma_mv"] if ref["ref_sigma_mv"] is not None else None
+            prov = acc["provenance"]
             entry["stats"] = st
+            entry["job"] = {"record_id": acc["record_id"], "job_id": prov.get("job_id"),
+                            "instance_type": prov.get("instance_type"),
+                            "runner_klt_version": prov.get("runner_klt_version"),
+                            "engine_version": prov.get("engine_version"),
+                            "provenance_problems": provenance_problems(prov, ref["continuation_pinned"])}
             entry["evidence"] = {
                 "echoed_seeds_equal": not bad and not missing, "differing_ids": bad,
                 "ids_without_echoed_seed": missing,
@@ -344,14 +494,28 @@ def condition_entries(plan: dict, res: dict, ref: dict, orig: dict) -> dict:
     return out
 
 
+def acceptance_summary(ref: dict) -> dict | None:
+    """What the report states about the version change: None when no
+    version-acceptance record applies (the amendment's pins, a stop at PE1)."""
+    acc = ref.get("acceptance")
+    if not acc:
+        return None
+    ch = acc["accepted_change"]
+    return {"record": ACCEPTANCE_PATH.name, "operator_ruling": acc["operator_ruling"],
+            "amendment_sha256": acc["amendment"]["sha256"],
+            "change": {k: {"from": ch[k]["from"], "to": ch[k]["to"]} for k in ("runner_klt_version", "engine_version")},
+            "unchanged": acc["unchanged"], "accepted_pe1": acc["accepted_pe1"],
+            "limitation": acc["limitation"]}
+
+
 def continuation_report(plan: dict, camp: dict, ref: dict, label: str, records: Path | None = None,
                         orig: dict | None = None) -> dict:
     """Everything the continuation states, as a pure function of its ledger."""
     orig = orig if orig is not None else od.load_plan()
     led = od.load_ledger(label, records, frozenset(STEPS))
-    res = od.resolve_steps(plan, led, records)
+    res = resolve_steps(plan, led, records)
     pe1 = pe1_evidence(plan, res, ref)
-    prov = provenance_evidence(res, ref["pinned"])
+    prov = provenance_evidence(res, ref["continuation_pinned"])
     conds = condition_entries(plan, res, ref, orig)
     measured = [n for n in BATCHES if conds[n]["evidence"]]
 
@@ -366,7 +530,10 @@ def continuation_report(plan: dict, camp: dict, ref: dict, label: str, records: 
              "statistical_sanity_gate": per_item("statistical_sanity_gate")}
     failed = sorted(k for k, v in items.items() if v["ok"] is False)
     unevaluated = sorted(k for k, v in items.items() if v["ok"] is None)
-    evidence_holds = pe1["ok"] is True and prov["ok"] is True
+    # Pairing evidence is judged per condition: a job that echoes another (or a
+    # missing) provenance withholds its own condition's verdict and stops the
+    # campaign; a condition already measured at the required provenance keeps its
+    # verdict. PE1 is the one item every condition depends on.
     verdicts, withheld = None, []
     if measured:
         verdicts = {}
@@ -374,7 +541,8 @@ def continuation_report(plan: dict, camp: dict, ref: dict, label: str, records: 
             ev = c["evidence"]
             if not ev:
                 verdicts[n] = {"verdict": "NOT_MEASURED"}
-            elif evidence_holds and ev["echoed_seeds_equal"] and ev["statistical_sanity_gate"]["ok"]:
+            elif pe1["ok"] is True and not c["job"]["provenance_problems"] \
+                    and ev["echoed_seeds_equal"] and ev["statistical_sanity_gate"]["ok"]:
                 verdicts[n] = {"verdict": c["stats"]["verdict"], "reason": c["stats"]["verdict_reason"]}
             else:
                 verdicts[n] = None            # CAPABILITY GAP for this condition: no drift verdict
@@ -408,6 +576,8 @@ def continuation_report(plan: dict, camp: dict, ref: dict, label: str, records: 
     b1 = ref["b1_stats"]
     return {"plan": camp["amendment"]["path"], "amendment_sha256": camp["amendment"]["sha256"],
             "operator_ruling": camp["operator_ruling"], "g0": camp["g0"], "ceilings": camp["ceilings"],
+            "version_acceptance": acceptance_summary(ref),
+            "provenance_pins": {"reference_records": ref["pinned"], "continuation_jobs": ref["continuation_pinned"]},
             "outcome": outcome, "exit_code": exit_code(outcome),
             "conditions_measured": measured,
             "conditions_not_measured": [n for n in BATCHES if n not in measured],
@@ -438,6 +608,63 @@ def gate_stop(rep: dict) -> str | None:
         return "provenance_pinned"
     failed = rep["pairing_evidence"]["failed_items"]
     return failed[0] if failed else None
+
+
+# ---------------------------------------------------------- report record --
+
+def _mv(x) -> str:
+    return "—" if x is None else f"{x:.4f}"
+
+
+def _ci(ci) -> str:
+    return "—" if not ci else f"[{_mv(ci[0])}, {_mv(ci[1])}]"
+
+
+HEADERS = ("| Step | Condition (TT) | Status | Job | Valid pairs | Failed, condition / reference | Paired mean (mV) | "
+           "95% CI | Sample sigma (mV) | 95% CI | Max abs residual (mV) | Screen |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|")
+
+
+def _row(step, cond, status, job, pairs, failed, st, verdict):
+    return (f"| {step} | {cond} | {status} | {job} | {pairs} | {failed} | {_mv(st.get('mean_mv'))} | "
+            f"{_ci(st.get('mean_ci_mv'))} | {_mv(st.get('sigma_mv'))} | {_ci(st.get('sigma_ci_mv'))} | "
+            f"{_mv(st.get('max_abs_mv'))} | {verdict} |")
+
+
+def render_tables(rep: dict) -> str:
+    """The result record's data tables, rendered from a report so the committed
+    markdown carries exactly the recomputed numbers."""
+    lines = list(HEADERS)
+    b1 = rep.get("b1")
+    if b1:
+        c1 = od.load_plan()["conditions"]["C1"]
+        job = load_amendment()["pinned_identities"]["reference_records"]["B1_accepted"]["job_id"]
+        lines.append(_row("B1 (original run)", f"{c1['temperature_c']:g} °C / {c1['vdd_v']:g} V", "measured", f"`{job}`",
+                          f"{b1['n_valid_pairs']} of {rep['reference']['n_requested']}", "—", b1,
+                          f"{b1['verdict']} (conditional on pairing)"))
+    for name, c in rep["conditions"].items():
+        k, st = c["condition"], c.get("stats")
+        cond = f"{k['temperature_c']:g} °C / {k['vdd_v']:g} V"
+        if st:
+            v = (rep.get("verdicts") or {}).get(name)
+            verdict = v["verdict"] if v else "no verdict (pairing evidence failed or not evaluated)"
+            lines.append(_row(name, cond, c["status"], f"`{c['job']['job_id']}`",
+                              f"{st['n_valid_pairs']} of {st['n_requested']} ({st['n_returned']} returned)",
+                              f"{st['n_failed_condition']} / {st['n_failed_reference']}", st, verdict))
+        else:
+            lines.append(f"| {name} | {cond} | {c['status']} | — | — | — | — | — | — | — | — | NOT_MEASURED |")
+    acc = rep["accounting"]
+    lines += ["", "| Quantity | Used | Ceiling |", "|---|---|---|",
+              f"| Requests | **{acc['requests_submitted']}** | {acc['max_requests']} |",
+              f"| Sample runs (every attempt counts its full n) | **{acc['sample_runs']}** | {acc['max_sample_runs']} |",
+              "| Attempts, PE1 / B2 / B3 / B4 | "
+              f"{' / '.join(str(len(acc['attempts'].get(s, []))) for s in STEPS)} | 2 each |",
+              f"| Capacity refusals / orphan requests | {acc['capacity_refusals']} / {acc['orphan_requests']} | — |"]
+    dropped = [(n, i, why) for n, c in rep["conditions"].items() if c.get("stats")
+               for i, why in c["stats"]["dropped"].items()]
+    lines += ["", "| Step | Sample ID | Why it is not a valid pair |", "|---|---|---|"]
+    lines += [f"| {n} | `{i}` | {why} |" for n, i, why in dropped] or ["| — | — | none: every returned sample paired |"]
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------ fleet headroom --
@@ -549,7 +776,7 @@ def execute(plan: dict, camp: dict, ref: dict, label: str, backend: str | None =
         step = steps[name]
         while True:
             led = od.load_ledger(label, records, frozenset(STEPS))
-            res = od.resolve_steps(plan, led, records)
+            res = resolve_steps(plan, led, records)
             gate = gate_stop(continuation_report(plan, camp, ref, label, records, orig))
             if gate:
                 stop = (name, gate)
@@ -570,13 +797,15 @@ def execute(plan: dict, camp: dict, ref: dict, label: str, backend: str | None =
                 stop = (name, "headroom")
                 break
             req = od.build_step_request(plan, step, ref["netlist"])
-            extra = {"dut": ref["dut"], "headroom": hr,
-                     "drift": {"label": label, "step": name, "attempt": attempt, "condition": step["condition"],
-                               "plan": amend_name, "reference_label": ref["label"],
-                               "reference_record_id": ref["accepted"]["B0_ref"]["record_id"]}}
+            drift = {"label": label, "step": name, "attempt": attempt, "condition": step["condition"],
+                     "plan": amend_name, "reference_label": ref["label"],
+                     "reference_record_id": ref["accepted"]["B0_ref"]["record_id"]}
+            if ref.get("acceptance"):
+                drift["version_acceptance"] = ACCEPTANCE_PATH.name
+            extra = {"dut": ref["dut"], "headroom": hr, "drift": drift}
             submit(req, f"{label}-{name}" + ("" if attempt == 1 else f"-r{attempt}"), backend, extra)
             led = od.load_ledger(label, records, frozenset(STEPS))
-            res = od.resolve_steps(plan, led, records)
+            res = resolve_steps(plan, led, records)
             last = res[name]["attempts"][-1]
             log(json.dumps({"step": name, "attempt": attempt, "accepted": last["accepted"],
                             "problems": last["problems"][:3], "job_id": last["provenance"].get("job_id")}))
@@ -604,6 +833,8 @@ def main(argv=None) -> int:
                                 "(default: the campaign record's ceilings.max_attempt_wait_s)")
         else:
             p.add_argument("--write", action="store_true", help="write the report as a new *.drift.json record")
+            p.add_argument("--tables", action="store_true",
+                           help="print the result record's data tables (render_tables) after the summary")
     a = ap.parse_args(argv)
     try:
         amd, camp, orig = load_amendment(), load_campaign(), od.load_plan()
@@ -637,9 +868,12 @@ def main(argv=None) -> int:
     print(json.dumps({"outcome": rep["outcome"], "verdicts": rep["verdicts"],
                       "conditions_not_measured": rep["conditions_not_measured"],
                       "failed_pairing_items": rep["pairing_evidence"]["failed_items"],
+                      "required_provenance": rep["provenance_pins"]["continuation_jobs"],
                       "accounting": {k: rep["accounting"][k] for k in
                                      ("requests_submitted", "sample_runs", "capacity_refusals", "orphan_requests")},
                       "stop_reason": rep.get("stop_reason")}, indent=2))
+    if getattr(a, "tables", False):
+        print(render_tables(rep))
     return exit_code(rep["outcome"])
 
 
