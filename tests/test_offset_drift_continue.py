@@ -44,6 +44,8 @@ NO_HEADROOM = dict(OK_HEADROOM, ok=False, instance_count=9, admission_status="ca
 
 
 SNAPSHOT = ("dut-drift196/opamp_core.spice", "dut-drift196/offset_dc.spice")
+SHALLOW = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=REPO, capture_output=True,
+                         text=True).stdout.strip() == "true"
 
 
 def seed_original(tmp):
@@ -332,10 +334,7 @@ class CommittedContinuation(unittest.TestCase):
         metas = [json.loads((oc.RECORDS / f"{rid}.summary.json").read_text()) for rid in self.B2_REFUSED]
         self.assertEqual([(m["drift"]["step"], m["drift"]["attempt"]) for m in metas], [("B2", 1), ("B2", 2)])
         self.assertEqual(metas[0]["git_sha"], metas[1]["git_sha"])
-        rec = subprocess.run(["git", "cat-file", "-e",
-                              f"{metas[0]['git_sha']}:sim/offset-capability/records/{oc.ACCEPTANCE_PATH.name}"],
-                             cwd=REPO, capture_output=True)
-        self.assertEqual(rec.returncode, 0)                # the decision record was committed before any submission
+        self.assertRegex(metas[0]["git_sha"], r"^[0-9a-f]{40}$")
         for m in metas:
             self.assertEqual((m["client_klt_version"], m["exit_code"]), ("klt 0.7.0", 1))
             self.assertEqual(m["drift"]["version_acceptance"], oc.ACCEPTANCE_PATH.name)
@@ -355,6 +354,18 @@ class CommittedContinuation(unittest.TestCase):
         self.assertIn("B2", rep["conditions_not_measured"])
         self.assertFalse(oc.headroom_ok(metas[0]["headroom"]))   # what let them through is now no room
         self.assertFalse(oc.headroom_ok(metas[1]["headroom"]))
+
+    @unittest.skipIf(SHALLOW, "a shallow checkout (the signoff workflow) does not hold the commit the summaries name")
+    def test_the_commit_the_b2_summaries_name_holds_the_decision_record(self):
+        """The decision record was committed before any submission: the `git_sha`
+        both B2 summaries carry already contains it, and it is an ancestor of HEAD."""
+        sha = json.loads((oc.RECORDS / f"{self.B2_REFUSED[0]}.summary.json").read_text())["git_sha"]
+        rec = subprocess.run(["git", "cat-file", "-e",
+                              f"{sha}:sim/offset-capability/records/{oc.ACCEPTANCE_PATH.name}"], cwd=REPO, capture_output=True)
+        self.assertEqual(rec.returncode, 0, rec.stderr)
+        first = subprocess.run(["git", "log", "--format=%H", "--diff-filter=A", "--", str(oc.ACCEPTANCE_PATH)],
+                               cwd=REPO, capture_output=True, text=True).stdout.split()
+        self.assertEqual(first, [sha])                      # that commit is the one that added the record
 
     def test_committed_ledger_recomputes_to_the_final_record(self):
         with tempfile.TemporaryDirectory() as tmp:          # the ledger as this PR leaves it: PE1 and B2's two refusals

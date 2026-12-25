@@ -166,7 +166,10 @@ throughout while `launch` refuses on the shared vCPU budget.
 ```
 KLT_CMD='uvx --from klayout-tools==0.7.0 klt' python3 sim/offset-capability/bin/offset_drift_continue.py report --tables
 KLT_CMD='uvx --from klayout-tools==0.7.0 klt' python3 sim/offset-capability/bin/offset_drift_continue.py run --backend batch --dry-run
+git log --format='%h %s' --diff-filter=A -- sim/offset-capability/records/offset-drift-version-acceptance-196.json
 ```
 
 `report` recomputes the tables above from the committed records; the data tables in this document are `render_tables` of the
 committed report, and a test pins that. `run` without `--dry-run` resumes from the ledger and submits nothing without fleet room.
+The `git log` line names the commit that added the decision record: it is the `git_sha` of both B2 summaries, so the record was
+committed before either submission.
