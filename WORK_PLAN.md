@@ -5,15 +5,12 @@ The generated sections below report Loom labels as of the snapshot time. The Ope
 At the 2026-12-04 04:40 UTC snapshot, the label count was zero. Two Judge-approved PRs still required operator ratification. The operator retained the hold on [#304 (consumer verdicts and measured area)](https://github.com/2AMLogic/sky130-opamp/pull/304#issuecomment-7400785955) and on [#355 (sampled noise, listed as approved under issue #274)](https://github.com/2AMLogic/sky130-opamp/pull/355#issuecomment-7400970238).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-08T00:26:41Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T09:57:00Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#494**: fix: pass GITHUB_TOKEN to volare in the netlist-drift PDK step *(held: champion critical-file hold)*
-- **#499**: docs: regrade DR-008 CMRR and clarify post-layout evidence *(held: champion ratification hold)*
-- **#500**: chore(loom): resync installed Loom to v0.20.108 *(held: champion merge-risk hold)*
-- **#502**: docs: add the integrated input-noise figure to the noise spec row *(held: champion ratification hold)*
+_None._
 
 ## Very Important
 
@@ -26,9 +23,9 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 `loom:important`; taken before unlabelled work.
 
 - **#196**: Measure paired offset drift before prototyping foreground trim *(held)*
-- **#358**: T1 item 5: grade the output-swing row with klt sim's slope_band form now that klayout-tools#5518 is closed *(held)*
-- **#360**: Design iteration: screen a power-neutral class-AB output candidate for the output-current-limited fall slew *(held)*
-- **#361**: T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR *(held)*
+- **#360**: Design iteration: screen a power-neutral class-AB output candidate for the output-current-limited fall slew
+- **#361**: T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR
+- **#569**: Adopt the Magic-clean resistor heads: rebuild opamp_comp and opamp_core and regenerate the layout evidence
 
 ## Ready
 
@@ -47,45 +44,34 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#268**: main red a third time: item-10 attestation drifted on the 1263 resync's .gitignore — drop Loom-managed files from the inventory (klt#4839)
-- **#284**: Record the measured opamp_core area in the spec and refresh the Consumers verdicts to current evidence
-- **#474**: Correct the all-corners falling-slew improvement claim for the DR-002 resize
-- **#493**: CI flake: Install pinned sky130 PDK hits GitHub rate limit in netlist-drift
 - **#497**: Regrade slew rate on an in-ICMR step across both PVT grids
-- **#498**: DR-008 still says "no layout exists" — stale since layout/opamp_core landed
-- **#501**: Add a buyer-comparable total integrated noise figure beside the row-5 noise gap
+- **#552**: Drop the bench READMEs from the T1 item 9 hash inventory: prose edits alone caused 12 of 48 re-attestations
+- **#569**: Adopt the Magic-clean resistor heads: rebuild opamp_comp and opamp_core and regenerate the layout evidence
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#504**: sim: record in-ICMR slew campaigns on both grids and regrade the section 2 slew row
+- **#571**: Drop the bench READMEs from the T1 item 9 hash inventory
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#494**: fix: pass GITHUB_TOKEN to volare in the netlist-drift PDK step — closes #493 *(held: champion critical-file hold)*
-- **#499**: docs: regrade DR-008 CMRR and clarify post-layout evidence — closes #498 *(held: champion ratification hold)*
-- **#500**: chore(loom): resync installed Loom to v0.20.108 *(held: champion merge-risk hold)*
-- **#502**: docs: add the integrated input-noise figure to the noise spec row — closes #501 *(held: champion ratification hold)*
+_None._
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
 - **#3**: Track the gap to T1 sim-validated / bronze (klayout-tools design-evidence tiers) *(curated)* *(held)*
-- **#188**: Auditor: refine worktree-write-confinement for sweep checkpoint writes *(curated)* *(held)*
 - **#196**: Measure paired offset drift before prototyping foreground trim *(curated)* *(held)*
 - **#268**: main red a third time: item-10 attestation drifted on the 1263 resync's .gitignore — drop Loom-managed files from the inventory (klt#4839) *(curated)*
-- **#284**: Record the measured opamp_core area in the spec and refresh the Consumers verdicts to current evidence *(curated)*
-- **#358**: T1 item 5: grade the output-swing row with klt sim's slope_band form now that klayout-tools#5518 is closed *(curated)* *(held)*
-- **#360**: Design iteration: screen a power-neutral class-AB output candidate for the output-current-limited fall slew *(curated)* *(held)*
-- **#361**: T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR *(curated)* *(held)*
-- **#474**: Correct the all-corners falling-slew improvement claim for the DR-002 resize *(curated)*
-- **#493**: CI flake: Install pinned sky130 PDK hits GitHub rate limit in netlist-drift *(curated)*
+- **#284**: Record the measured opamp_core area in the spec and refresh the Consumers verdicts to current evidence *(curated)* *(held)*
+- **#360**: Design iteration: screen a power-neutral class-AB output candidate for the output-current-limited fall slew *(curated)*
+- **#361**: T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR *(curated)*
 - **#497**: Regrade slew rate on an in-ICMR step across both PVT grids *(curated)*
-- **#498**: DR-008 still says "no layout exists" — stale since layout/opamp_core landed *(curated)*
-- **#501**: Add a buyer-comparable total integrated noise figure beside the row-5 noise gap *(curated)*
+- **#569**: Adopt the Magic-clean resistor heads: rebuild opamp_comp and opamp_core and regenerate the layout evidence *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -99,15 +85,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 4 |
+| Operator merge-risk holds | 0 |
 | Very important | 1 |
 | Important | 4 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 7 |
-| Held, no other bucket | 7 |
+| In Progress (`loom:building`) | 4 |
+| Held, no other bucket | 3 |
 | PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 4 |
-| Curated | 13 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 8 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

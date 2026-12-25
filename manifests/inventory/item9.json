@@ -34,7 +34,7 @@
       "revision": "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
     },
     "tools": {
-      "klayout-tools": "0.8.0",
+      "klayout-tools": "0.10.9",
       "ngspice": "42"
     },
     "exceptions": [
@@ -58,8 +58,32 @@
         ]
       },
       {
+        "path": "sim/opamp-characterization/bin/pvt_sweep.py",
+        "reason": "The item 5 envelopes cited in manifests/sky130-opamp.json evidence.5 were produced by this driver (templates opamp_ac.klt.spice.tmpl, opamp_tran_sr.klt.spice.tmpl, opamp_icmr.spice.tmpl and opamp_dc_swing.klt.spice.tmpl) on a campaign worker running open_pdks f6eeac7d and ngspice 47. Item 9 pins the shipped bench baseline. This exception declares each cited envelope's worker-reported PDK variant and revision, executed stamp scope, and ngspice version. stamp_sha256 hashes only the worker revision stamp text. The client-scope models_lib_sha256 describes the submitting host library. The executed model file contents remain unverified. The gain, GBW, phase margin, slew rate, ICMR, quiescent power and output swing verdicts carry this caveat in manifests/sky130-opamp.json under the conditional citation in DR-021.",
+        "pdk": {
+          "name": "sky130A",
+          "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_scope": "executed"
+        },
+        "tools": {
+          "ngspice": "47"
+        },
+        "evidence": [
+          "manifests/envelopes/20261113-150556-60489db-8101bf-ac.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-ac-iq.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-tt.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ff.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ss.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-sf.klt.json",
+          "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-fs.klt.json",
+          "manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json"
+        ]
+      },
+      {
         "path": "sim/opamp-characterization/bin/_pvt_tran_sr_icmr.py",
-        "reason": "Extractor (icmr_sr_edge, icmr_sr_extract) for the December 2026 in-ICMR slew campaigns (issue #497). Both ran on the Spot batch fleet, whose jobs record open_pdks f6eeac7d and ngspice 47, not the pins above. The records' pdk.matches_pin describes the local install only, and no equivalence of the two model libraries is demonstrated. These figures stay outside the item 9 pin until the campaigns are re-run on the pin. Scope: these two records only; every other run keeps the default pins.",
+        "reason": "Extractor (icmr_sr_edge, icmr_sr_extract) for the December 2026 in-ICMR slew campaigns (issue #497). Both ran on the Spot batch fleet, whose jobs record open_pdks f6eeac7d and ngspice 47, not the pins above. The records' pdk.matches_pin describes the local install only, and no equivalence of the two model libraries is demonstrated (DR-021 records how off-pin item 5 evidence is declared; it does not cover these records or ngspice 42). These figures stay outside the item 9 pin until the campaigns are re-run on the pin. Scope: these two records only; every other run keeps the default pins.",
         "pdk": {
           "name": "sky130A",
           "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",

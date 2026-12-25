@@ -16,6 +16,7 @@ VER_RE = r"\d+\.\d+\.\d+"
 WORKFLOW = ".github/workflows/signoff.yml"
 MANIFEST = "manifests/sky130-opamp.signoff.json"
 README = "manifests/README.md"
+INVENTORY = "manifests/inventory/item9.json"
 
 
 def _pip_pin(rel):
@@ -42,10 +43,17 @@ def _readme_moved_to(root):
     return m.group(1)
 
 
+def _inventory_tool_pin(root):
+    pins = json.loads((root / INVENTORY).read_text())["pins"]["tools"]
+    pin = pins.get("klayout-tools")
+    assert isinstance(pin, str) and pin, f"{INVENTORY}: pins.tools.klayout-tools {pin!r}"
+    return pin
+
+
 class KltPinSyncTests(_pin_sync.PinSyncMixin, unittest.TestCase):
     PIN_RE = VER_RE
     BAD_PIN = "9.9.9"
-    FILES = (WORKFLOW, MANIFEST, README)
+    FILES = (WORKFLOW, MANIFEST, README, INVENTORY)
     PIN_LOCATIONS = {
         "ci signoff.yml pip install": _pip_pin(WORKFLOW),
         "manifest build.version": _build_key("version"),
@@ -53,6 +61,7 @@ class KltPinSyncTests(_pin_sync.PinSyncMixin, unittest.TestCase):
         "manifest build.git_tag": _build_key("git_tag", prefix="v"),
         "manifests/README.md pip install": _pip_pin(README),
         "manifests/README.md pin rationale": _readme_moved_to,
+        "inventory item9.json pins.tools.klayout-tools": _inventory_tool_pin,
     }
 
     def anchors(self, rel, pin):
@@ -61,6 +70,8 @@ class KltPinSyncTests(_pin_sync.PinSyncMixin, unittest.TestCase):
                     '"git_tag": "v' + pin)
         if rel == README:
             return ("klayout-tools==" + pin, "pin moved to " + pin)
+        if rel == INVENTORY:
+            return ('"klayout-tools": "' + pin,)
         return ("klayout-tools==" + pin,)
 
 

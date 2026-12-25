@@ -42,16 +42,62 @@ hidden or softened.
 > L=0.3 µm, NMOS mirror group gm/ID 18, Rz 2.50 kΩ) was measured by
 > re-running this bench unchanged: see record
 > [`records/20261001-074923-c317ff9`](records/20261001-074923-c317ff9.md)
-> (GBW and rise SR now met everywhere; fall SR ×6.4; swing +11% at the
-> worst corner; the fall-SR mechanism — first-stage tail starvation, not
-> `M7`'s sink magnitude — is diagnosed and measured in
-> [`DR-007`](../../spec/decision-records/DR-007-device-resize-gbw-slew-swing.md)).
+> for the paired grid. GBW clears its target at all 15 points. The lowest
+> rise SR is 19.88 V/µs and fails the 20.0 V/µs floor. At SS / −40 °C, fall SR
+> increases 6.4× and swing increases 11%. The instrumented DR-002 baseline
+> transient at that corner traces slow falling slew to first-stage tail
+> starvation.
+> [DR-007, diagnosis](../../spec/decision-records/DR-007-device-resize-gbw-slew-swing.md).
+>
 > The fall-SR "Not done" bench below remains open and is now better-specified
 > by that diagnosis.
 
 Full per-row detail, every one of the 45 measured points, and the exact
 DR-002 citations each verdict is checked against, are in "Results by row"
 below.
+
+### Erratum to the DR-007 resize record (issue #474)
+
+The [resize record](records/20261001-074923-c317ff9.md) says fall SR
+improves at every point. The three exceptions appear when its
+[`20261001-074923-c317ff9-tran-sr.csv`](records/20261001-074923-c317ff9-tran-sr.csv)
+is joined to the DR-002 baseline
+[`20260916-032327-edc9f22-tran-sr.csv`](records/20260916-032327-edc9f22-tran-sr.csv)
+on `(corner, temp_c, vdd_v)` (15 matched points, same step levels at every
+point). The claim appears in the "every grid point improves" clause of
+the Slew rate (fall) row in the "Headline worst/best corner per row" table,
+and the no-regression bullet "Slew rate, fall: improves at all 15 points
+(smallest gain +0.7 V/us at tt/-40 C, largest +9.3 at ss/-40 C)".
+Recomputing `sr_fall_v_per_us` (DR-007) minus `sr_fall_v_per_us` (DR-002)
+per point gives a signed change from **-0.5572 V/us** (ff / 125 C) to
+**+9.3011 V/us** (ss / -40 C). Twelve values increase and three decrease,
+all at ff (1.98 V): -0.4206, -0.5427 and -0.5572 V/us at -40, 27 and 125 C. The
+smallest increase is +0.2438 V/us at sf / 125 C and tt / -40 C gains +2.4969
+V/us, so the bullet's "smallest gain +0.7 V/us at tt/-40 C" is wrong as
+well. Rise SR improves at all 15 points (+1.13 to +3.30 V/us), and output
+swing Vpp improves at all 15. Worst-case fall SR improves from 1.73 to
+11.03 V/us at ss / -40 C (8.65% to 55% of target). The same three ff rows
+are lower on the current (DR-013) sizing
+([`20261011-140526-04489d4-7e5893-tran-sr.csv`](records/20261011-140526-04489d4-7e5893-tran-sr.csv):
+15.2650, 15.1773 and 14.9669 V/us). The paired grid uses 1.98 V only at FF.
+On the [DR-013 independent-supply grid](records/20261011-194651-046fe81-86146b-tran-sr.csv),
+falling slew increases with VDD at every process and temperature. This
+grid measures one sizing. Identifying the cause of the resize deltas
+requires both sizings at matched process, temperature and supply.
+
+The resize record's rise verdict treated 19.88 V/µs at SS / −40 °C as
+meeting the approximate sizing target. The current item 5 paired-grid
+envelope grades rise as `fail` against its 20.0 V/µs floor (margin
+−0.1227 V/µs). Rise passes at 14 of 15 paired points and 40 of 45
+independent-supply points.
+[Paired-grid grading envelope](../../manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json).
+
+The same 15-point join of the [DR-002 AC CSV](records/20260916-032327-edc9f22-ac.csv)
+and [DR-007 AC CSV](records/20261001-074923-c317ff9-ac.csv) corrects two
+other bullets in the record’s no-regression comparison. GBW increases at
+all 15 points, by **1.633× at FF / 125 °C to 2.512× at SS / −40 °C**.
+DC gain falls at all 15 points, by **3.52 dB at SF / 27 °C to 9.98 dB at
+FS / −40 °C**. The resized gain still exceeds 60 dB at every point.
 
 ## Cold-start invocation
 
@@ -202,7 +248,8 @@ canonical design untouched). Fleet records `20261010-234414-b96590d-ea93d0`
 (FS/125 C gain screen) and `20261010-234542-1d6c918-7dfe83` (45/45, 0 failed).
 Fall SR improves at all 15 points (worst 11.03 -> 12.03 V/us @ SS/-40 C; TT/27 C
 14.64 -> 18.63), but remains below ~20 V/us at 12 of 15 points, and quiescent
-power rises 17 % (worst 154.9 uW). Gain, GBW, rise SR and PM >= 60 deg stay met.
+power rises 17 % (worst 154.9 uW). Gain, GBW and PM still meet their bounds.
+The minimum rise SR is 19.87 V/us.
 The topology comparison against the #78 tail-clamp result is the proposed
 [DR-012](../../spec/decision-records/DR-012-output-topology-comparison.md).
 
@@ -248,13 +295,15 @@ Which card grades which row, and the one case where the bound is restated:
 | `slew_rate` | `sr_rise_v_per_us`, `sr_fall_v_per_us` (`tran_sr`) | `min` 20 V/µs, **both** edges |
 | `input_common_mode_range` | `lo_40db` / `hi_40db` (`icmr`) | `max` 0.888 V / `min` 1.024 V — the window must *contain* the target |
 | `quiescent_power` | `iq_a` (`ac-iq`) | `max` 65.0 µA |
+| `output_swing` | `swing_lo_v`, `swing_hi_v`, `swing_vpp_v` (`dc-swing`, `slope_band`) | `max` 0.072 V / `min` 1.464 V / `min` 1.392 V — the window must *contain* 0.072–1.464 V and span its difference |
 
 `phase_margin_deg`, `iq_a`, `pq_w` and both slew rates are ngspice
 `.meas … param='…'` cards: arithmetic over the `.meas` results declared above
 them, which is how a derived figure of merit gets into the envelope without an
-`expr` (the request deliberately stays `.meas`-only, so it does not depend on
-the fleet runner's klt version understanding newer measurement forms). Two
-details worth knowing before editing them:
+`expr`. Every request stays `.meas`-only except the `dc-swing` request's three
+`slope_band` entries (see "Output swing is graded natively" below), which need
+klt 0.10.0 or later on the runner as well as the client. Two details worth
+knowing before editing them:
 
 - **The slew numerator is read from the circuit, not written as a literal.**
   `SR = 0.6·span/Δt` with `span = 0.4·VDD`, so `0.6·span = 0.24·VDD` is exactly
@@ -287,36 +336,67 @@ details worth knowing before editing them:
   [#277](https://github.com/2AMLogic/sky130-opamp/issues/277). Changing
   `SPEC_IQ_MAX_A` is that ruling's job, not a tuning knob.
 
-**Output swing is deliberately ungraded** by any committed envelope. Its
-ratified rule is the largest contiguous run around mid-supply over which
-`d(vout)/d(vin)` stays in `[0.8, 1.2]` — a waveform reduction no `klt sim`
-measurement form expressed (filed generically as
+**Output swing is graded natively** (issue #358). Its ratified rule is the
+largest contiguous run around mid-supply over which `d(vout)/d(vin)` stays in
+`[0.8, 1.2]`. Until klt 0.10.0 no `klt sim` measurement form expressed it
+(filed generically as
 [klayout-tools#5518](https://github.com/2AMLogic/klayout-tools/issues/5518),
-closed 2026-11-17 by the `measurements[].slope_band` form, **after** release
-v0.9.2). The row is still measured on the full grid: `swing_row()` applies the
-rule to the envelope's waveform artifact and writes `-dc-swing.csv`. Same
-reason the `swing_fixcm` and `tran_sr_icmr` diagnostics reduce waveforms in
-Python.
-
-`--swing-slope-band` (issue #358, opt-in, default off) additionally emits the
-reduction **natively**: three `slope_band` entries (low end / high end /
-difference of the same mid-supply run) tagged `spec_row: output_swing` and
-graded against the ratified row's own numbers (`0.072` / `1.464` / `1.392 Vpp`
-— containment plus span). To keep one request valid across every supply rail,
+closed 2026-11-17, first released in 0.10.0 after v0.9.2), so the row was a
+declared gap. The `dc_swing` request now carries the reduction **natively** as
+three `slope_band` entries (low end / high end / difference of the same
+mid-supply run) tagged `spec_row: output_swing` and graded against the
+ratified row's own numbers (`0.072` / `1.464` / `1.392 Vpp` — containment plus
+span). To keep one request valid across every supply rail,
 `opamp_dc_swing.klt.spice.tmpl` exposes `v(inp_mid) = v(inp) - 0.5*v(vdd)` and
 the entries anchor `x = v(inp_mid)` at `0.0` V — each corner's own active
 `VDD/2`, preserving `d(v(out))/d(v(inp_mid)) == d(v(out))/d(v(inp))` in V/V and
-unchanged `v(out)` outputs. When `--swing-slope-band` is active (or an envelope
-grades `output_swing`), `spec_row_grading` moves `output_swing` out of
-`ungraded_rows` and expects it in `all_graded_rows_present`. Developed against
-a klayout-tools `main` build; a released klt carrying #5518 must exist before
-any committed envelope uses it (the pinned CI client 0.8.0 cannot run the
-form). Cross-checked on all 15 corners of record
-`20261113-150556-60489db-8101bf` (issue #358): native `y_lo`/`y_hi`/`y_span`
-match `swing_row()` to ≤ 2 sweep steps per edge (VDD/360 ≈ 4.5–5.5 mV; the two
-rules grade point-slope vs segment-slope conventions), binding corner
-`ss/-40 °C/1.62 V` at 0.943 Vpp native vs 0.948 Vpp `swing_row()` — the row's
-own recorded expected failure.
+unchanged `v(out)` outputs. klt 0.8.0 and 0.9.2 refuse such a request at
+validation, and the runner does the reduction, so both sides of a submit need
+0.10.0 or later: the CI pin is 0.10.9 and the fleet's published `sim` runner
+is 0.10.0. `swing_row()` still reduces the downloaded waveform into
+`-dc-swing.csv`, unchanged, as the independent reading the native one is
+checked against; the `swing_fixcm` and `tran_sr_icmr` diagnostics reduce
+waveforms in Python as they always did.
+
+**Graded result.** The cited envelope is campaign record
+[`20261223-184343-56ebede1-329804`](records/20261223-184343-56ebede1-329804.json)
+([`…-dc-swing.klt.json`](../../manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json)):
+the same DUT snapshot as the eight envelopes above (`sha256:e954d17d…`), one
+batch job `klt-sim-97e9e8848b7a` (`runner_compatibility: match`, runner klt
+0.10.0 and client 0.10.9, `slope_band` in the runner's `supported` request
+features, ngspice 47 on open_pdks `f6eeac7d`). The row **fails**: 3 of 15
+corners pass and 12 fail, with no errored corner.
+
+| Bound | Worst | Corner | Margin | Corners failing |
+|---|---|---|---|---|
+| `swing_lo_v` ≤ 0.072 V | 0.27628 V | FS / −40 °C / 1.80 V | −0.2043 V | 12 (all but TT, FF and SF at 125 °C) |
+| `swing_hi_v` ≥ 1.464 V | 1.20295 V | SS / −40 °C / 1.62 V | −0.2611 V | 6 |
+| `swing_vpp_v` ≥ 1.392 V | 0.94312 V | SS / −40 °C / 1.62 V | −0.4489 V | 6 |
+
+The ratified row's own binding corner, SS / −40 °C / 1.62 V, is where the span
+binds: 0.943 Vpp against 1.392 Vpp. The low-edge containment bound is the one
+most corners miss — nominal TT / 27 °C tracks down only to 0.0999 V against
+0.072 V — so `klt signoff`'s per-row table, which picks the binding
+measurement by *relative* margin, quotes `swing_lo_v` at FS / −40 °C
+(relative margin −2.84), while the record's `spec_row_grading` block, which
+picks by absolute margin, quotes `swing_vpp_v` at SS / −40 °C. Both readings
+are in the signoff record; neither bound was tuned. Closing the miss is design
+work (#181, #359), not a limit change.
+
+**Native against `swing_row()`.** The two rules read one sweep by different
+conventions (klt: central-difference slopes at the sweep points, edges at the
+outermost in-band points; `swing_row()`: forward-difference slopes of the
+segments), so they cannot agree at the `param=` cards' print-precision
+tolerance. The record's `spec_row_grading.swing_convention` block states each
+corner's difference in sweep steps (VDD/360) against
+`SWING_CONVENTION_TOL_STEPS = 2`: on all 15 corners the native run lies
+inside `swing_row()`'s, by at most 1.199 steps on either edge (`at: ss/27C`)
+and 1.996 steps in span (`span_at: fs/125C`), `agrees: true`. Both native
+edges end in the band at every corner, never at a sweep end. The campaign's
+`-dc-swing.csv` reproduces campaign record
+`20261113-150556-60489db-8101bf` bit-for-bit at all 15 corners (same DUT,
+same fleet toolchain, request identical apart from the measurements), which is
+also where Phase A's offline cross-check of the same native values comes from.
 
 Each record carries a `spec_row_grading` block: per row, the bound, the worst
 value with **its** corner, the binding measurement, and a cross-check of every
@@ -324,7 +404,10 @@ value with **its** corner, the binding measurement, and a cross-check of every
 response (`klt_vs_python_agrees`). Agreement is relative
 (`KLT_VS_PYTHON_REL_TOL = 1e-3`) because both paths consume the same
 6-significant-figure `.meas` output and the slew cards divide a difference of
-two such times; a real disagreement is orders of magnitude larger.
+two such times; a real disagreement is orders of magnitude larger. The native
+swing is checked apart from those cards, in sweep steps
+(`spec_row_grading.swing_convention`), because its rule differs from
+`swing_row()`'s by construction.
 
 `--export-envelopes DIR` writes each response envelope into `DIR`
 (append-only, committed) instead of the git-ignored stage, for the campaign
@@ -332,7 +415,84 @@ whose envelopes a manifest cites. An exported envelope is never also handed to
 the artifact store — committing bytes the store already holds is what
 `sim/lib/check_artifact_manifests.py` refuses. The item-5 campaign of record is
 `records/20261113-150556-60489db-8101bf.json`, with its eight cited
-envelopes under `manifests/envelopes/`; see `manifests/README.md` item 5.
+envelopes under `manifests/envelopes/`; output swing is cited from the
+dc-swing envelope of `records/20261223-184343-56ebede1-329804.json`, the ninth.
+See `manifests/README.md` item 5.
+
+#### CMRR against DR-008's proposed floor (issue #361)
+
+The `cmrr` request ends with two ngspice `param=` cards, `cmrr_1hz_db` and
+`cmrr_1khz_db`, each `adm_<spot>_db - acm_<spot>_db` read from the same AC
+solve of the two-instance deck. They carry `limits.min` 50 dB
+(`SPEC_CMRR_MIN_DB`) and `spec_row: cmrr`; the component gains, the other five
+spots and GBW stay ungraded. That floor is DR-008's **proposed** target, not a
+ratified one: `cmrr` stays in `ITEM5_UNGRADED_ROWS` and `"ratified": false`
+in the block manifest until DR-008's separate ratification act, and the
+manifest does not cite these envelopes on item 5 (a citation naming a `gap`
+row grades `invalid_evidence`). `spec_row_grading` cross-checks both cards
+against the CSV's Python `Adm - Acm` per (process, temperature, supply,
+common-mode bias).
+
+**Envelope campaign**: record
+[`20261223-182940-d9e5d466-9f43a0`](records/20261223-182940-d9e5d466-9f43a0.json)
+— `--analyses cmrr --backend batch --supply-mode cartesian --export-envelopes
+manifests/envelopes`, two batch requests of 45 units (TT/FF/SS/SF/FS ×
+−40/27/125 °C × 1.62/1.80/1.98 V), one per DC common-mode point, **90 / 90
+units passed**, on the canonical DR-013 DUT snapshot (`sha256:e954d17d…`, the
+DUT of the item-5 campaign of record). The client was pinned to the fleet
+image's runner (`KLT_CMD='uvx --from klayout-tools==0.10.0 klt'`):
+`runner_compatibility: match`, klt 0.10.0 on both sides, fleet ngspice 47 and
+open_pdks `f6eeac7d` on image `ami-001472b34c8e75632` — the November item-5
+toolchain's engine and models under a newer runner, not the item 9 pin
+(#488). Envelopes:
+[`…-cmrr-mid.klt.json`](../../manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-mid.klt.json)
+(job `klt-sim-8ac55b8c0d87`) and
+[`…-cmrr-window.klt.json`](../../manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json)
+(job `klt-sim-7875c16b43e0`).
+
+| CM point | Minimum at 1 Hz | Minimum at 1 kHz | Units ≥ 50 dB | Units ≥ 60 dB (stretch) |
+|---|---|---|---|---|
+| 0.5·VDD | 51.3675 dB @ FS / −40 °C / 1.62 V | **51.3674 dB @ FS / −40 °C / 1.62 V** | 45 / 45 | 39 / 45 |
+| 0.956 V | 62.1666 dB @ SF / −40 °C / 1.62 V | **62.1665 dB @ SF / −40 °C / 1.62 V** | 45 / 45 | 45 / 45 |
+
+- **Every graded value is at or above the proposed floor**, at both spots and
+  both biases: 180 values (45 tuples × 2 biases × 2 spots), smallest margin
+  **+1.3674 dB** at mid-rail FS / −40 °C / 1.62 V, 1 kHz. Each tuple carries
+  exactly one result per spot; the envelope's `param=` values equal the CSV's
+  `Adm − Acm` to within 1e-4 dB (the 6-significant-figure print floor), and the
+  record's own `klt_vs_python` check agrees at 90 points per spot (worst 1.9e-6
+  relative).
+- **The stretch (≥ 60 dB) is unmet at 6 of 45 mid-rail points, all at
+  1.62 V**: TT / −40 °C 59.71 dB, SS / −40 °C 55.11 dB, SS / 27 °C 58.40 dB,
+  FS / −40 °C 51.37 dB, FS / 27 °C 54.73 dB and FS / 125 °C 56.81 dB. Every
+  window-centre point is at or above 60 dB (best 97.79 dB; mid-rail best
+  77.47 dB).
+- **CMRR is flat across the proposed band**: |1 Hz − 1 kHz| ≤ 0.0001 dB at all
+  90 bias-tuples, so the 1 kHz minimum is the lower one by a print digit.
+- **The values are those of the ungraded Cartesian record**: at both spots the
+  90 bias-tuples equal `20261011-200341-046fe81-f7ce78` to every printed digit
+  (that record ran the fleet's ngspice-46 under runner klt 0.5.0). The graded
+  minima are therefore the 51.37 dB and 62.17 dB that record already reported,
+  now carried by envelopes that grade them.
+- **The row stays a declared gap.** This is nominal-device, schematic (R+C
+  typical, pre-layout) CMRR against a proposed target: the corner grid does
+  not model mismatch, and post-layout CMRR is unmeasured. Both are disclosures
+  for DR-008's ratification, not results of this campaign.
+
+Getting the campaign onto the fleet took four attempts. The first was
+refused by the fleet's shared vCPU budget before any unit ran and is recorded
+as such ([`20261223-173826-7b824fd8-70e07c`](records/20261223-173826-7b824fd8-70e07c.json);
+both staged jobs cancelled). The next two are not committed: one lost a
+request to the dispatch host's credential blip (2am#9953) and had the other
+refused capacity, the other ran the window-centre request (job
+`klt-sim-7092dd24ac2e`, identical values) and lost the mid-rail one to the
+blip — a record with one failed request does not satisfy the committed-record
+shape test, and the earlier one's revision stamp was taken after HEAD had
+moved. Both failure modes are now retried by
+`_timed_klt_submit`: a capacity refusal (`is_capacity_refusal`, the shared vCPU
+budget as well as the concurrency cap) and a blip before any launch
+(`is_prelaunch_credential_blip`, guarded by the absence of klt's
+`batch-receipt.json`, so an accepted launch is never submitted twice).
 
 ### PSRR and noise benches (issue #54)
 
@@ -361,7 +521,7 @@ the host install. See "PSRR and input-referred noise" below for the results
 
 ```bash
 python3 sim/opamp-characterization/bin/pvt_sweep.py --check-env --analyses icmr,cmrr   # also reports klt + backend
-python3 sim/opamp-characterization/bin/pvt_sweep.py --analyses icmr,cmrr --timeout-s 600  # 15 points each, batch fleet
+python3 sim/opamp-characterization/bin/pvt_sweep.py --analyses icmr,cmrr --supply-mode paired --timeout-s 600  # historical 15-point slice, batch fleet
 python3 sim/opamp-characterization/bin/pvt_sweep.py --analyses icmr,cmrr --backend local --corners tt --temps 27   # single-corner debug probe only
 ```
 
@@ -382,6 +542,25 @@ their records and CSV columns are
 unchanged. The `.include` of the R+C typical files is satisfied by the
 `.lib <sky130.lib.spice> <corner>` section klt appends, which stages correctly
 on the batch backend (verified by the passing fleet record).
+
+For [DR-008](../../spec/decision-records/DR-008-cmrr-target.md) ratification
+evidence, run CMRR on the canonical DUT at every combination of TT/SS/FF/SF/FS,
+−40/27/125 °C and 1.62/1.80/1.98 V. The evidence PR in
+[#361](https://github.com/2AMLogic/sky130-opamp/issues/361) adds the two
+limit-bearing measurements to the requests before exporting the envelopes.
+
+```bash
+python3 sim/opamp-characterization/bin/pvt_sweep.py --analyses cmrr --backend batch \
+  --supply-mode cartesian --export-envelopes manifests/envelopes
+```
+
+Verify that each bias (VDD/2 and 0.956 V) has exactly one successful result for
+each of the 45 PVT tuples. At every tuple, check both `cmrr_1hz_db` and
+`cmrr_1khz_db` against the same-tuple `Adm − Acm` in the campaign CSV within
+measurement print precision. Each of the 180 values must meet the proposed
+50 dB floor and carry `limits.min: 50` and `spec_row: cmrr` in its envelope.
+Report the minimum and its frequency, process, temperature and VDD for each
+bias. A missing, failed or sub-50 dB result stops the ratification handoff.
 
 ### Fixed-input-common-mode swing diagnostic (issue #181)
 
@@ -479,11 +658,15 @@ power, SF at 1.98 V:
 | Output swing | 0.948 Vpp @ SS / −40 °C / 1.62 V | **0.897 Vpp @ SF / −40 °C / 1.62 V** | SS → SF, −5.4% |
 | Quiescent power | 131.92 µW @ FF / 125 °C / 1.98 V | 132.03 µW @ SF / 125 °C / 1.98 V | FF → SF |
 
-Verdicts: gain ≥ 60 dB, GBW ≥ 16 MHz, phase margin ≥ 60° and rise slew ≥ 99%
-of the 20 V/µs sizing example hold at **all 45 points** — no previously-met
-verdict is lost at the new supply extremes. The two rows that were already
-partially closed get **worse**, not better, there: fall slew drops from 55% to
-46% of target and swing from 58.5% to 55.4% of the 1.62 V rail. All 135 units
+Gain ≥ 60 dB, GBW ≥ 16 MHz and phase margin ≥ 60° hold at **all 45 points**.
+Worst-case rise slew reaches **98.93% of target** at FS / −40 °C / 1.62 V.
+On the paired grid, 14 of 15 rise measurements meet the current 20.0 V/µs
+floor, and the [grading envelope](../../manifests/envelopes/20261113-150556-60489db-8101bf-tran-sr.klt.json)
+reports a rise failure at SS / −40 °C. On the cartesian grid, 40 of 45 meet
+that floor and 44 of 45 reach 99% of target. [DR-016](../../spec/decision-records/DR-016-slew-rate-tolerance.md)
+proposes a 19.4 V/µs floor, which rise would meet on both grids.
+At the new supply extremes, fall slew drops from 55% to 46% of target
+and swing from 58.5% to 55.4% of the 1.62 V rail. All 135 units
 passed (no convergence or headroom failures — the record's `errors` list is
 empty), so this grid is complete coverage; a complete grid with two unmet
 rows still supports no "met across the supply range" claim for those rows,
@@ -491,16 +674,20 @@ and none is made. The spec's section 2 rows cite these worst cases as
 independent-supply figures validated by `design/bin/spec_figures_check.py`
 (matrices `s110-*` in `manifests/spec-section2-figures.json`).
 
-**Supplementary cartesian campaign (issue #110)**: record
+**Cartesian ICMR and CMRR campaign (issue #110)**: record
 [`20261011-200341-046fe81-f7ce78`](records/20261011-200341-046fe81-f7ce78.json)
 — `--supply-mode cartesian --analyses icmr,cmrr,tran_step` (the klt-native
 analyses), 180 units (icmr 45, cmrr 45 points × 2 CM bias points, tran-step
-45), **0 failed**, same DUT snapshot and PDK pin. The graded section 2
-ICMR/CMRR rows keep citing the paired DR-013 records; this record is
-independent-supply coverage evidence, not a graded figure. Its findings: the
-ICMR target window is covered at **45 / 45** points (narrowest 0.423 V @
-SF / −40 °C / 1.62 V vs 0.452 V paired; both binding edges move to
-SF / −40 °C / 1.62 V), the 0.73 V bandgap-consumer sense point is **not
+45), **0 failed**, same DUT snapshot and PDK pin. This record supplies the
+section 2 ICMR and CMRR figures and the nominal-device grading basis in
+DR-008. The paired DR-013 record
+[`20261011-141126-04489d4-b4ac6f`](records/20261011-141126-04489d4-b4ac6f.json)
+is the historical 15-point slice. The committed Cartesian CSV supplies the
+measured baseline. Issue #361 tracks the limit-bearing envelopes for ratification.
+The ICMR target window is covered at **45 / 45** points (narrowest 0.423 V @
+SF / −40 °C / 1.62 V vs 0.452 V paired). The 40 dB low edge binds at FS /
+−40 °C / 1.62 V and the high edge binds at SF / −40 °C / 1.62 V. The 0.73 V
+bandgap-consumer sense point is **not
 covered at FS / −40 °C at any of the three supplies** (low edges 0.7408 /
 0.7388 / 0.7372 V at 1.62 / 1.8 / 1.98 V; the paired grid saw only its 1.8 V
 point), and mid-rail CMRR drops to **51.37 dB @ FS / −40 °C / 1.62 V**
@@ -618,6 +805,62 @@ cited report is rerun, `current` passes them with that warning, and
 report-integrity re-hash in `.github/workflows/signoff.yml` and says nothing
 about spec compliance.
 
+### Commit anchor of a record id (issue #510)
+
+Every record id is `<UTC timestamp>-<git revision>-<token>`, and the record
+JSON repeats the revision as `git.sha`. That revision is the record's only
+link back to the source tree that produced it, and it is a durable link only
+if it was pushed: a stamp taken from a local HEAD that was never pushed, or
+that was rewritten before it was, resolves to no commit once the branch is
+gone. Nothing else in a record depends on it. The DUT snapshot is the
+surviving anchor: `dut.sha256` plus the committed
+`netlist-snapshots/<record_id>/opamp_core.spice` it hashes, re-verified by
+`dut_identity.py validate` (16 of the records below, all OK as of `6666f4c7`,
+2026-12-08; the four `sink-*` records carry the same `dut` block but are not
+enumerated by `validate`, so their hashes were checked directly, 4 / 4). The
+artifact manifests verify too (`sim/lib/check_artifact_manifests.py`). No
+measurement is in doubt; what these records lack is commit-level provenance.
+
+Records whose embedded revision resolves to no commit, neither in a full
+clone nor on GitHub, as of `6666f4c7` (2026-12-08):
+
+- revision `15762af`, 18 records:
+  `20261011-222545-15762af-d91a55`, `20261011-223345-15762af-bee234`,
+  `20261011-224035-15762af-1a8397`, `20261011-224157-15762af-43d291`,
+  `20261011-224426-15762af-2dc678`, `20261011-224549-15762af-8e3ebb`,
+  `20261011-225131-15762af-debb19`, `20261011-233316-15762af-e16336`,
+  `20261011-234601-15762af-f94c3c`, `20261011-234754-15762af-323841`,
+  `20261011-234918-15762af-a85078`, `20261011-235606-15762af-ad1494`,
+  `20261012-000050-15762af-59a462`, `20261012-000320-15762af-9ec5de`,
+  `20261012-000557-15762af-9cc668`, `20261012-001158-15762af-3b9642`,
+  `20261012-001421-15762af-52ee39`, `20261012-001826-15762af-46d2b6`
+- revision `7d10f60`, 2 records: `20261012-002038-7d10f60-12f3e2`,
+  `20261012-013032-7d10f60-375ebb`
+
+Two more were added after that date by issue #497's in-ICMR slew campaigns
+(PR #504), and resolve to no commit either:
+
+- revision `68b38da5`, 2 records: `20261207-213132-68b38da5-461b09`,
+  `20261207-215917-68b38da5-1d00c3` (same surviving anchor, verified)
+
+The
+records are not rewritten (`sim/` is append-only). Regenerate the list from
+any revision; it prints `<timestamp>-<revision>` for every record whose
+revision does not resolve:
+
+    git ls-tree -r --name-only HEAD sim/opamp-characterization/records/ \
+      | sed -n 's#.*/records/\([0-9]\{8\}-[0-9]\{6\}-[0-9a-f]\{7,8\}\)-.*#\1#p' | sort -u \
+      | while read -r id; do rev="${id##*-}"; git cat-file -e "$rev^{commit}" 2>/dev/null || echo "$id (rev $rev)"; done
+
+Since issue #510 the stamp says so itself. `git_sha()` in
+`../lib/spice_harness.py` (the label every runner puts in the id and in
+`git.sha`) returns `<rev>-unpushed` when HEAD is not an ancestor of any
+remote-tracking ref, plus `-dirty` when a tracked file differs from HEAD
+(untracked files do not count: a campaign's own outputs are untracked when
+its record is written). Either marker means the revision may resolve to no
+commit later, so read such a record through its `dut` block. Commit and push
+the branch before a campaign to get an unmarked id.
+
 ## Methodology
 
 `design/netlist/opamp_core.spice` is xschem's **flat top-level** netlist for
@@ -717,7 +960,10 @@ amplifier is in its linear region; wherever the local slope
 `d(v(out))/d(v(inp))` falls outside `[0.8, 1.2]`, some device has left
 saturation. `bin/pvt_sweep.py` walks outward from the point nearest
 mid-supply and reports the largest contiguous unity-slope run's `v(out)`
-bounds as the output swing. **Stated limitation, not hidden**: this is a
+bounds as the output swing; since klt 0.10.0 the same request also reduces
+that run natively (`measurements[].slope_band`), which is the reading the
+signoff manifest cites (see "Output swing is graded natively"). **Stated
+limitation, not hidden**: this is a
 combined output-swing/closed-loop-compliance measurement (both the input
 pair's own valid common-mode range and the output stage's own saturation
 headroom can bound it — whichever binds first). It is **not** an independent
@@ -1137,10 +1383,11 @@ lower device currents at a fixed `gm/ID` bias point, expected and benign).
   As of the November re-run (#282), §2 reports both window minima and the
   PSRR row stays OPEN. The separate DC proposal and comparison to the 0.1 Hz
   readings are in [DR-019](../../spec/decision-records/DR-019-psrr-target.md).
-  The noise band is the spec row's proposed **100 Hz – 1 MHz** `[P]`; the
+  The noise band is the spec row's DR-003-ratified **100 Hz – 1 MHz**; the
   row states no integrated-noise limit, so only the thermal-floor estimate
-  (≈ 30 nV/√Hz) is a comparison point, and no 1/f corner or integrated figure
-  is in the spec.
+  (≈ 30 nV/√Hz) is a comparison point. The spec row also discloses the
+  November campaign's total integrated figure over that band (62.49–82.19 µV
+  rms, a measurement, not a verdict); no 1/f corner is in the spec.
 
 ### Result: PSRR (full 15-corner grid, batch fleet)
 
@@ -1502,7 +1749,7 @@ bench precision, not tuned to hide disagreement; committed records are unchanged
   ngspice 42 reproduced the fleet's ngspice 46 value at SS/125 °C
   (66.9021 dB) to the printed digits.
 
-## ICMR and CMRR (issue #53)
+## ICMR and CMRR (historical paired campaign, issue #53)
 
 > **Pre-layout**, schematic netlist, R+C typical, `VDD` tied to corner; fleet
 > runner klt 0.5.0 vs client 0.7.0 (`runner_compatibility: "mismatch"`, benches
@@ -1551,7 +1798,8 @@ re-reading of archived data, not a new simulation. 1 MHz CMRR should not be
 treated as flat relative to 1 Hz.
 
 [`DR-008`](../../spec/decision-records/DR-008-cmrr-target.md) proposes a CMRR
-target of >= 50 dB over DC - 1 kHz only, partly for this reason. DR-008 is
+target of >= 50 dB at the 1 Hz and 1 kHz spot frequencies, partly for this
+reason. DR-008 is
 **proposed, not ratified**: the CMRR row in `spec/target-spec.md` stays OPEN until
 a separate ratification PR, so no ratified CMRR target exists yet.
 
@@ -1612,10 +1860,14 @@ per-unit outputs are in the artifact store (`manifests/artifacts/`).
 The fleet used open_pdks `f6eeac7d` and ngspice 47. The records'
 `pdk.matches_pin` describes the local PDK install. Equivalence to the
 T1 item 9 pin (`c6d73a35`, ngspice 42) remains unverified.
+[`DR-021` (item 5 evidence toolchain)](../../spec/decision-records/DR-021-item5-evidence-toolchain-provenance.md)
+records how off-pin evidence is declared and compares an ngspice 46 campaign on
+`c6d73a35` with an ngspice 47 campaign on `f6eeac7d`; it does not cover these
+two records or ngspice 42, and it claims no equivalence.
 The `68b38da5` revision embedded in both record ids and `git.sha` resolves to
 no commit object; the DUT snapshot hash `sha256:e954d17d...` is the surviving
-tie to the tree. The same gap affects other committed record ids and is
-tracked in #510.
+tie to the tree. Both ids are marked under
+[Commit anchor of a record id](#commit-anchor-of-a-record-id-issue-510) (#510).
 Graded against the active 20.0 V/us minimum, the standard step fails on both
 edges in both records (`spec_row_grading` grades rise and fall `fail`): rise
 is below 20 at 1 / 15 and 5 / 45 points (minima 19.88 and 19.79 V/us), fall at
@@ -1660,10 +1912,16 @@ samples at ≥90 % of peak slope is 0.97–1.00 at 1.98 V, 0.88–0.99 at 1.8 V
 and 0.76–0.90 at 1.62 V. All 60 entries have `rise_input_headroom_loss = 0`,
 a low-side tail / pair-VDS proxy over an in-range step that cannot fire, so it
 does not corroborate the rise averages. The in-ICMR rise figures are
-stimulus-dependent, not device limits: every in-ICMR slope tracks each point's
-step span (Pearson r 0.94 rise average and 0.96 rise peak on both grids;
-0.81–0.87 for the fall slopes), and the in-ICMR rise binding corners are not
-device claims (FS / 125 C / 1.62 V measures 20.00 V/us on the standard step,
+stimulus-dependent, not device limits. The mechanism of the rise binding-corner
+move is settling time: at FS / 1.62 V the 125 C point has the larger in-ICMR
+step (0.39 V against 0.34 V at −40 C) and still the lower average (17.72 against
+18.22 V/us). Solving t(20–80) = 0.6·ΔV/SR + τ for each point from its
+standard-step and in-ICMR rise transits gives SR 24.99 V/us with τ 3.9 ns at
+125 C and SR 21.92 V/us with τ 1.9 ns at −40 C (two transits and two unknowns:
+an exact solve under that model, not a test of it). Across each grid the slopes
+also correlate with step span (Pearson r 0.94 rise average and 0.96 rise peak on
+both grids; 0.81–0.87 for the fall slopes). The in-ICMR rise binding corners are
+not device claims (FS / 125 C / 1.62 V measures 20.00 V/us on the standard step,
 faster than FS / −40 C / 1.62 V). The peak slope
 and plateau fraction use a centered 6 ns finite difference
 (`ICMR_SR_RATE_WINDOW_S`), 27.5–56.4 % of the rise 20–80 % transit on the

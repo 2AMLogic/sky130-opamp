@@ -10,11 +10,12 @@
   },
   "dbu_um": 0.001,
   "bbox_um": {
-    "x0": 0.0,
-    "y0": 0.0,
-    "x1": 10.605,
-    "y1": 1.41
+    "x0": -0.25,
+    "y0": -0.595,
+    "x1": 14.335,
+    "y1": 2.005
   },
+  "subcell_naming_scheme": "core-suffix-v1",
   "device_count": 1,
   "ports": [
     {
@@ -25,9 +26,9 @@
         "datatype": 20,
         "name": null
       },
-      "x_um": 0.21000000000000002,
+      "x_um": 1.08,
       "y_um": 0.705,
-      "width_um": 1.41,
+      "width_um": 2.2,
       "direction_deg": 180
     },
     {
@@ -38,9 +39,9 @@
         "datatype": 20,
         "name": null
       },
-      "x_um": 10.395,
+      "x_um": 13.005,
       "y_um": 0.705,
-      "width_um": 1.41,
+      "width_um": 2.2,
       "direction_deg": 0
     }
   ],
@@ -50,16 +51,30 @@
     "foreign_clearance_um": 0.4,
     "matched_group_id": "res_array:1",
     "snapped_to_grid": false,
-    "notes": []
+    "notes": [
+      "flavor 'high' on PDK family 'sky130' draws rectangular 0.19um x 2.0um end contacts (licon.1b/c precision-resistor exception) on 2.2um-tall poly/local-metal end pads, extended to 2.16um along the body axis (the PDK's licon.1c + li.5 precision-resistor contact-extension rule; the unit pitch grows accordingly)"
+    ]
   },
   "warnings": [],
   "provenance": {
-    "klt_version": "0.7.0+g4cbdfa769875",
-    "klayout_version": "0.30.12",
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
+    "klayout_version": "0.30.14",
     "pdk": {
       "name": "sky130A",
-      "source": "search root: ~/.volare",
-      "version": "open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b"
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+      "ambiguous_sources": [
+        "search root: ~/.ciel"
+      ],
+      "compatibility": {
+        "status": "mismatch",
+        "package": "open_pdks-sky130",
+        "expected": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      },
+      "install": null,
+      "store_layout": "manager_family"
     },
     "deck": null,
     "input": null

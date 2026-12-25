@@ -84,29 +84,24 @@ identified there.
       `opamp_core.ref.spice`, the whole 10-device netlist), and item 11 the
       compound set `erc.json` + `lvs.json` (`klt erc` on
       [`erc-spec.json`](../layout/opamp_core/erc-spec.json)). Verdicts come
-      from `klt signoff`; nothing is hand-marked. What each `met` does and
-      does not say:
-      - **Item 3 coverage, quoted from `drc.json`'s `coverage`**:
-        `layers_in_stream_without_rules` = `66/13, 67/5, 68/5, 69/5, 70/5,
-        71/5` (label/pin layers); `rules_skipped` = 52 rules, all
-        `no_applicable_geometry` for layers the stream does not draw
-        (`areaid_re`, `capm2`, `dnwell`, `hvi`, `hvntm`, `hvtp`, `hvtr`,
-        `lvtn`, `met5`, `mf`, `ncm`, `nsm`, `pad`, `pwbm`, `pwde`,
-        `pwell_rs`, `tunm`, `uhvi`, `vhvi`, `via4`, `vpp`); `deck_scope` =
-        `cap2m, capm, ct, difftap, li, licon, m1, m2, m3, m4, m5, nwell, poly,
-        via, via2, via3, via4, x`. The deck holes `layout/README.md` already
-        names stand: it has no implant, `npc` or poly-end-cap rules. The
-        Magic `drc(full)` run alongside **fails** (2 errors, rule `poly
-        contact extends poly resistor by < 2.16um`, inherited from
-        `opamp_comp`; `layout/opamp_core/magic-signoff/magic.json`). So item
-        3 `met` means klt's curated deck is clean, **not** that the layout is
-        foundry-DRC-clean.
+      from `klt signoff`; nothing is hand-marked. The stream is the klt 0.10.9
+      rebuild (#569). What each verdict does and does not say:
+      - **Item 3 is `unmet` / `partial_coverage`** (it was `met` on the klt
+        0.7.0 stream). `drc.json` is `clean_partial`: 0 violations, and
+        `coverage.skipped` holds one entry, `drc.unmodeled_family:["capm"]`,
+        10 MiM-cap rules klt's deck does not transcribe. The PDK's own KLayout
+        deck covers them in
+        [`capm-drc.json`](../layout/opamp_core/capm-drc/capm-drc.json) and
+        reports **3 `capm.10` violations**, so the item is not clean under
+        another deck either. Magic `drc(full)` passes
+        (`magic-signoff/magic.json`, `drc_total` 0); it does not check
+        `capm.10`. The deck holes `layout/README.md` names otherwise stand.
       - **Item 4**: `power_connectivity.status` is `unchecked` (the
         `subckt-call` reference carries its own supply pins, so they take
         part in the ordinary compare) and `body_verification.status` is
-        `verified` (0 devices needing a check), both as reported in
-        `lvs.json`. netgen on the Magic extraction matches circuits but with
-        differing pin lists (`magic-signoff/netgen.out`).
+        `verified` (8 devices inspected, no findings), both as reported in
+        `lvs.json`. netgen on the Magic extraction matches circuits with
+        equivalent pin lists (`magic-signoff/netgen.out`).
       - **Item 11**: `vdd` and `vss` each resolve to one island with zero
         unlabelled conductor on their owned roles (`met1`, `met4`); the
         n-well tap tie (`nwell_tap_vdd`, the dedicated `tap` layer under
@@ -118,7 +113,9 @@ identified there.
         `disclosed_undeclared_tie_classes`. The declaration was
         negative-controlled: pointing the tie at `vss` reports
         `erc.missing_tie`.
-    - **Item 7 (post-layout)** cites the `klt pex` report
+    - **Item 7 (post-layout)** is `unmet` / `stale_evidence` since the #569
+      rebuild; the rest of this entry describes the previous layout. It cites
+      the `klt pex` report
       [`20261027-pex-opamp_core.pex.json`](../sim/opamp-characterization/records/20261027-pex-opamp_core.pex.json)
       (issue [#247](https://github.com/2AMLogic/sky130-opamp/issues/247)): 150
       `delta[]` rows (10 measurements x 15 PVT points), all `pass`, run with
@@ -204,15 +201,22 @@ identified there.
         and `tests/test_pvt_sweep.py` asserts each one equals the ratified
         value — the no-relaxation guard `CLAUDE.md` requires.
       - **Item 5 is `unmet` / `check_failed`, and that is the finding, not a
-        tooling failure.** `detail.failed_rows` is `["quiescent_power",
-        "slew_rate"]` — but the two rows are not the same kind of result.
-        **Slew rate is a design miss** and binds at **SS / −40 °C**, where the
-        80 %–20 % fall transit measures **11.04 V/µs** against the ratified
-        20 V/µs (the rise edge is also under, at 19.88 V/µs — `DR-003` ratified
-        *both* edges against that bound and itself called a 19.69 V/µs rise
-        "marginally under"). **Quiescent power fails only under this pass's own
-        zero-tolerance reading of an `≈` row** — see the next bullet. No
-        threshold was loosened to make either pass.
+        tooling failure.** `detail.failed_rows` is `["output_swing",
+        "quiescent_power", "slew_rate"]` — but the three rows are not the same
+        kind of result. **Slew rate is a design miss** and binds at **SS / −40
+        °C**, where the 80 %–20 % fall transit measures **11.04 V/µs** against
+        the ratified 20 V/µs (the rise edge is also under, at 19.88 V/µs —
+        `DR-003` ratified *both* edges against that bound and itself called a
+        19.69 V/µs rise "marginally under"). **Output swing is a design miss
+        too**, graded natively since klt 0.10.0 (issue
+        [#358](https://github.com/2AMLogic/sky130-opamp/issues/358)): the
+        unity-buffer run spans **0.943 Vpp at SS / −40 °C / 1.62 V** against
+        the ratified 1.392 Vpp, its low edge sits above 0.072 V at 11 of 15
+        corners (worst 0.276 V at FS / −40 °C) and its high edge below 1.464 V
+        at 6 (worst 1.203 V at SS / −40 °C); 3 corners pass all three bounds.
+        **Quiescent power fails only under this pass's own zero-tolerance
+        reading of an `≈` row** — see the next bullet. No threshold was
+        loosened to make any of them pass.
       - **The quiescent-power `max` of 65.0 µA is a zero-tolerance reading of an
         `≈` row, and the ratified spec currently disposes of the same numbers
         the other way.** The bound's binding corner is
@@ -251,9 +255,11 @@ identified there.
         common-mode range. The ICMR bench is one request **per process corner**
         by construction — its `.meas` cards need a literal mid-supply, and a
         9-unit grouped request stalled on the fleet (see that bench's README) —
-        so its five envelopes together cover the same 15 points. The campaign's
-        `…-dc-swing` envelope is committed but **deliberately not cited**: see
-        the output-swing gap below.
+        so its five envelopes together cover the same 15 points. Output swing
+        is graded by a ninth envelope, the `…-dc-swing` response of campaign
+        `20261223-184343-56ebede1-329804` (issue
+        [#358](https://github.com/2AMLogic/sky130-opamp/issues/358)), on the
+        same DUT snapshot; see below.
       - **Quiescent power is graded as a current, on purpose.** A klt `limits`
         bound is one number across every corner of a request, and the supply
         axis moves with the process corner. The ratified row names two power
@@ -263,16 +269,25 @@ identified there.
         estimate encodes". Grading Iq is therefore the only single bound that
         reproduces both ratified figures exactly; `pq_w` is reported alongside,
         ungraded, so the envelope still carries the power number.
-      - **Six declared gaps keep the item unmet independently of the two
+      - **Output swing's evidence** is the `…-dc-swing` envelope of campaign
+        [`20261223-184343-56ebede1-329804`](../sim/opamp-characterization/records/20261223-184343-56ebede1-329804.json),
+        cited with `rows: ["output_swing"]`: three `measurements[].slope_band`
+        entries (low edge, high edge, span) carrying the ratified limits and a
+        `spec_row` tag at all 15 corners, produced on the batch fleet at
+        `runner_compatibility: match` (client klt 0.10.9, runner 0.10.0, job
+        `klt-sim-97e9e8848b7a`) on the same DUT snapshot and toolchain
+        (open_pdks `f6eeac7d`, ngspice 47) as the eight envelopes above. Its
+        `-dc-swing.csv` reproduces the campaign of record's bit-for-bit, and
+        the record's `spec_row_grading.swing_convention` block states the
+        native rule against `swing_row()` at every corner: within 1.199 sweep
+        steps on either edge and 1.996 in span. Until klt 0.10.0 the row was an
+        expressibility gap
+        ([klayout-tools#5518](https://github.com/2AMLogic/klayout-tools/issues/5518),
+        filed under the friction protocol): measured by the `…-dc-swing`
+        waveform and CSV, graded by no envelope.
+      - **Five declared gaps keep the item unmet independently of the three
         failures**, each with its reason and issue in `spec_rows."5"` and quoted
-        in the record's `detail.declared_gaps`: **output swing** (its ratified
-        grading rule is a contiguous-run slope-band reduction over the swept
-        waveform, which no `klt sim` measurement form expresses — an
-        expressibility gap, not a missing measurement: the row *is* measured on
-        the full grid by this campaign's `…-dc-swing` envelope and
-        `-dc-swing.csv`. Filed generically as
-        [klayout-tools#5518](https://github.com/2AMLogic/klayout-tools/issues/5518)
-        under the friction protocol); **input-referred noise** (thermal-floor compliance remains open.
+        in the record's `detail.declared_gaps`: **input-referred noise** (thermal-floor compliance remains open.
         The November sampled-minimum diagnostic measured 4 of 15 within
         30 nV/√Hz, with the worst at 47.25 nV/√Hz. Source decomposition
         found the proxy outside a 0.5 dB accuracy budget at ten corners.
@@ -281,7 +296,18 @@ identified there.
         **input-referred offset** and **CMRR** (targets *proposed* by `DR-009`
         and `DR-008`, not ratified, so there is no ratified bound to grade —
         offset's evidence is a Monte Carlo campaign, which is item 6, not a
-        corner envelope).
+        corner envelope. CMRR's proposed 50 dB floor is now graded at 1 Hz and
+        1 kHz on the 45-tuple Cartesian grid at both common-mode points by two
+        committed, deliberately **uncited** envelopes of record
+        [`20261223-182940-d9e5d466-9f43a0`](../sim/opamp-characterization/records/20261223-182940-d9e5d466-9f43a0.json)
+        ([`…-cmrr-mid.klt.json`](envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-mid.klt.json),
+        [`…-cmrr-window.klt.json`](envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json);
+        45 of 45 units at or above the floor at each bias, minima 51.37 dB at
+        FS / −40 °C / 1.62 V mid-rail and 62.17 dB at SF / −40 °C / 1.62 V at
+        the 0.956 V window centre). They are cited only by the ratification PR
+        that drops this gap — a citation naming a `gap` row grades
+        `invalid_evidence` — so until DR-008's ratification act ([#361](https://github.com/2AMLogic/sky130-opamp/issues/361))
+        `cmrr` stays a declared gap with its evidence in place).
       - **This campaign reproduces the canonical DR-013 figures.** It ran on the
         batch fleet at `runner_compatibility: match` (klt 0.9.0 both sides, nine
         job ids in the record's `klt_jobs[].remote`), on the same DUT snapshot,
@@ -325,7 +351,9 @@ identified there.
       sweeps stay documented in each bench README. CI re-runs `klt signoff
       --attest N --inventory ... --check <envelope>` per envelope (exit 3 =
       drift): edit an inventoried file and regenerate the envelope in the
-      same PR. The klt pin moved to 0.8.0 because `--attest` first shipped there.
+      same PR. The klt pin moved to 0.10.9 (from 0.8.0, where `--attest` first
+      shipped) because `measurements[].slope_band`, which grades the
+      output-swing row, first shipped in 0.10.0 (issue #358).
 - **`design-evidence-tiers.md`** — the T1-T4 checklist the grader
   parses. Vendored **byte-identical** from
   [`2AMLogic/klayout-tools@31a3e3c`](https://github.com/2AMLogic/klayout-tools/blob/31a3e3c41c08bbd58719e0b99a3b6d19beb9be63/docs/design-evidence-tiers.md)
@@ -347,7 +375,7 @@ identified there.
 ## Regenerate (cold start)
 
 ```console
-pip install klayout-tools==0.8.0        # provides the `klt` command
+pip install klayout-tools==0.10.9       # provides the `klt` command
 klt signoff --manifest manifests/sky130-opamp.json \
             --tiers-doc manifests/design-evidence-tiers.md \
             --format json > manifests/sky130-opamp.signoff.json
@@ -432,9 +460,68 @@ artifact (`sha256sum`, prefixed `sha256:`), write it into the envelope's
 `provenance.input.content_hash` and the manifest's pinned `content_hash`,
 then rerun the `klt signoff` regeneration command above.
 
+A third, repo-side step — **"Reject stale layout evidence in the committed
+tier verdict"** — covers the mirror case, a *native* `klt` report.
+`klt signoff` does re-hash the input such a report names and fills the
+citation's `input_verified` from that comparison, but under the pinned 0.10.9
+the flag is **graded on one citation only**: item 4's `lvs` citation renders
+`unmet` / `stale_evidence` on an explicit `false` (klayout-tools#9705), while
+every other native layout citation — items 2, 3, 7 and both parts of item 11 —
+keeps its item `met` beside `input_verified: false`. (The pin gate is
+a different comparison: a report *re-run* on a moved input records a new
+`provenance.input.content_hash`, which the manifest's pin no longer matches,
+and that renders `unmet` / `stale_evidence`. When the artifact moves under
+an *old* report, envelope and pin still agree and `klt` sees nothing stale.)
+Measured twice, each time with the four top-level `inn`/`inp` text labels
+swapped in a disposable GDS and only the GDS digest in
+`layout/opamp_core/area.json` refreshed (every measured area identical, so
+`check_area.py` and `integrator_check.py validate` both pass). 2026-12-21
+under klt 0.8.0 at `7b358751`: a fresh `klt signoff` differed from the
+committed record in exactly seven `input_verified` flags — items 2, 3, 4, 7
+and item 11's primary citation plus both of its parts — and still graded all
+five items `met` (9 of 11). 2026-12-23 under klt 0.10.9, on a `.git`-less
+export of this tree graded with `--repo-root`: the same seven flags flip,
+item 4 renders `unmet` / `stale_evidence`, and items 2, 3, 7 and 11 stay
+`met` (8 of 11). In both runs the byte-compare above catches that first
+render, but its remedy ("regenerate the record") is the wrong one for this
+drift: the regenerated record passes the compare on stale evidence. The new
+step is what refuses it.
+
+The check is the stdlib-only
+[`design/bin/signoff_input_check.py`](../design/bin/signoff_input_check.py)
+(unit-tested in `tests/test_signoff_input_check.py`). It requires
+`input_verified: true` — exactly `true`: `false`, `null` and a missing key
+all fail — on every native layout citation (`extract`, `drc`, `lvs`, `pex`,
+`erc`) that marks a T1 item `met`, including every part of item 11's
+compound citation. Each citation's `content_hash` must also match the SHA-256
+of the GDS published in [`integrator.json`](integrator.json). A report can
+verify against its own input and still describe a different revision or
+a sub-block. Item 11 needs that per-part reading: its primary citation
+only mirrors the ERC part, so a stale LVS report renders the primary
+`input_verified: true` and the item `met`, with the `false` confined to
+`citation.parts[]`. Each failure names the item and the offending report
+(the part, for item 11) and aggregates in record order. An `unmet` item is
+never inspected — a correctly recorded gap is a valid partial T1 result —
+and neither are non-layout kinds (`generic` and the `--attest` envelopes
+have the steps above). Malformed input fails rather than passing vacuously
+(a non-object root, a missing or non-array `items`, a T1 item without an
+integer `id` or a string `status`, a `met` item whose `citation` or
+`citation.parts` is not an object / non-empty array, or a part without a
+string `kind`). `signoff.yml` runs it twice — on the committed record (what
+the integrator manifest's `t1_met` is derived from), and on the fresh render
+*before* the byte-compare, so a layout author is told to regenerate the
+reports rather than the record — and the local runner calls it too; no `klt`
+is needed:
+
+```console
+python3 design/bin/signoff_input_check.py     # exit 0 = every cited layout input verified against the published GDS
+python3 design/bin/check_ci.py                # default gate; includes the above
+```
+
 ## Current verdict
 
-**Not-T1 — T1 items 1, 2, 3, 4, 7, 8, 9, 10 and 11 met (9 of 11)** as of this record. Every item's `reason`
+**Not-T1 — T1 items 1, 2, 4, 8, 9, 10 and 11 met (7 of 11)** as of this record. Items 3 and 7 moved from
+`met` to `unmet` with the klt 0.10.9 layout rebuild (#569). Every item's `reason`
 is inside [`sky130-opamp.signoff.json`](sky130-opamp.signoff.json):
 
 - **Item 8 (characterization report) — `met`**, on the generic evidence
@@ -447,18 +534,23 @@ is inside [`sky130-opamp.signoff.json`](sky130-opamp.signoff.json):
   envelope's `summary` names the other 4).
 - **Item 1 (design sources) — `met`**, on the generic envelope described
   above; backed by the netlist-drift CI job, not by `klt`.
-- **Items 2, 3, 4, 11** — `met` on the `layout/opamp_core/` envelopes
-  described above, with the caveats there (Magic `drc(full)` fails; the
-  p-substrate tie is disclosed, not graded).
+- **Items 2, 4, 11** — `met` on the `layout/opamp_core/` envelopes
+  described above, with the caveats there (the p-substrate tie is disclosed,
+  not graded).
+- **Item 3 (DRC) — `unmet` / `partial_coverage`**: `capm` rules unchecked by
+  klt, and `capm.10` violated under the PDK's KLayout deck.
 - **Items 9 and 10** — `met` on the `--attest` envelopes described above
   (inventory-derived, re-checked in CI).
-- **Item 7 (post-layout) — `met`** on the `klt pex` report described above,
-  with the extraction-model limits and the device-only attribution split there.
-- **Item 5 (corner verification) — `unmet` / `check_failed`**, cited on eight
+- **Item 7 (post-layout) — `unmet` / `stale_evidence`**: the `klt pex` report
+  described above measured the previous layout (GDS `59f900e1…`), and the
+  manifest pins the rebuilt one. It has not been re-run (#569).
+- **Item 5 (corner verification) — `unmet` / `check_failed`**, cited on nine
   `klt sim` envelopes that grade the ratified rows themselves.
-  `detail.failed_rows` names `quiescent_power` and `slew_rate`, and six further
-  rows are declared gaps. For **slew rate** the reason is a **design** gap, not
-  an evidence one. For **quiescent power** it is neither: the row fails only
+  `detail.failed_rows` names `output_swing`, `quiescent_power` and
+  `slew_rate`, and five further rows are declared gaps. For **slew rate** and
+  for **output swing** (0.943 Vpp against 1.392 Vpp at SS / −40 °C / 1.62 V)
+  the reason is a **design** gap, not an evidence one. For **quiescent power**
+  it is neither: the row fails only
   under this pass's zero-tolerance reading of an `≈` row that
   `spec/target-spec.md` itself records as "confirmed" at +2.5% — an unsettled
   spec question routed to
@@ -475,36 +567,43 @@ full-core signoff or ratification):
   closed — the campaign of record
   [`20261113-150556-60489db-8101bf`](../sim/opamp-characterization/records/20261113-150556-60489db-8101bf.json)
   (issue [#246](https://github.com/2AMLogic/sky130-opamp/issues/246)) emits
-  `klt sim` envelopes that carry each ratified row's own bound, so six of the
-  eight ratified §2 rows are now graded by the tool at every corner. Two gates
-  remain, and they are different in kind: **(a)** two graded rows *fail* at
-  their binding corners (fall slew 11.04 V/µs vs 20 V/µs at SS / −40 °C, and
-  Iq 66.63 µA vs 65.0 µA at FF / 125 °C / 1.98 V). For **slew rate** closing
-  that is a design pass, never a threshold edit; for **quiescent power** the
-  row fails only against this pass's zero-tolerance reading of an `≈` row that
-  `spec/target-spec.md` itself records as "confirmed" at +2.5%, so what has to
-  be settled first is that spec question
+  `klt sim` envelopes that carry each ratified row's own bound, so seven of the
+  eight ratified §2 rows are now graded by the tool at every corner (output
+  swing since issue
+  [#358](https://github.com/2AMLogic/sky130-opamp/issues/358), whose dc-swing
+  envelope of campaign `20261223-184343-56ebede1-329804` is the ninth
+  citation). Two gates remain, and they are different in kind: **(a)** three
+  graded rows *fail* at their binding corners (fall slew 11.04 V/µs vs
+  20 V/µs at SS / −40 °C, output swing 0.943 Vpp vs 1.392 Vpp at SS / −40 °C,
+  and Iq 66.63 µA vs 65.0 µA at FF / 125 °C / 1.98 V). For **slew rate** and
+  **output swing** closing that is a design pass, never a threshold edit; for
+  **quiescent power** the row fails only against this pass's zero-tolerance
+  reading of an `≈` row that `spec/target-spec.md` itself records as
+  "confirmed" at +2.5%, so what has to be settled first is that spec question
   ([#277](https://github.com/2AMLogic/sky130-opamp/issues/277)), not the
-  design; **(b)** six rows are declared gaps — output
-  swing is an expressibility gap in `klt sim`
-  ([klayout-tools#5518](https://github.com/2AMLogic/klayout-tools/issues/5518)),
-  noise needs a validated thermal-floor measurement
+  design; **(b)** five rows are declared gaps — noise needs a validated
+  thermal-floor measurement
   ([#274](https://github.com/2AMLogic/sky130-opamp/issues/274)), and PSRR,
   area, offset and CMRR stay `[TBD]`, OPEN or proposed in
   `spec/target-spec.md`. See the per-item rationale above.
 - Item 6 (Monte Carlo): measured offset data exists against a proposed
   (DR-009), OPEN target, and does not meet it; the remaining gate is a
   `klt yield` report and citation — see the per-item rationale above.
-- Item 7 (post-layout): cited on the `klt pex` report above (`met`, `body_bias` biased); the
-  attribution split above (device-only leg) stands.
-- Items 2, 3, 4 and 11 are cited on the assembled core; the open caveats
-  there are the failing Magic `drc(full)` (inherited `opamp_comp` resistor
-  head) and the ungraded p-substrate tie.
+- Item 7 (post-layout): re-run `klt pex` on the rebuilt layout and re-cite it.
+  The figures and attribution split above describe the previous layout.
+- Items 2, 3, 4 and 11 are cited on the assembled core; the open gaps
+  there are item 3's partial coverage and `capm.10` violations, and the
+  ungraded p-substrate tie.
 
 As evidence lands, the manifest's `evidence` map grows one item at a
 time — every citation must pin the `content_hash` of the artifact it
-cites. For a `klt`-native envelope that pin is a machine-checked
-staleness gate (the hash was computed by `klt` from the artifact at run
-time, so a moved input revision renders `unmet` / `stale_evidence`). For
-a hand-written generic envelope it is not, which is exactly what the CI
-re-hash step above exists to cover.
+cites. For a `klt`-native envelope that pin is machine-checked against the
+envelope's own `provenance.input.content_hash` (the hash was computed by
+`klt` from the artifact at run time, so a report re-run on a moved input
+renders `unmet` / `stale_evidence`); whether that envelope hash still
+matches the artifact *on disk* is disclosed beside it as `input_verified`
+and, under the pinned 0.10.9, graded on item 4's LVS citation only — which
+is what the CI `input_verified` step above exists to enforce on the rest. For
+a hand-written generic
+envelope `klt` re-hashes nothing, which is exactly what the CI re-hash step
+above exists to cover.

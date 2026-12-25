@@ -151,11 +151,18 @@ failures and remote provenance for every job. Both campaigns ran on fleet
 workers with open_pdks `f6eeac7d` and ngspice 47. The records'
 `pdk.matches_pin: true` refers to the local PDK install. Equivalence to the
 T1 item 9 pin (`c6d73a35`, ngspice 42) remains unverified.
+[`DR-021` (item 5 evidence
+toolchain)](DR-021-item5-evidence-toolchain-provenance.md) records how
+off-pin evidence is declared and compares an ngspice 46 campaign on
+`c6d73a35` with an ngspice 47 campaign on `f6eeac7d`. It does not cover these
+two records or ngspice 42, and it claims no equivalence.
 The `68b38da5` revision embedded in both record ids and in both records'
 `git.sha` resolves to no commit object (`git cat-file -t 68b38da5` fails); the
 DUT snapshot hash `sha256:e954d17d…`, which matches
-`design/netlist/opamp_core.spice`, is the surviving tie to the tree. The same
-gap affects other committed record ids repo-wide and is tracked in #510.
+`design/netlist/opamp_core.spice`, is the surviving tie to the tree. Both ids
+are marked under
+[Commit anchor of a record id](../../sim/opamp-characterization/README.md#commit-anchor-of-a-record-id-issue-510)
+(#510).
 Every point has a valid in-ICMR number (15 / 15 and
 45 / 45; every edge `slew_limited`; no `no_useful_step`). The standard step's
 low endpoint lies below the measured ICMR low edge at every paired point
@@ -194,10 +201,17 @@ What the regrade moves:
   averages clear the proposed 19.4 V/µs floor at every point. The in-ICMR
   20–80 % averages fall below that floor at 4 of 15 and 16 of 45 points.
   The smaller step puts more settling into the transit window, so these
-  figures are stimulus-dependent, not device limits: every in-ICMR slope
-  tracks each point's step span (Pearson r 0.94 rise average and 0.96 rise
-  peak on both grids; 0.81–0.87 for the fall slopes). The in-ICMR rise
-  binding corners (the last column above) are therefore not device claims;
+  figures are stimulus-dependent, not device limits. The mechanism of the
+  binding-corner move is settling time: at FS / 1.62 V the 125 °C point has
+  the larger in-ICMR step (0.39 V against 0.34 V at −40 °C) and still the
+  lower rise average (17.72 against 18.22 V/µs). Solving
+  t(20–80) = 0.6·ΔV/SR + τ for each point from its standard-step and in-ICMR
+  rise transits gives SR 24.99 V/µs with τ 3.9 ns at 125 °C and SR
+  21.92 V/µs with τ 1.9 ns at −40 °C (two transits and two unknowns: an exact
+  solve under that model, not a test of it). Across each grid the slopes also
+  correlate with step span (Pearson r 0.94 rise average and 0.96 rise peak on
+  both grids; 0.81–0.87 for the fall slopes). The in-ICMR rise binding
+  corners (the last column above) are therefore not device claims;
   FS / 125 °C / 1.62 V measures 20.00 V/µs on the standard step, faster than
   FS / −40 °C / 1.62 V. The `slew_limited` classification and
   `rise_input_headroom_loss` = 0 do not corroborate the rise averages: the
@@ -220,8 +234,12 @@ also grades the slower edge, using a [1 Vpp follower step centered on VCM and
 a 20–80 % average](https://github.com/2AMLogic/gf180-opamp/blob/90ae04895c2179811841e4d170a44835ac2b0788/sim/slew-swing-power/records/20261010-161852-0127eb7.md#L29).
 SG13G2's own ICMR row records that the fixed VDD/2 slew stimulus lies below
 the measured lower input-range edge at 15 of 45 corners, yet SG13G2 ratified
-its slew bound under that stimulus. Sky130's standard step likewise starts below the measured range (59 of 60
-grid entries, below), but no Sky130 slew bound is ratified: the standard step
+its slew bound under that stimulus. Sky130's standard step starts below its
+own measured range at 59 of 60 grid entries (below). The two counts are not
+like-for-like because the lower edge is defined differently: Sky130's ICMR
+edge is where the bench CMRR falls to 40 dB, while SG13G2's is a device
+saturation criterion (`v(tail) = Vdsat(M5)` at the lower bound, pair
+`Vds ≥ Vgs − Vth` at the upper). No Sky130 slew bound is ratified: the standard step
 stays the reference and is graded as is, and the in-ICMR step is a separate
 diagnostic. The in-range measurements therefore inform the pending choice of
 stimulus by showing what the edges do when the input stays in range. They do

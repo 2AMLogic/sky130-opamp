@@ -9,6 +9,13 @@
     "drc_style": "drc(full)",
     "netgen_setup": "sky130A_setup.tcl"
   },
+  "boundary_pins": [
+    "d2",
+    "out",
+    "cz",
+    "vss"
+  ],
+  "boundary_label_errors": [],
   "magic_types_seen": [
     "pwell",
     "psubdiff",
@@ -28,17 +35,8 @@
     "metal4"
   ],
   "missing_expected_types": [],
-  "drc_total": 2,
-  "drc_by_rule": [
-    {
-      "count": 2,
-      "rule": "poly contact extends poly resistor by < 2.16um (licon.1c + li.5)"
-    },
-    {
-      "count": 1,
-      "rule": "poly resistor contact length < 2.0um (licon.1c)"
-    }
-  ],
+  "drc_total": 0,
+  "drc_by_rule": [],
   "netgen": {
     "netlists_match_uniquely": true,
     "pins_matched": true,

@@ -149,11 +149,16 @@ def provenance(payload: dict) -> dict:
 
 # ------------------------------------------------------------- the ledger ----
 
-def load_ledger(label: str, records: Path | None = None) -> dict[str, list[dict]]:
+LEDGER_STEPS = frozenset({"B0_ref", "P0_replay", "B1", "B2", "B3", "B4"})
+
+
+def load_ledger(label: str, records: Path | None = None, steps: frozenset = LEDGER_STEPS) -> dict[str, list[dict]]:
     """step -> attempt metas (ordered by record id = time), read from committed
     summaries. A request file with NO summary (the run was interrupted while
     the request was in flight) is an orphan attempt: it is counted against the
-    caps, as an unaccepted attempt, because it may have reached the backend."""
+    caps, as an unaccepted attempt, because it may have reached the backend.
+    `steps` is the step-name whitelist of the ledger being read (a separate
+    ledger, e.g. a continuation, names its own)."""
     records = Path(records) if records else RECORDS
     led: dict[str, list[dict]] = {}
     seen = set()
@@ -170,7 +175,7 @@ def load_ledger(label: str, records: Path | None = None) -> dict[str, list[dict]
     pat = re.compile(rf"^(\d{{8}}-\d{{6}}-offset-{re.escape(label)}-(?P<step>[A-Za-z0-9_]+?)(?:-r\d+)?-[0-9a-f]{{6}})\.request\.json$")
     for p in sorted(records.glob("*.request.json")):
         m = pat.match(p.name)
-        if m and m.group(1) not in seen and m.group("step") in {"B0_ref", "P0_replay", "B1", "B2", "B3", "B4"}:
+        if m and m.group(1) not in seen and m.group("step") in steps:
             led.setdefault(m.group("step"), []).append(
                 {"record_id": m.group(1), "exit_code": None, "orphan": True,
                  "stderr": "orphan request: no summary record (run interrupted while in flight)",

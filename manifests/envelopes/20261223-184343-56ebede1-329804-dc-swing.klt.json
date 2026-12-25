@@ -1,0 +1,2037 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "fail",
+  "corner_count": 15,
+  "passed": 3,
+  "failed": 12,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {
+      "nonconvergence": 3
+    },
+    "by_severity": {
+      "warning": 3
+    },
+    "corners_with_diagnostics": 3
+  },
+  "metrics": {
+    "sim__corner__count": 15,
+    "sim__corner__passed_count": 3,
+    "sim__corner__failed_count": 12,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "563b2969f053009b8b03d71eed9c51fe4436ceebbddbfe109f5a27d2e8709510",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "563b2969f053009b8b03d71eed9c51fe4436ceebbddbfe109f5a27d2e8709510"
+      },
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+      }
+    ],
+    "netlist_closure_scope": "staged",
+    "netlist_identity": "sha256:c9bbf18738910d2e632c97d2413d9c98dd2462d4c257fdedc2e6a718f21bb5fc",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-97e9e8848b7a",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_type": "m6i.4xlarge",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "failed",
+      "exit_code": "3",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 39,
+      "client_submitted_at": "2026-12-23T18:43:45.159767Z",
+      "client_launched_at": "2026-12-23T18:54:31.229465Z",
+      "client_status_terminal_at": "2026-12-23T18:55:33.478095Z",
+      "client_collected_at": "2026-12-23T18:55:34.551874Z",
+      "capacity_wait": {
+        "requested_s": 600.0,
+        "source": "request",
+        "waited_s": 489.014,
+        "attempts": 5
+      },
+      "runner_netlist_closure": [
+        {
+          "sha256": "563b2969f053009b8b03d71eed9c51fe4436ceebbddbfe109f5a27d2e8709510"
+        },
+        {
+          "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.10.9",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "slope_band"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+        },
+        "pdk": {
+          "variant": "sky130A",
+          "root": "/opt/pdk",
+          "stamp_scheme": "sources-sha256",
+          "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+          "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "diagnostics": [],
+        "pdk_stamp_comparison": {
+          "status": "match"
+        },
+        "ngspice_init": {
+          "source": "thread_pin",
+          "lines": [
+            "set num_threads=1"
+          ],
+          "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "exit_reason": {
+        "exit_code": 3,
+        "report_status": "fail",
+        "nothing_checked": false,
+        "nothing_checked_reasons": [],
+        "message": "klt sim exited 3 (a corner or measurement failed): aggregate status 'fail'; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+        "units": {
+          "total": 15,
+          "by_status": {
+            "fail": 12,
+            "pass": 3
+          },
+          "first_not_passed": [
+            {
+              "corner_id": "tt/1.800V/-40C",
+              "status": "fail",
+              "code": null,
+              "message": null
+            },
+            {
+              "corner_id": "tt/1.800V/27C",
+              "status": "fail",
+              "code": null,
+              "message": null
+            },
+            {
+              "corner_id": "ff/1.980V/-40C",
+              "status": "fail",
+              "code": null,
+              "message": null
+            },
+            {
+              "corner_id": "ff/1.980V/27C",
+              "status": "fail",
+              "code": null,
+              "message": null
+            },
+            {
+              "corner_id": "ss/1.620V/-40C",
+              "status": "fail",
+              "code": null,
+              "message": null
+            }
+          ]
+        }
+      },
+      "runner_models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+      "runner_corner_section_libs": null,
+      "runner_osdi_preload": null,
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 15,
+        "job_unit_count": 15,
+        "per_unit_timeout_s": 1200,
+        "overhead_s": 120.0,
+        "job_bound_s": 18120.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": true,
+        "check": "warn",
+        "max_units_per_job": 2,
+        "recommended_hosts": 8,
+        "warning": "batch job bound 18120s (options.timeout_s 1200s x 15 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and every unit is reported batch_job_timeout. Set request.remote.hosts to at least 8 to run one job per shard of at most 2 units, each within the ceiling",
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "match"
+      }
+    },
+    "engine_host": "worker",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 15,
+    "measurements_declared": 4,
+    "measurements_with_limits": 3,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "limit:[0,\"tt/1.800V/-40C\",\"swing_hi_v\",\"min\"]",
+      "limit:[0,\"tt/1.800V/-40C\",\"swing_lo_v\",\"max\"]",
+      "limit:[0,\"tt/1.800V/-40C\",\"swing_vpp_v\",\"min\"]",
+      "limit:[1,\"tt/1.800V/27C\",\"swing_hi_v\",\"min\"]",
+      "limit:[1,\"tt/1.800V/27C\",\"swing_lo_v\",\"max\"]",
+      "limit:[1,\"tt/1.800V/27C\",\"swing_vpp_v\",\"min\"]",
+      "limit:[10,\"sf/1.800V/27C\",\"swing_hi_v\",\"min\"]",
+      "limit:[10,\"sf/1.800V/27C\",\"swing_lo_v\",\"max\"]",
+      "limit:[10,\"sf/1.800V/27C\",\"swing_vpp_v\",\"min\"]",
+      "limit:[11,\"sf/1.800V/125C\",\"swing_hi_v\",\"min\"]",
+      "limit:[11,\"sf/1.800V/125C\",\"swing_lo_v\",\"max\"]",
+      "limit:[11,\"sf/1.800V/125C\",\"swing_vpp_v\",\"min\"]",
+      "limit:[12,\"fs/1.800V/-40C\",\"swing_hi_v\",\"min\"]",
+      "limit:[12,\"fs/1.800V/-40C\",\"swing_lo_v\",\"max\"]",
+      "limit:[12,\"fs/1.800V/-40C\",\"swing_vpp_v\",\"min\"]",
+      "limit:[13,\"fs/1.800V/27C\",\"swing_hi_v\",\"min\"]",
+      "limit:[13,\"fs/1.800V/27C\",\"swing_lo_v\",\"max\"]",
+      "limit:[13,\"fs/1.800V/27C\",\"swing_vpp_v\",\"min\"]",
+      "limit:[14,\"fs/1.800V/125C\",\"swing_hi_v\",\"min\"]",
+      "limit:[14,\"fs/1.800V/125C\",\"swing_lo_v\",\"max\"]",
+      "limit:[14,\"fs/1.800V/125C\",\"swing_vpp_v\",\"min\"]",
+      "limit:[2,\"tt/1.800V/125C\",\"swing_hi_v\",\"min\"]",
+      "limit:[2,\"tt/1.800V/125C\",\"swing_lo_v\",\"max\"]",
+      "limit:[2,\"tt/1.800V/125C\",\"swing_vpp_v\",\"min\"]",
+      "limit:[3,\"ff/1.980V/-40C\",\"swing_hi_v\",\"min\"]",
+      "limit:[3,\"ff/1.980V/-40C\",\"swing_lo_v\",\"max\"]",
+      "limit:[3,\"ff/1.980V/-40C\",\"swing_vpp_v\",\"min\"]",
+      "limit:[4,\"ff/1.980V/27C\",\"swing_hi_v\",\"min\"]",
+      "limit:[4,\"ff/1.980V/27C\",\"swing_lo_v\",\"max\"]",
+      "limit:[4,\"ff/1.980V/27C\",\"swing_vpp_v\",\"min\"]",
+      "limit:[5,\"ff/1.980V/125C\",\"swing_hi_v\",\"min\"]",
+      "limit:[5,\"ff/1.980V/125C\",\"swing_lo_v\",\"max\"]",
+      "limit:[5,\"ff/1.980V/125C\",\"swing_vpp_v\",\"min\"]",
+      "limit:[6,\"ss/1.620V/-40C\",\"swing_hi_v\",\"min\"]",
+      "limit:[6,\"ss/1.620V/-40C\",\"swing_lo_v\",\"max\"]",
+      "limit:[6,\"ss/1.620V/-40C\",\"swing_vpp_v\",\"min\"]",
+      "limit:[7,\"ss/1.620V/27C\",\"swing_hi_v\",\"min\"]",
+      "limit:[7,\"ss/1.620V/27C\",\"swing_lo_v\",\"max\"]",
+      "limit:[7,\"ss/1.620V/27C\",\"swing_vpp_v\",\"min\"]",
+      "limit:[8,\"ss/1.620V/125C\",\"swing_hi_v\",\"min\"]",
+      "limit:[8,\"ss/1.620V/125C\",\"swing_lo_v\",\"max\"]",
+      "limit:[8,\"ss/1.620V/125C\",\"swing_vpp_v\",\"min\"]",
+      "limit:[9,\"sf/1.800V/-40C\",\"swing_hi_v\",\"min\"]",
+      "limit:[9,\"sf/1.800V/-40C\",\"swing_lo_v\",\"max\"]",
+      "limit:[9,\"sf/1.800V/-40C\",\"swing_vpp_v\",\"min\"]",
+      "measurement:[0,\"tt/1.800V/-40C\",\"vout_mid_v\"]/observation",
+      "measurement:[1,\"tt/1.800V/27C\",\"vout_mid_v\"]/observation",
+      "measurement:[10,\"sf/1.800V/27C\",\"vout_mid_v\"]/observation",
+      "measurement:[11,\"sf/1.800V/125C\",\"vout_mid_v\"]/observation",
+      "measurement:[12,\"fs/1.800V/-40C\",\"vout_mid_v\"]/observation",
+      "measurement:[13,\"fs/1.800V/27C\",\"vout_mid_v\"]/observation",
+      "measurement:[14,\"fs/1.800V/125C\",\"vout_mid_v\"]/observation",
+      "measurement:[2,\"tt/1.800V/125C\",\"vout_mid_v\"]/observation",
+      "measurement:[3,\"ff/1.980V/-40C\",\"vout_mid_v\"]/observation",
+      "measurement:[4,\"ff/1.980V/27C\",\"vout_mid_v\"]/observation",
+      "measurement:[5,\"ff/1.980V/125C\",\"vout_mid_v\"]/observation",
+      "measurement:[6,\"ss/1.620V/-40C\",\"vout_mid_v\"]/observation",
+      "measurement:[7,\"ss/1.620V/27C\",\"vout_mid_v\"]/observation",
+      "measurement:[8,\"ss/1.620V/125C\",\"vout_mid_v\"]/observation",
+      "measurement:[9,\"sf/1.800V/-40C\",\"vout_mid_v\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt/1.800V/-40C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[1,\"tt/1.800V/27C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[10,\"sf/1.800V/27C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[11,\"sf/1.800V/125C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[12,\"fs/1.800V/-40C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[13,\"fs/1.800V/27C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[14,\"fs/1.800V/125C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[2,\"tt/1.800V/125C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[3,\"ff/1.980V/-40C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[4,\"ff/1.980V/27C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[5,\"ff/1.980V/125C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[6,\"ss/1.620V/-40C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[7,\"ss/1.620V/27C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[8,\"ss/1.620V/125C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[9,\"sf/1.800V/-40C\",\"vout_mid_v\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ],
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T06:49:15Z"
+      },
+      "store_layout": "manager_family"
+    },
+    "deck": {
+      "name": "sky130.lib.spice",
+      "content_hash": "sha256:17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:563b2969f053009b8b03d71eed9c51fe4436ceebbddbfe109f5a27d2e8709510",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "vout_mid_v",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt/1.800V/-40C",
+        "value": 0.899808,
+        "margin": null
+      },
+      "min": {
+        "corner_id": "ss/1.620V/-40C",
+        "value": 0.809706
+      },
+      "max": {
+        "corner_id": "ff/1.980V/125C",
+        "value": 0.990009
+      }
+    },
+    {
+      "name": "swing_lo_v",
+      "unit": "V",
+      "limits": {
+        "max": 0.072
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "fs/1.800V/-40C",
+        "value": 0.276276806454689,
+        "margin": -0.204276806454689
+      },
+      "min": {
+        "corner_id": "ss/1.620V/125C",
+        "value": 0.007252827939388418
+      },
+      "max": {
+        "corner_id": "fs/1.800V/-40C",
+        "value": 0.276276806454689
+      },
+      "spec_row": "output_swing"
+    },
+    {
+      "name": "swing_hi_v",
+      "unit": "V",
+      "limits": {
+        "min": 1.464
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "ss/1.620V/-40C",
+        "value": 1.202946043924207,
+        "margin": -0.26105395607579296
+      },
+      "min": {
+        "corner_id": "ss/1.620V/-40C",
+        "value": 1.202946043924207
+      },
+      "max": {
+        "corner_id": "ff/1.980V/125C",
+        "value": 1.858315396664151
+      },
+      "spec_row": "output_swing"
+    },
+    {
+      "name": "swing_vpp_v",
+      "unit": "V",
+      "limits": {
+        "min": 1.392
+      },
+      "status": "fail",
+      "worst_case": {
+        "corner_id": "ss/1.620V/-40C",
+        "value": 0.9431173421308399,
+        "margin": -0.44888265786916004
+      },
+      "min": {
+        "corner_id": "ss/1.620V/-40C",
+        "value": 0.9431173421308399
+      },
+      "max": {
+        "corner_id": "ff/1.980V/125C",
+        "value": 1.8493987835455186
+      },
+      "spec_row": "output_swing"
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt/1.800V/-40C",
+      "process": "tt",
+      "supply_v": {
+        "vdd": 1.8
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "runtime_s": 13.795,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.899808,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.2437848693955403,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.17178486939554033,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.2437848693955403,
+            "y_hi": 1.43741597742367,
+            "y_span": 1.1936311080281299,
+            "x_lo": -0.639999999999792,
+            "x_hi": 0.5450000000011512,
+            "x_span": 1.1850000000009433,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 238
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.43741597742367,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.026584022576329858,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.2437848693955403,
+            "y_hi": 1.43741597742367,
+            "y_span": 1.1936311080281299,
+            "x_lo": -0.639999999999792,
+            "x_hi": 0.5450000000011512,
+            "x_span": 1.1850000000009433,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 238
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 1.1936311080281299,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.19836889197187002,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.2437848693955403,
+            "y_hi": 1.43741597742367,
+            "y_span": 1.1936311080281299,
+            "x_lo": -0.639999999999792,
+            "x_hi": 0.5450000000011512,
+            "x_span": 1.1850000000009433,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 238
+          }
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/tt_1p800V_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/tt_1p800V_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/tt_1p800V_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/tt_1p800V_n40C/corner.cir",
+        "raw_bytes": 377919
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/1.800V/27C",
+      "process": "tt",
+      "supply_v": {
+        "vdd": 1.8
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "runtime_s": 13.995,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.899849,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.09987951565960884,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.027879515659608847,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.09987951565960884,
+            "y_hi": 1.530983278359404,
+            "y_span": 1.4311037626997951,
+            "x_lo": -0.7799999999999039,
+            "x_hi": 0.6400000000012269,
+            "x_span": 1.4200000000011308,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 285
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.530983278359404,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.06698327835940399,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.09987951565960884,
+            "y_hi": 1.530983278359404,
+            "y_span": 1.4311037626997951,
+            "x_lo": -0.7799999999999039,
+            "x_hi": 0.6400000000012269,
+            "x_span": 1.4200000000011308,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 285
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 1.4311037626997951,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.03910376269979521,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.09987951565960884,
+            "y_hi": 1.530983278359404,
+            "y_span": 1.4311037626997951,
+            "x_lo": -0.7799999999999039,
+            "x_hi": 0.6400000000012269,
+            "x_span": 1.4200000000011308,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 285
+          }
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/tt_1p800V_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/tt_1p800V_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/tt_1p800V_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/tt_1p800V_27C/corner.cir",
+        "raw_bytes": 377919
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "tt/1.800V/125C",
+      "process": "tt",
+      "supply_v": {
+        "vdd": 1.8
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 13.795,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.89992,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.00941137376036494,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.06258862623963506,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.00941137376036494,
+            "y_hi": 1.652064250250952,
+            "y_span": 1.642652876490587,
+            "x_lo": -0.8749999999999799,
+            "x_hi": 0.7600000000013223,
+            "x_span": 1.6350000000013023,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 328
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.652064250250952,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.18806425025095197,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.00941137376036494,
+            "y_hi": 1.652064250250952,
+            "y_span": 1.642652876490587,
+            "x_lo": -0.8749999999999799,
+            "x_hi": 0.7600000000013223,
+            "x_span": 1.6350000000013023,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 328
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 1.642652876490587,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2506528764905871,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.00941137376036494,
+            "y_hi": 1.652064250250952,
+            "y_span": 1.642652876490587,
+            "x_lo": -0.8749999999999799,
+            "x_hi": 0.7600000000013223,
+            "x_span": 1.6350000000013023,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 328
+          }
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/tt_1p800V_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/tt_1p800V_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/tt_1p800V_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/tt_1p800V_125C/corner.cir",
+        "raw_bytes": 377919
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/1.980V/-40C",
+      "process": "ff",
+      "supply_v": {
+        "vdd": 1.98
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "runtime_s": 13.997,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.989853,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.2359451230261129,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.16394512302611292,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.2359451230261129,
+            "y_hi": 1.659406727529211,
+            "y_span": 1.423461604503098,
+            "x_lo": -0.7369999999997974,
+            "x_hi": 0.6765000000013276,
+            "x_span": 1.4135000000011249,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 258
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.659406727529211,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.19540672752921107,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.2359451230261129,
+            "y_hi": 1.659406727529211,
+            "y_span": 1.423461604503098,
+            "x_lo": -0.7369999999997974,
+            "x_hi": 0.6765000000013276,
+            "x_span": 1.4135000000011249,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 258
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 1.423461604503098,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.031461604503098206,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.2359451230261129,
+            "y_hi": 1.659406727529211,
+            "y_span": 1.423461604503098,
+            "x_lo": -0.7369999999997974,
+            "x_hi": 0.6765000000013276,
+            "x_span": 1.4135000000011249,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 258
+          }
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ff_1p980V_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ff_1p980V_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ff_1p980V_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ff_1p980V_n40C/corner.cir",
+        "raw_bytes": 377919
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/1.980V/27C",
+      "process": "ff",
+      "supply_v": {
+        "vdd": 1.98
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "runtime_s": 13.743,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.989909,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.09395348535349513,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.02195348535349513,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.09395348535349513,
+            "y_hi": 1.751461748933633,
+            "y_span": 1.657508263580138,
+            "x_lo": -0.8744999999999075,
+            "x_hi": 0.7700000000014021,
+            "x_span": 1.6445000000013095,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 300
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.751461748933633,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2874617489336331,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.09395348535349513,
+            "y_hi": 1.751461748933633,
+            "y_span": 1.657508263580138,
+            "x_lo": -0.8744999999999075,
+            "x_hi": 0.7700000000014021,
+            "x_span": 1.6445000000013095,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 300
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 1.657508263580138,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.265508263580138,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.09395348535349513,
+            "y_hi": 1.751461748933633,
+            "y_span": 1.657508263580138,
+            "x_lo": -0.8744999999999075,
+            "x_hi": 0.7700000000014021,
+            "x_span": 1.6445000000013095,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 300
+          }
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ff_1p980V_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ff_1p980V_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ff_1p980V_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ff_1p980V_27C/corner.cir",
+        "raw_bytes": 377919
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ff/1.980V/125C",
+      "process": "ff",
+      "supply_v": {
+        "vdd": 1.98
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 13.792,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.990009,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.008916613118632455,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.06308338688136754,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.008916613118632455,
+            "y_hi": 1.858315396664151,
+            "y_span": 1.8493987835455186,
+            "x_lo": -0.9624999999999779,
+            "x_hi": 0.8745000000014852,
+            "x_span": 1.837000000001463,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 335
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.858315396664151,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.39431539666415105,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.008916613118632455,
+            "y_hi": 1.858315396664151,
+            "y_span": 1.8493987835455186,
+            "x_lo": -0.9624999999999779,
+            "x_hi": 0.8745000000014852,
+            "x_span": 1.837000000001463,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 335
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 1.8493987835455186,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.45739878354551866,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.008916613118632455,
+            "y_hi": 1.858315396664151,
+            "y_span": 1.8493987835455186,
+            "x_lo": -0.9624999999999779,
+            "x_hi": 0.8745000000014852,
+            "x_span": 1.837000000001463,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 335
+          }
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ff_1p980V_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ff_1p980V_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ff_1p980V_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ff_1p980V_125C/corner.cir",
+        "raw_bytes": 377919
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/1.620V/-40C",
+      "process": "ss",
+      "supply_v": {
+        "vdd": 1.62
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "runtime_s": 13.896,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.809706,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.2598287017933671,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.18782870179336708,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.2598287017933671,
+            "y_hi": 1.202946043924207,
+            "y_span": 0.9431173421308399,
+            "x_lo": -0.5354999999997805,
+            "x_hi": 0.4005000000009645,
+            "x_span": 0.9360000000007449,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 209
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.202946043924207,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.26105395607579296,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.2598287017933671,
+            "y_hi": 1.202946043924207,
+            "y_span": 0.9431173421308399,
+            "x_lo": -0.5354999999997805,
+            "x_hi": 0.4005000000009645,
+            "x_span": 0.9360000000007449,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 209
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 0.9431173421308399,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.44888265786916004,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.2598287017933671,
+            "y_hi": 1.202946043924207,
+            "y_span": 0.9431173421308399,
+            "x_lo": -0.5354999999997805,
+            "x_hi": 0.4005000000009645,
+            "x_span": 0.9360000000007449,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 209
+          }
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ss_1p620V_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ss_1p620V_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ss_1p620V_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ss_1p620V_n40C/corner.cir",
+        "raw_bytes": 377919
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/1.620V/27C",
+      "process": "ss",
+      "supply_v": {
+        "vdd": 1.62
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "runtime_s": 14.047,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.809757,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.1396609312589591,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.0676609312589591,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.1396609312589591,
+            "y_hi": 1.300251556464342,
+            "y_span": 1.1605906252053828,
+            "x_lo": -0.6524999999988839,
+            "x_hi": 0.4994999999974251,
+            "x_span": 1.1519999999963089,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 257
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.300251556464342,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.16374844353565798,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.1396609312589591,
+            "y_hi": 1.300251556464342,
+            "y_span": 1.1605906252053828,
+            "x_lo": -0.6524999999988839,
+            "x_hi": 0.4994999999974251,
+            "x_span": 1.1519999999963089,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 257
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 1.1605906252053828,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.2314093747946171,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.1396609312589591,
+            "y_hi": 1.300251556464342,
+            "y_span": 1.1605906252053828,
+            "x_lo": -0.6524999999988839,
+            "x_hi": 0.4994999999974251,
+            "x_span": 1.1519999999963089,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 257
+          }
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "code": "nonconvergence",
+          "message": "Warning: Dynamic gmin stepping failed"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ss_1p620V_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ss_1p620V_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ss_1p620V_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ss_1p620V_27C/corner.cir",
+        "raw_bytes": 377923
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "ss/1.620V/125C",
+      "process": "ss",
+      "supply_v": {
+        "vdd": 1.62
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "runtime_s": 11.747,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.809819,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.007252827939388418,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.06474717206061158,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.007252827939388418,
+            "y_hi": 1.430537633192971,
+            "y_span": 1.4232848052535825,
+            "x_lo": -0.787499999999982,
+            "x_hi": 0.6300000000011471,
+            "x_span": 1.417500000001129,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 316
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.430537633192971,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.033462366807029076,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.007252827939388418,
+            "y_hi": 1.430537633192971,
+            "y_span": 1.4232848052535825,
+            "x_lo": -0.787499999999982,
+            "x_hi": 0.6300000000011471,
+            "x_span": 1.417500000001129,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 316
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 1.4232848052535825,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.03128480525358257,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.007252827939388418,
+            "y_hi": 1.430537633192971,
+            "y_span": 1.4232848052535825,
+            "x_lo": -0.787499999999982,
+            "x_hi": 0.6300000000011471,
+            "x_span": 1.417500000001129,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 316
+          }
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ss_1p620V_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ss_1p620V_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ss_1p620V_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/ss_1p620V_125C/corner.cir",
+        "raw_bytes": 377919
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "sf/1.800V/-40C",
+      "process": "sf",
+      "supply_v": {
+        "vdd": 1.8
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "runtime_s": 11.7,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.899829,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.2217668751727615,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.1497668751727615,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.2217668751727615,
+            "y_hi": 1.342788796970767,
+            "y_span": 1.1210219217980055,
+            "x_lo": -0.6649999999998119,
+            "x_hi": 0.4500000000010758,
+            "x_span": 1.1150000000008877,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 224
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.342788796970767,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.12121120302923294,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.2217668751727615,
+            "y_hi": 1.342788796970767,
+            "y_span": 1.1210219217980055,
+            "x_lo": -0.6649999999998119,
+            "x_hi": 0.4500000000010758,
+            "x_span": 1.1150000000008877,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 224
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 1.1210219217980055,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.2709780782019944,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.2217668751727615,
+            "y_hi": 1.342788796970767,
+            "y_span": 1.1210219217980055,
+            "x_lo": -0.6649999999998119,
+            "x_hi": 0.4500000000010758,
+            "x_span": 1.1150000000008877,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 224
+          }
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/sf_1p800V_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/sf_1p800V_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/sf_1p800V_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/sf_1p800V_n40C/corner.cir",
+        "raw_bytes": 377919
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "sf/1.800V/27C",
+      "process": "sf",
+      "supply_v": {
+        "vdd": 1.8
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "runtime_s": 11.841,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.89986,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.09321617486406818,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.021216174864068182,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.09321617486406818,
+            "y_hi": 1.435971973857588,
+            "y_span": 1.34275579899352,
+            "x_lo": -0.7899999999985519,
+            "x_hi": 0.5449999999971711,
+            "x_span": 1.334999999995723,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 268
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.435971973857588,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.028028026142411955,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.09321617486406818,
+            "y_hi": 1.435971973857588,
+            "y_span": 1.34275579899352,
+            "x_lo": -0.7899999999985519,
+            "x_hi": 0.5449999999971711,
+            "x_span": 1.334999999995723,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 268
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 1.34275579899352,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.04924420100647997,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.09321617486406818,
+            "y_hi": 1.435971973857588,
+            "y_span": 1.34275579899352,
+            "x_lo": -0.7899999999985519,
+            "x_hi": 0.5449999999971711,
+            "x_span": 1.334999999995723,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 268
+          }
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "code": "nonconvergence",
+          "message": "Warning: Dynamic gmin stepping failed"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/sf_1p800V_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/sf_1p800V_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/sf_1p800V_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/sf_1p800V_27C/corner.cir",
+        "raw_bytes": 377927
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "sf/1.800V/125C",
+      "process": "sf",
+      "supply_v": {
+        "vdd": 1.8
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 11.892,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.89991,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.008938619704801809,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.06306138029519819,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.008938619704801809,
+            "y_hi": 1.569269043606764,
+            "y_span": 1.5603304239019622,
+            "x_lo": -0.8799999999999839,
+            "x_hi": 0.6800000000012587,
+            "x_span": 1.5600000000012426,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 313
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.569269043606764,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.10526904360676403,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.008938619704801809,
+            "y_hi": 1.569269043606764,
+            "y_span": 1.5603304239019622,
+            "x_lo": -0.8799999999999839,
+            "x_hi": 0.6800000000012587,
+            "x_span": 1.5600000000012426,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 313
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 1.5603304239019622,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.1683304239019623,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.008938619704801809,
+            "y_hi": 1.569269043606764,
+            "y_span": 1.5603304239019622,
+            "x_lo": -0.8799999999999839,
+            "x_hi": 0.6800000000012587,
+            "x_span": 1.5600000000012426,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 313
+          }
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/sf_1p800V_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/sf_1p800V_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/sf_1p800V_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/sf_1p800V_125C/corner.cir",
+        "raw_bytes": 377919
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "fs/1.800V/-40C",
+      "process": "fs",
+      "supply_v": {
+        "vdd": 1.8
+      },
+      "temperature_c": -40.0,
+      "status": "fail",
+      "runtime_s": 11.787,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.89977,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.276276806454689,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.204276806454689,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.276276806454689,
+            "y_hi": 1.523025316517611,
+            "y_span": 1.246748510062922,
+            "x_lo": -0.6049999999997642,
+            "x_hi": 0.6300000000012189,
+            "x_span": 1.235000000000983,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 248
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.523025316517611,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.059025316517611115,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.276276806454689,
+            "y_hi": 1.523025316517611,
+            "y_span": 1.246748510062922,
+            "x_lo": -0.6049999999997642,
+            "x_hi": 0.6300000000012189,
+            "x_span": 1.235000000000983,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 248
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 1.246748510062922,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.14525148993707782,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.276276806454689,
+            "y_hi": 1.523025316517611,
+            "y_span": 1.246748510062922,
+            "x_lo": -0.6049999999997642,
+            "x_hi": 0.6300000000012189,
+            "x_span": 1.235000000000983,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 248
+          }
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/fs_1p800V_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/fs_1p800V_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/fs_1p800V_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/fs_1p800V_n40C/corner.cir",
+        "raw_bytes": 377919
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "fs/1.800V/27C",
+      "process": "fs",
+      "supply_v": {
+        "vdd": 1.8
+      },
+      "temperature_c": 27.0,
+      "status": "fail",
+      "runtime_s": 12.786,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.899833,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.1614878385363456,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.0894878385363456,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.1614878385363456,
+            "y_hi": 1.616775084970073,
+            "y_span": 1.4552872464337274,
+            "x_lo": -0.7149999999987918,
+            "x_hi": 0.7249999999965941,
+            "x_span": 1.4399999999953859,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 289
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.616775084970073,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.15277508497007308,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.1614878385363456,
+            "y_hi": 1.616775084970073,
+            "y_span": 1.4552872464337274,
+            "x_lo": -0.7149999999987918,
+            "x_hi": 0.7249999999965941,
+            "x_span": 1.4399999999953859,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 289
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 1.4552872464337274,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.06328724643372752,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.1614878385363456,
+            "y_hi": 1.616775084970073,
+            "y_span": 1.4552872464337274,
+            "x_lo": -0.7149999999987918,
+            "x_hi": 0.7249999999965941,
+            "x_span": 1.4399999999953859,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 289
+          }
+        }
+      ],
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "code": "nonconvergence",
+          "message": "Warning: Dynamic gmin stepping failed"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/fs_1p800V_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/fs_1p800V_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/fs_1p800V_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/fs_1p800V_27C/corner.cir",
+        "raw_bytes": 377923
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "fs/1.800V/125C",
+      "process": "fs",
+      "supply_v": {
+        "vdd": 1.8
+      },
+      "temperature_c": 125.0,
+      "status": "fail",
+      "runtime_s": 11.893,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vout_mid_v",
+          "value": 0.899944,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "swing_lo_v",
+          "value": 0.09012353866427247,
+          "unit": "V",
+          "status": "fail",
+          "margin": -0.01812353866427248,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_lo",
+            "y_lo": 0.09012353866427247,
+            "y_hi": 1.704775746054951,
+            "y_span": 1.6146522073906786,
+            "x_lo": -0.7849999999999079,
+            "x_hi": 0.8100000000013621,
+            "x_span": 1.5950000000012698,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 320
+          }
+        },
+        {
+          "name": "swing_hi_v",
+          "value": 1.704775746054951,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2407757460549511,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_hi",
+            "y_lo": 0.09012353866427247,
+            "y_hi": 1.704775746054951,
+            "y_span": 1.6146522073906786,
+            "x_lo": -0.7849999999999079,
+            "x_hi": 0.8100000000013621,
+            "x_span": 1.5950000000012698,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 320
+          }
+        },
+        {
+          "name": "swing_vpp_v",
+          "value": 1.6146522073906786,
+          "unit": "V",
+          "status": "pass",
+          "margin": 0.2226522073906787,
+          "slope_band": {
+            "y": "v(out)",
+            "x": "v(inp_mid)",
+            "anchor": 0.0,
+            "min_slope": 0.8,
+            "max_slope": 1.2,
+            "report": "y_span",
+            "y_lo": 0.09012353866427247,
+            "y_hi": 1.704775746054951,
+            "y_span": 1.6146522073906786,
+            "x_lo": -0.7849999999999079,
+            "x_hi": 0.8100000000013621,
+            "x_span": 1.5950000000012698,
+            "edge_lo_at": "band",
+            "edge_hi_at": "band",
+            "points_in_run": 320
+          }
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/fs_1p800V_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/fs_1p800V_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/fs_1p800V_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-358/sim/.work/.stage/opamp-characterization-20261223-184343-56ebede1-329804/klt-dc-swing/fs_1p800V_125C/corner.cir",
+        "raw_bytes": 377919
+      },
+      "monte_carlo": null
+    }
+  ]
+}

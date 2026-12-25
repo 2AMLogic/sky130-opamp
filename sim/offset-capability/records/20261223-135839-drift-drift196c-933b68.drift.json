@@ -1,0 +1,253 @@
+{
+  "label": "drift196c",
+  "dut": {
+    "source_path": "design/netlist/opamp_core.spice",
+    "snapshot_path": "sim/offset-capability/records/dut-drift196//opamp_core.spice",
+    "sha256": "sha256:e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+  },
+  "plan": "sim/offset-capability/records/offset-drift-plan-196-amendment.json",
+  "amendment_sha256": "sha256:3f177e4781e48eea73a4ec918e244f93e4725a0ee40ee65fb215d58fcaed8dfc",
+  "operator_ruling": {
+    "date": "2026-12-06",
+    "round": "20261206-r27",
+    "question": "r27-slates-A-I",
+    "option": "a",
+    "text": "Approve the amendment as written, with the PE1 pairing probe first. Authorized: 3 batches, 300 samples, 1 pairing probe first, at most 8 requests, at most 2 attempts per batch, at most 602 sample runs (about 84 instance-minutes at ceiling).",
+    "ruling_comment": "https://github.com/2AMLogic/sky130-opamp/issues/196#issuecomment-7464939353",
+    "recorded_resolution_comment": "https://github.com/2AMLogic/sky130-opamp/issues/196#issuecomment-7465534302",
+    "champion_review_comment": "https://github.com/2AMLogic/sky130-opamp/issues/196#issuecomment-7464989979"
+  },
+  "g0": {
+    "observed_at": "2026-12-23T13:29:34Z",
+    "source": "infra/aws/batch-fleet-provision.sh status --json (2AMLogic/2am), operator-side observation recorded on issue #196 by the attended fleet-decide session (round 20261223-r48, question r48-x02)",
+    "running_instances": 6,
+    "required_below": 8,
+    "instance_cap": 50,
+    "vcpus_in_use": 96,
+    "vcpus_reserved": 96,
+    "vcpu_budget": 224,
+    "result": "headroom for one more 16-vCPU instance",
+    "comment": "https://github.com/2AMLogic/sky130-opamp/issues/196#issuecomment-7994499951"
+  },
+  "ceilings": {
+    "source": "the amendment's budget_ceilings, as approved; the driver refuses to run if the two disagree",
+    "max_attempts_per_step": 2,
+    "max_attempts_probe": 2,
+    "max_requests": 8,
+    "max_sample_runs_including_retries": 602,
+    "max_attempt_wait_s": 900,
+    "attempt_definition": "One `klt sim` invocation of one request: its request, report and summary records are one attempt whether it was accepted, refused by the fleet before launch, failed, or interrupted (a request file with no summary is an orphan attempt). A retry resubmits the SAME request and sample IDs. Nothing is redrawn.",
+    "sample_run_definition": "Every submitted attempt counts its full n sample runs, executed or refused (3 batches x 2 attempts x 100 + 1 probe x 2 attempts x 1 = 602)."
+  },
+  "outcome": "CAPABILITY_GAP_NO_VERDICT",
+  "exit_code": 1,
+  "conditions_measured": [],
+  "conditions_not_measured": [
+    "B2",
+    "B3",
+    "B4"
+  ],
+  "step_status": {
+    "PE1_env_replay": "ACCEPTED",
+    "B2": "PENDING",
+    "B3": "PENDING",
+    "B4": "PENDING"
+  },
+  "pe1": {
+    "sample_id": "20261085/0",
+    "tolerance_uv": 40.0,
+    "compared_to": "accepted B1 sample",
+    "record_id": "20261223-135704-offset-drift196c-PE1_env_replay-06351a",
+    "job_id": "klt-sim-d6b67a1bcddc",
+    "seed_equal": true,
+    "seeds": {
+      "seed": {
+        "b1": 1498631954,
+        "pe1": 1498631954
+      },
+      "process_seed": {
+        "b1": 1282563354,
+        "pe1": 1282563354
+      },
+      "mismatch_seed": {
+        "b1": 1100039409,
+        "pe1": 1100039409
+      }
+    },
+    "accepted_b1_vos_v": -0.004213000000000022,
+    "pe1_vos_v": -0.004213000000000022,
+    "vos_diff_uv": 0.0,
+    "provenance_problems": [
+      "runner_klt_version '0.10.0' differs from the pinned '0.5.0'",
+      "engine_version '47' differs from the pinned '46'"
+    ],
+    "ok": false
+  },
+  "pairing_evidence": {
+    "items": {
+      "pe1_replay": {
+        "sample_id": "20261085/0",
+        "tolerance_uv": 40.0,
+        "compared_to": "accepted B1 sample",
+        "record_id": "20261223-135704-offset-drift196c-PE1_env_replay-06351a",
+        "job_id": "klt-sim-d6b67a1bcddc",
+        "seed_equal": true,
+        "seeds": {
+          "seed": {
+            "b1": 1498631954,
+            "pe1": 1498631954
+          },
+          "process_seed": {
+            "b1": 1282563354,
+            "pe1": 1282563354
+          },
+          "mismatch_seed": {
+            "b1": 1100039409,
+            "pe1": 1100039409
+          }
+        },
+        "accepted_b1_vos_v": -0.004213000000000022,
+        "pe1_vos_v": -0.004213000000000022,
+        "vos_diff_uv": 0.0,
+        "provenance_problems": [
+          "runner_klt_version '0.10.0' differs from the pinned '0.5.0'",
+          "engine_version '47' differs from the pinned '46'"
+        ],
+        "ok": false
+      },
+      "provenance_pinned": {
+        "ok": false,
+        "steps_checked": [
+          "PE1_env_replay"
+        ],
+        "problems": {
+          "PE1_env_replay": [
+            "runner_klt_version '0.10.0' differs from the pinned '0.5.0'",
+            "engine_version '47' differs from the pinned '46'"
+          ]
+        }
+      },
+      "echoed_seeds_equal": {
+        "ok": null,
+        "per_condition": null
+      },
+      "statistical_sanity_gate": {
+        "ok": null,
+        "per_condition": null
+      }
+    },
+    "failed_items": [
+      "pe1_replay",
+      "provenance_pinned"
+    ],
+    "unevaluated_items": [
+      "echoed_seeds_equal",
+      "statistical_sanity_gate"
+    ]
+  },
+  "reference": {
+    "label": "drift196",
+    "record_id": "20261011-223043-offset-drift196-B0_ref-r3-92ab00",
+    "job_id": "klt-sim-59f75072ec89",
+    "n_requested": 100,
+    "sigma_mv": 7.559757823996397
+  },
+  "b1": {
+    "verdict": "FAIL_SCREEN",
+    "sigma_mv": 1.0061433618756628,
+    "sigma_ci_mv": [
+      0.8834007591844956,
+      1.1688118467698996
+    ],
+    "mean_mv": -0.06879999999999775,
+    "max_abs_mv": 2.4719999999999187,
+    "n_valid_pairs": 100,
+    "conditional_on_pairing": true
+  },
+  "conditions": {
+    "B2": {
+      "condition": {
+        "step": "B2",
+        "process": "tt_mm",
+        "temperature_c": -40.0,
+        "vdd_v": 1.98
+      },
+      "step": "B2",
+      "status": "PENDING",
+      "attempts": 0,
+      "stats": null,
+      "evidence": null
+    },
+    "B3": {
+      "condition": {
+        "step": "B3",
+        "process": "tt_mm",
+        "temperature_c": 125.0,
+        "vdd_v": 1.62
+      },
+      "step": "B3",
+      "status": "PENDING",
+      "attempts": 0,
+      "stats": null,
+      "evidence": null
+    },
+    "B4": {
+      "condition": {
+        "step": "B4",
+        "process": "tt_mm",
+        "temperature_c": 125.0,
+        "vdd_v": 1.98
+      },
+      "step": "B4",
+      "status": "PENDING",
+      "attempts": 0,
+      "stats": null,
+      "evidence": null
+    }
+  },
+  "verdicts": null,
+  "verdicts_withheld": [],
+  "accounting": {
+    "requests_submitted": 1,
+    "max_requests": 8,
+    "sample_runs": 1,
+    "max_sample_runs": 602,
+    "capacity_refusals": 0,
+    "orphan_requests": 0,
+    "attempts": {
+      "PE1_env_replay": [
+        {
+          "record_id": "20261223-135704-offset-drift196c-PE1_env_replay-06351a",
+          "attempt": 1,
+          "accepted": true,
+          "failure_kind": "accepted",
+          "problems": [],
+          "job_id": "klt-sim-d6b67a1bcddc",
+          "headroom": {
+            "observed_at": "2026-12-23T13:57:00Z",
+            "instance_count": 6,
+            "admission_status": "admitted"
+          }
+        }
+      ],
+      "B2": [],
+      "B3": [],
+      "B4": []
+    }
+  },
+  "provenance": {
+    "PE1_env_replay": {
+      "job_id": "klt-sim-d6b67a1bcddc",
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.7.0",
+      "runner_compatibility": "mismatch",
+      "instance_type": "m6i.4xlarge",
+      "engine": "ngspice",
+      "engine_version": "47",
+      "models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+      "netlist_sha256": "0bafe511031853990cbaefa9cb8267ad474be76315b07e7e8dc4f7817ec0d41d"
+    }
+  },
+  "stopped_at": "PE1_env_replay",
+  "stop_reason": "provenance_pinned"
+}

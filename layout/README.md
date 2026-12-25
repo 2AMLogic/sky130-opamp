@@ -12,15 +12,14 @@ pass, see `opamp_out/README.md`), `opamp_stage1/` (the NMOS input pair
 `XM1`/`XM2` and the PMOS mirror `XM3`/`XM4`), `opamp_bias/` (the bias/tail
 mirror `XMB1`/`XM5`; klt DRC/LVS, Magic `drc(full)` and netgen all pass, see
 `opamp_bias/README.md`) and `opamp_comp/` (the routed `XRz`/`XCc`
-compensation network; klt DRC/LVS and netgen pass, Magic `drc(full)` fails on
-the resistor heads, see `opamp_comp/README.md`).**
+compensation network; klt LVS, Magic `drc(full)` and netgen pass, klt DRC is
+`clean_partial`, see `opamp_comp/README.md`).**
 `opamp_core/` (issue #220) assembles the four sub-blocks into the full core:
-klt DRC clean, klt LVS match against the whole `opamp_core` netlist, negative
-control mismatches, `--check` reproduces it. The PDK's Magic `drc(full)` of
-the assembled core **fails**: it inherits the unfixed `opamp_comp` resistor-head
-finding (`drc_total` 2, `licon.1c`), and netgen's pin lists differ because Magic
-exports the internal labelled nets as ports (devices and nets match uniquely);
-see `opamp_core/README.md`. It is not foundry-DRC-clean. The assembled core
+klt LVS match against the whole `opamp_core` netlist, negative control
+mismatches, `--check` reproduces it, Magic `drc(full)` and netgen pass. klt
+DRC is `clean_partial` (`capm` rules unchecked) and the PDK's KLayout deck
+reports 3 `capm.10` violations, so it is not foundry-DRC-clean; see
+`opamp_core/README.md`. The assembled core
 is cited: `manifests/sky130-opamp.json` holds five `layout/opamp_core/`
 evidence citations (`extract.json`, `drc.json` and `lvs.json` for T1 items
 2, 3 and 4; `erc.json` and `lvs.json` again in the item-11 block), and
@@ -79,6 +78,21 @@ python3 layout/bin/magic-signoff.py layout/<cell>/cell.json                 # se
 - `magic-signoff.py` checks the committed GDS with the PDK's own Magic
   `drc(full)` deck and netgen LVS. This is needed because klt's curated deck
   has no implant, `npc` or poly-endcap rules (see `opamp_stage1/README.md`).
+  Before flattening it reads the original GDS top-cell TEXT elements and
+  checks every declared `pins` endpoint at its placed coordinates and layer
+  from `compose.response.json`. A missing or wrong pad label fails signoff,
+  with the expected location and actual label names in
+  `magic.json`'s `boundary_label_errors`, even if a routing or child-cell
+  label supplies the correct net name. Before extraction it promotes exactly
+  the cell's `lvs.pins` labels to Magic ports by name
+  (`port <pin> make <index>`); other labels keep naming their nets (#540).
+  `--negative-control PIN=WRONG` changes the name promoted to a port, testing
+  netgen's independent pin comparison on the original, correctly labelled GDS.
+  It requires valid pad labels, a unique topology match, an explicit pin-list
+  mismatch for the compared cells, and all required Magic device types. If
+  netgen omits its pin verdict, `pins_matched` is `null` in `magic.json`
+  and the check fails. Control evidence goes to
+  `<cell>/magic-signoff/negative-control/` only.
 
 ### The LVS reference comes from the design netlist
 
@@ -157,43 +171,32 @@ Magic signoff was not run on the scratch composite.
 
 `layout/pdk.json` pins:
 
-- klt `0.7.0+g4cbdfa769875`, git `4cbdfa7698752b720c0e627163867de1e23475f3`,
-  with KLayout 0.30.12;
+- klt `0.10.9` (`af4268097dde4c1abbd3bc862dd3fa95b6c5e952`, the release
+  `.github/workflows/signoff.yml` installs), with KLayout 0.30.14;
 - sky130A open_pdks `c6d73a35f524070e85faff4a6a9eef49553ebc2b`, the same
   commit as `sim/gm-id-characterization/pdk.json`.
 
+Its `cells` map keeps `opamp_bias`, `opamp_stage1`, `opamp_out` and
+`passive_probes` on klt `0.7.0+g4cbdfa769875`
+(`4cbdfa7698752b720c0e627163867de1e23475f3`), the build their committed
+evidence came from; they were not rebuilt (#569).
+
 `compose-cell.py` refuses to run on a different klt commit or PDK unless
-given `--allow-unpinned`. The klt pin is newer than the sibling's
-`5edb557f`, the curator's candidate: it is the build this worker fleet
-provisions, and the evidence was produced and re-checked on it.
-
-This pin is an untagged source commit, and so is deliberately **not** the
-`klayout-tools==0.8.0` release `.github/workflows/signoff.yml` pins. Issue
-#281 regenerated `opamp_comp/` on `v0.8.0` and measured it: every klt-level
-gate passed, but the PDK's Magic `drc(full)` went from 2 errors to 7, so the
-bump was rejected and the divergence kept. CI never re-derives `layout/`
-evidence (it runs `klt signoff` grading, not `compose-cell.py`), so the two
-pins do not have to agree. Full measurement:
-`opamp_comp/README.md`, "klt 0.8.0 evaluated and rejected". To run
-exactly the pinned klt without touching any shared install, use a
-throwaway venv:
+given `--allow-unpinned`. It accepts a `clean_partial` DRC only with zero
+violations and only for the unmodeled families a cell names in
+`expect.drc_unmodeled_families`. To run a pinned klt without touching any
+shared install, use a throwaway venv:
 
 ```
-uv venv /tmp/klt-4cbdfa7
-uv pip install --python /tmp/klt-4cbdfa7/bin/python \
-  "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@4cbdfa7698752b720c0e627163867de1e23475f3"
-PATH=/tmp/klt-4cbdfa7/bin:$PATH python3 layout/bin/compose-cell.py layout/opamp_stage1/cell.json --check
+uv venv /tmp/klt-0.10.9
+uv pip install --python /tmp/klt-0.10.9/bin/python "klayout-tools==0.10.9"
+PATH=/tmp/klt-0.10.9/bin:$PATH python3 layout/bin/compose-cell.py layout/opamp_comp/cell.json --check
 ```
 
-The PDK is resolved by `klt pdk find`, from `~/.volare`, installed with
-`volare enable --pdk sky130 c6d73a35f524070e85faff4a6a9eef49553ebc2b`. Under
-the pinned klt that is the default search root. **On klt `0.8.0` and newer it
-is not**: `klt pdk find` resolves `~/.ciel` (a different open_pdks commit)
-and reports `~/.volare` only under its top-level `ambiguous_roots` field
-(the `ambiguous_sources` list in a report's `provenance.pdk` block is a
-different, path-free surface and never carries a root), so those revisions
-need `PDK_ROOT=$HOME/.volare` exported or `compose-cell.py` refuses on the
-open_pdks pin (measured, issue #281).
+The PDK is resolved by `klt pdk find`. klt `0.8.0` and newer resolves
+`~/.ciel` (a different open_pdks commit) before `~/.volare`, so export
+`PDK_ROOT` at an install of the pinned commit, for example
+`volare enable --pdk sky130 --pdk-root "$PDK_ROOT" c6d73a35f524070e85faff4a6a9eef49553ebc2b`.
 `magic-signoff.py` additionally needs `magic`, `netgen` and a `klayout`
 binary (used only to flatten the GDS) on `PATH`. It reads `sky130A.tech`
 and `sky130A_setup.tcl` from the same pinned PDK.
@@ -259,20 +262,15 @@ directory or an extension of one, with the same evidence set.
    full-core layout**: they show the elements can be drawn and what length
    extracts, nothing about routing, guard rings, LVS or placement. The
    routed, LVS-verified network is now [`opamp_comp/`](opamp_comp/README.md)
-   (issue #167): klt DRC clean, klt LVS and netgen match, negative control
-   fails as required, but the PDK's Magic `drc(full)` reports `licon.1c`
-   resistor-head violations, so it is not foundry-DRC clean. The generator
-   gap first reported as klayout-tools#3077 is fixed as of klt `v0.8.0`;
-   issue #281 measured that revision and did **not** adopt it, because it
-   clears one `licon.1c` rule and adds five `rpm.1` violations (2 errors ->
-   7). The remaining generator-side gap is filed as klayout-tools#5659. See
-   `opamp_comp/README.md`, "klt 0.8.0 evaluated and rejected". Its placement is reusable; final integration may reposition it.
-   The probes' Magic "clean" result did not see the resistor
-   (`opamp_comp/README.md`, "Magic DRC blocker").
+   (issue #167): klt LVS and netgen match, the negative control fails as
+   required, and since the klt 0.10.9 rebuild (#569) the PDK's Magic
+   `drc(full)` passes; klt DRC is `clean_partial`. Its placement is reusable;
+   final integration may reposition it. The probes' Magic "clean" result did
+   not see the resistor (`opamp_comp/README.md`, "Magic DRC blocker").
 5. **Top-level assembly `opamp_core`: done (#220).** The sub-blocks are
    placed as committed cells (`blocks[].cell`), with supply rails, the six
    `opamp_core` pins and full-cell DRC/LVS against the whole `opamp_core`
-   netlist; see `opamp_core/README.md` (Magic signoff still fails on the
-   inherited `opamp_comp` finding). Next come item 11
+   netlist; see `opamp_core/README.md` (Magic signoff passes; `capm.10` is
+   open). Next come item 11
    (#27: ERC/full-layout checks) and parasitic extraction feeding back into
    `sim/`.

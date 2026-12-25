@@ -1,0 +1,1991 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "sha256": "3c197df048ce5cf9f5b1fecf683e0667a5af95635aa047b2d413e60c73f9343d",
+      "size": 840,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/3c/3c197df048ce5cf9f5b1fecf683e0667a5af95635aa047b2d413e60c73f9343d",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-ac/ac-request.stderr.txt",
+      "media_type": "text/plain"
+    },
+    {
+      "sha256": "7862c668d5af65b5ee21eca978f6a8a696a58a74a4f6433fa7b5180fd4220e75",
+      "size": 543,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/78/7862c668d5af65b5ee21eca978f6a8a696a58a74a4f6433fa7b5180fd4220e75",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-ac-iq/ac-iq-request.stderr.txt",
+      "media_type": "text/plain"
+    },
+    {
+      "sha256": "f9d8943ac583ef038bf232cf24cf0eb19dc76c9438c6a6fa2c1ab7306e6038dc",
+      "size": 688,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/f9/f9d8943ac583ef038bf232cf24cf0eb19dc76c9438c6a6fa2c1ab7306e6038dc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/batch-receipt.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "e969c29e7d89291a25b334ac7aab86f00053f95b581f92538298f32e9f31b8e9",
+      "size": 1370,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/e9/e969c29e7d89291a25b334ac7aab86f00053f95b581f92538298f32e9f31b8e9",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/dc-swing-request.stderr.txt",
+      "media_type": "text/plain"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_125C/.spiceinit"
+    },
+    {
+      "sha256": "24a6de829cd3340a2d7a980209b3f4bc1e2c7ac3336face4adcb687745b020d1",
+      "size": 430,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/24/24a6de829cd3340a2d7a980209b3f4bc1e2c7ac3336face4adcb687745b020d1",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_125C/corner.cir"
+    },
+    {
+      "sha256": "714ff6af7b7a7ba8b2b0858f997b44e69f2af739845cc33cb23d1e8b875f5919",
+      "size": 408,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/71/714ff6af7b7a7ba8b2b0858f997b44e69f2af739845cc33cb23d1e8b875f5919",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_125C/ngspice.log"
+    },
+    {
+      "sha256": "12d02faf09687faeb918716a123b2d0feaf5476af384174e3e5780eeae950248",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/12/12d02faf09687faeb918716a123b2d0feaf5476af384174e3e5780eeae950248",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_125C/waveform.raw"
+    },
+    {
+      "sha256": "36d4d384b20f27ef2639398e071d108e98f84c1539edabf5ff362a8521ba788d",
+      "size": 353434,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/36/36d4d384b20f27ef2639398e071d108e98f84c1539edabf5ff362a8521ba788d",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_125C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_27C/.spiceinit"
+    },
+    {
+      "sha256": "1ed5621f419274c68b82cc6e9c4fdf6e5567235223dda50a5e38ae86179dff6f",
+      "size": 428,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/1e/1ed5621f419274c68b82cc6e9c4fdf6e5567235223dda50a5e38ae86179dff6f",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_27C/corner.cir"
+    },
+    {
+      "sha256": "a30ac623a2e1138b996f33b9cd39db2fb1fcd4ffbba65c2084030c6c59e9c955",
+      "size": 406,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/a3/a30ac623a2e1138b996f33b9cd39db2fb1fcd4ffbba65c2084030c6c59e9c955",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_27C/ngspice.log"
+    },
+    {
+      "sha256": "438dde142f187fbc40a1c189908ffcec0fcdc5fd26b72538bc37a4ccad305411",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/43/438dde142f187fbc40a1c189908ffcec0fcdc5fd26b72538bc37a4ccad305411",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_27C/waveform.raw"
+    },
+    {
+      "sha256": "d8c2cfdeb44af93e8c500d30682c8040f96d803b0ed5888299dfed6b4485d430",
+      "size": 353530,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/d8/d8c2cfdeb44af93e8c500d30682c8040f96d803b0ed5888299dfed6b4485d430",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_27C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_n40C/.spiceinit"
+    },
+    {
+      "sha256": "039384f9155ca3792f813aac18203a600b96827beb74ad2bb4c4d07ba5c0cabf",
+      "size": 430,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/03/039384f9155ca3792f813aac18203a600b96827beb74ad2bb4c4d07ba5c0cabf",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_n40C/corner.cir"
+    },
+    {
+      "sha256": "6883be1506435d149dde7eb78c4d35dda7b3e601c2a71cef803a2067fd0508f8",
+      "size": 483,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/68/6883be1506435d149dde7eb78c4d35dda7b3e601c2a71cef803a2067fd0508f8",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_n40C/ngspice.log"
+    },
+    {
+      "sha256": "35d4ae6d8d2674f459db3e6815c48d41c257c5c5e7c6cbab37de7e2d287232c5",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/35/35d4ae6d8d2674f459db3e6815c48d41c257c5c5e7c6cbab37de7e2d287232c5",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_n40C/waveform.raw"
+    },
+    {
+      "sha256": "e019275bd2e16ff901e9265cfe663e17d7b9e3680f90088f8187e7ce6129a793",
+      "size": 354954,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/e0/e019275bd2e16ff901e9265cfe663e17d7b9e3680f90088f8187e7ce6129a793",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ff_1p980V_n40C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_125C/.spiceinit"
+    },
+    {
+      "sha256": "3ed8b71227d377be22b79748c5fee415a06100b214cb76a7e240744b95c2a739",
+      "size": 429,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/3e/3ed8b71227d377be22b79748c5fee415a06100b214cb76a7e240744b95c2a739",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_125C/corner.cir"
+    },
+    {
+      "sha256": "78d18fe6326c0c647d5c1eb4905f326da1a4ea19bc09fb52e0156b6bf10cd27e",
+      "size": 408,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/78/78d18fe6326c0c647d5c1eb4905f326da1a4ea19bc09fb52e0156b6bf10cd27e",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_125C/ngspice.log"
+    },
+    {
+      "sha256": "1232723e3485a44d95c7d289b6f774837d37f5fd6cbde34471b117564c12a71c",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/12/1232723e3485a44d95c7d289b6f774837d37f5fd6cbde34471b117564c12a71c",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_125C/waveform.raw"
+    },
+    {
+      "sha256": "ecd8599f79c894bc511a25a075900c44349c45c89810ee962543fc129727986d",
+      "size": 353320,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/ec/ecd8599f79c894bc511a25a075900c44349c45c89810ee962543fc129727986d",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_125C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_27C/.spiceinit"
+    },
+    {
+      "sha256": "38f7ac430f7f2ea78f2d17c3d48b3a49eeba9109c58701fe21bccc733d98e1c7",
+      "size": 427,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/38/38f7ac430f7f2ea78f2d17c3d48b3a49eeba9109c58701fe21bccc733d98e1c7",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_27C/corner.cir"
+    },
+    {
+      "sha256": "d53e08351b123ee5cd6b9d3b90f16be3c34a98b2caf0e8f4a897936d060a7d25",
+      "size": 406,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/d5/d53e08351b123ee5cd6b9d3b90f16be3c34a98b2caf0e8f4a897936d060a7d25",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_27C/ngspice.log"
+    },
+    {
+      "sha256": "d4912b25b7967112e69e1cc494309f9e2728734c8e67d0e34cc71abbe0f984c5",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/d4/d4912b25b7967112e69e1cc494309f9e2728734c8e67d0e34cc71abbe0f984c5",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_27C/waveform.raw"
+    },
+    {
+      "sha256": "37c62fc4b70044e894683101d55d7423ba05b59bd7c588727ab42d29da6b0f22",
+      "size": 354622,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/37/37c62fc4b70044e894683101d55d7423ba05b59bd7c588727ab42d29da6b0f22",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_27C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_n40C/.spiceinit"
+    },
+    {
+      "sha256": "2e4ddf391ae7b255b6832f9f1b07f02492b3eac6c64035ed2c20b3e20725814e",
+      "size": 429,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2e4ddf391ae7b255b6832f9f1b07f02492b3eac6c64035ed2c20b3e20725814e",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_n40C/corner.cir"
+    },
+    {
+      "sha256": "71c8af378dfa421290d34f50a6db7540033a84e7968439548aae70596f35cbd8",
+      "size": 408,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/71/71c8af378dfa421290d34f50a6db7540033a84e7968439548aae70596f35cbd8",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_n40C/ngspice.log"
+    },
+    {
+      "sha256": "f9352e7500546e22bcff40453fb1658f2299d3f9b6509924d81096fb1442bdd6",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/f9/f9352e7500546e22bcff40453fb1658f2299d3f9b6509924d81096fb1442bdd6",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_n40C/waveform.raw"
+    },
+    {
+      "sha256": "384c934148fead23b86511fbfef06561e735577ca74e950d3c103b16431c849d",
+      "size": 354893,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/38/384c934148fead23b86511fbfef06561e735577ca74e950d3c103b16431c849d",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/fs_1p800V_n40C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "d09e1e8b0de0d4ab8f0ebbd78be2e59199e25b36d8c9d047a14e996c256b0ab1",
+      "size": 33775,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/d0/d09e1e8b0de0d4ab8f0ebbd78be2e59199e25b36d8c9d047a14e996c256b0ab1",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/report.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_125C/.spiceinit"
+    },
+    {
+      "sha256": "07b906caf7e94962628674bcd2986dc6c433a108dfa0644b277618a061317bb2",
+      "size": 429,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/07/07b906caf7e94962628674bcd2986dc6c433a108dfa0644b277618a061317bb2",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_125C/corner.cir"
+    },
+    {
+      "sha256": "67fc1bc78e9d0417ba8edb76d3d33b75d6b0f1308f94f90619654be0ef3dee14",
+      "size": 408,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/67/67fc1bc78e9d0417ba8edb76d3d33b75d6b0f1308f94f90619654be0ef3dee14",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_125C/ngspice.log"
+    },
+    {
+      "sha256": "b4f0de2bec14da30087ac0ed34dd3ce22ac5bc7fbb9fca55c5609b10d8e5e7f0",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/b4/b4f0de2bec14da30087ac0ed34dd3ce22ac5bc7fbb9fca55c5609b10d8e5e7f0",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_125C/waveform.raw"
+    },
+    {
+      "sha256": "ef6ccdc50e9313ef7efa671a2a6c3402e0e3c796b41e6569ade1ba1eaffad37e",
+      "size": 354478,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/ef/ef6ccdc50e9313ef7efa671a2a6c3402e0e3c796b41e6569ade1ba1eaffad37e",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_125C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_27C/.spiceinit"
+    },
+    {
+      "sha256": "322d2f5766eb4ba3abce7174561bc83074f00aac8af96f859d195af164b468d2",
+      "size": 427,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/32/322d2f5766eb4ba3abce7174561bc83074f00aac8af96f859d195af164b468d2",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_27C/corner.cir"
+    },
+    {
+      "sha256": "4750e90da5f04757e39662ca1045bbcf5a389ebd11129e1194a9ad1d8351a71d",
+      "size": 406,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/47/4750e90da5f04757e39662ca1045bbcf5a389ebd11129e1194a9ad1d8351a71d",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_27C/ngspice.log"
+    },
+    {
+      "sha256": "667441c0dccbf9580359cd9505550ed46db989b4e26feb2d9e36a18944ad20bb",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/66/667441c0dccbf9580359cd9505550ed46db989b4e26feb2d9e36a18944ad20bb",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_27C/waveform.raw"
+    },
+    {
+      "sha256": "4cefc9218d2619ae647406979cbd78257e2a1c61cd3093fa82282b42b49a1be1",
+      "size": 354508,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/4c/4cefc9218d2619ae647406979cbd78257e2a1c61cd3093fa82282b42b49a1be1",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_27C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_n40C/.spiceinit"
+    },
+    {
+      "sha256": "74d2c766bd069cba8f666f9a2a0db0191fb06e244b1d6e93b5f70cc5320c8223",
+      "size": 429,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/74/74d2c766bd069cba8f666f9a2a0db0191fb06e244b1d6e93b5f70cc5320c8223",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_n40C/corner.cir"
+    },
+    {
+      "sha256": "53cc21caa9e0d8ec15f0de8ff1f61401b898688f4f050ecfdf12c6dd9055b44d",
+      "size": 408,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/53/53cc21caa9e0d8ec15f0de8ff1f61401b898688f4f050ecfdf12c6dd9055b44d",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_n40C/ngspice.log"
+    },
+    {
+      "sha256": "1c58b8c34ec1f2fb16dcd20e4c8d6c86d4c6638085b901d5aaf73052937f2af2",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/1c/1c58b8c34ec1f2fb16dcd20e4c8d6c86d4c6638085b901d5aaf73052937f2af2",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_n40C/waveform.raw"
+    },
+    {
+      "sha256": "fad29c35994cf92b2886c630bcb58a856cadd7e35bb468ec0df3d8c74b895463",
+      "size": 354832,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/fa/fad29c35994cf92b2886c630bcb58a856cadd7e35bb468ec0df3d8c74b895463",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/sf_1p800V_n40C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_125C/.spiceinit"
+    },
+    {
+      "sha256": "a091250f42ab95d0673628a47b5ec4e7de084405c37e90eafb386ddb2f156d3d",
+      "size": 430,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/a0/a091250f42ab95d0673628a47b5ec4e7de084405c37e90eafb386ddb2f156d3d",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_125C/corner.cir"
+    },
+    {
+      "sha256": "e18324c91e6492cd2557e211604cc8dab05f99f93849f5a20e5d163b99ef890f",
+      "size": 408,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/e1/e18324c91e6492cd2557e211604cc8dab05f99f93849f5a20e5d163b99ef890f",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_125C/ngspice.log"
+    },
+    {
+      "sha256": "3efb71208dac24e500798289ac5e39c745cd8df71030de729f295c768a87ce4c",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/3e/3efb71208dac24e500798289ac5e39c745cd8df71030de729f295c768a87ce4c",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_125C/waveform.raw"
+    },
+    {
+      "sha256": "dc713748ec120fe868b8a96f9af0b94e3b6502ed41fb0863c0d3a156ef30919c",
+      "size": 355105,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/dc/dc713748ec120fe868b8a96f9af0b94e3b6502ed41fb0863c0d3a156ef30919c",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_125C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_27C/.spiceinit"
+    },
+    {
+      "sha256": "1a18b46d75c557baef980b1144611585a33a9ce2b8539c59e7046f1568386d3e",
+      "size": 428,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/1a/1a18b46d75c557baef980b1144611585a33a9ce2b8539c59e7046f1568386d3e",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_27C/corner.cir"
+    },
+    {
+      "sha256": "3ee6fbfc81b712765a2e451045bae9ee8633d709d1288482a3f09df11dc7d1c3",
+      "size": 406,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/3e/3ee6fbfc81b712765a2e451045bae9ee8633d709d1288482a3f09df11dc7d1c3",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_27C/ngspice.log"
+    },
+    {
+      "sha256": "0532d11c6b2bdb9c0f373b939df02a42390e07a74f6c2639762b80e1850a3be4",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/05/0532d11c6b2bdb9c0f373b939df02a42390e07a74f6c2639762b80e1850a3be4",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_27C/waveform.raw"
+    },
+    {
+      "sha256": "2e3553ec9e428b974d8c469f78fe8c1a52a0fc3adf2dd968e9ff929efa913854",
+      "size": 355120,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2e3553ec9e428b974d8c469f78fe8c1a52a0fc3adf2dd968e9ff929efa913854",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_27C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_n40C/.spiceinit"
+    },
+    {
+      "sha256": "752d09d837f6a2e2650bf3985ff92c762415d34e34da051c1c5a7d5bcfbad0a8",
+      "size": 430,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/75/752d09d837f6a2e2650bf3985ff92c762415d34e34da051c1c5a7d5bcfbad0a8",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_n40C/corner.cir"
+    },
+    {
+      "sha256": "fa333b21de5579e22f019d057ff777e5b34ead4a9538be3d77aea374edac63c7",
+      "size": 558,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/fa/fa333b21de5579e22f019d057ff777e5b34ead4a9538be3d77aea374edac63c7",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_n40C/ngspice.log"
+    },
+    {
+      "sha256": "5d938c5fbc01554bcee6f27f333ad35c576fe828142f6b32939ba75f45df4b47",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/5d/5d938c5fbc01554bcee6f27f333ad35c576fe828142f6b32939ba75f45df4b47",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_n40C/waveform.raw"
+    },
+    {
+      "sha256": "0b4d7fa394c660044a174c25c2076ad0efce887b726ba351d4e6ea96e67c84f8",
+      "size": 355507,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/0b/0b4d7fa394c660044a174c25c2076ad0efce887b726ba351d4e6ea96e67c84f8",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/ss_1p620V_n40C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_125C/.spiceinit"
+    },
+    {
+      "sha256": "97f3f9f35d838112fb6a2a2081b25c09f312cc9e0501bd81aa019f36bc5cefc8",
+      "size": 429,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/97/97f3f9f35d838112fb6a2a2081b25c09f312cc9e0501bd81aa019f36bc5cefc8",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_125C/corner.cir"
+    },
+    {
+      "sha256": "561f493f0c6c39dc10c8e404889d43f5ff2a351a4b61abae72e5cc22d064a099",
+      "size": 408,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/56/561f493f0c6c39dc10c8e404889d43f5ff2a351a4b61abae72e5cc22d064a099",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_125C/ngspice.log"
+    },
+    {
+      "sha256": "7a8894903c2cb8e78693c17b43c9532b7c67cd754d8163ffdf897b3b4bdc1ca5",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/7a/7a8894903c2cb8e78693c17b43c9532b7c67cd754d8163ffdf897b3b4bdc1ca5",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_125C/waveform.raw"
+    },
+    {
+      "sha256": "acf6650915b1e111d74d2e59abab1771d575ac212e68e306ccb002e1243dcb13",
+      "size": 353716,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/ac/acf6650915b1e111d74d2e59abab1771d575ac212e68e306ccb002e1243dcb13",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_125C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_27C/.spiceinit"
+    },
+    {
+      "sha256": "dc6b5cdee47bf005660acf68962758b96b35cf0c4091e7df25b02ea1f17b7f84",
+      "size": 427,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/dc/dc6b5cdee47bf005660acf68962758b96b35cf0c4091e7df25b02ea1f17b7f84",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_27C/corner.cir"
+    },
+    {
+      "sha256": "f5619baf5e566f762d256d64a37243fc5c323bc02ef134eae18c218a1e138b1f",
+      "size": 550,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/f5/f5619baf5e566f762d256d64a37243fc5c323bc02ef134eae18c218a1e138b1f",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_27C/ngspice.log"
+    },
+    {
+      "sha256": "829d13f2711b4892609e1792fecb705c0cb0afb6172c6a83fa4dc47cdbc8e03a",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/82/829d13f2711b4892609e1792fecb705c0cb0afb6172c6a83fa4dc47cdbc8e03a",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_27C/waveform.raw"
+    },
+    {
+      "sha256": "d1988b296198c74023df8678a72e77db671d37b4bf5d36914245b542e3981eef",
+      "size": 354631,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/d1/d1988b296198c74023df8678a72e77db671d37b4bf5d36914245b542e3981eef",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_27C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_n40C/.spiceinit"
+    },
+    {
+      "sha256": "11b4d238a03ae064e060a459389bb9dc092b4ec1c0741800c6c010fa5bfa6dd6",
+      "size": 429,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/11/11b4d238a03ae064e060a459389bb9dc092b4ec1c0741800c6c010fa5bfa6dd6",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_n40C/corner.cir"
+    },
+    {
+      "sha256": "af99e914cab0f56faf21acd68d3b550595daa04a12c14b3623b45bb487578a69",
+      "size": 408,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/af/af99e914cab0f56faf21acd68d3b550595daa04a12c14b3623b45bb487578a69",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_n40C/ngspice.log"
+    },
+    {
+      "sha256": "a578ccd56bafca7eba847c8d552102932f46abee70a513bb8b3a00beeaa0e1be",
+      "size": 427902,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/a5/a578ccd56bafca7eba847c8d552102932f46abee70a513bb8b3a00beeaa0e1be",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_n40C/waveform.raw"
+    },
+    {
+      "sha256": "d0dd30d371834c46362106dd6f447d49d17ee88b915351b0cad971021fefb2eb",
+      "size": 354918,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/d0/d0dd30d371834c46362106dd6f447d49d17ee88b915351b0cad971021fefb2eb",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing/tt_1p800V_n40C/waveform.raw.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "d09e1e8b0de0d4ab8f0ebbd78be2e59199e25b36d8c9d047a14e996c256b0ab1",
+      "size": 33775,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/d0/d09e1e8b0de0d4ab8f0ebbd78be2e59199e25b36d8c9d047a14e996c256b0ab1",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-dc-swing-response.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "e3a6aec9798697786209f7f8296db589a8f67ed1d512f34fb3856e815c115439",
+      "size": 687,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/e3/e3a6aec9798697786209f7f8296db589a8f67ed1d512f34fb3856e815c115439",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-ff/batch-receipt.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-ff/ff_1p980V_125C/.spiceinit"
+    },
+    {
+      "sha256": "24fba0dc80d7b66cfccb2295a498e5305478766a8a39ccbae324077e18906831",
+      "size": 745,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/24/24fba0dc80d7b66cfccb2295a498e5305478766a8a39ccbae324077e18906831",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-ff/ff_1p980V_125C/corner.cir"
+    },
+    {
+      "sha256": "e9cfc518f2795e2f66364e3ca24b40ab099155d1e01cd459c4474a53595cfce1",
+      "size": 6572,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/e9/e9cfc518f2795e2f66364e3ca24b40ab099155d1e01cd459c4474a53595cfce1",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-ff/ff_1p980V_125C/ngspice.log"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-ff/ff_1p980V_27C/.spiceinit"
+    },
+    {
+      "sha256": "174661aab00e2e4eb7cea421cfbc1f8217510e1eec5d0e2a43d2829a39ee6639",
+      "size": 744,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/17/174661aab00e2e4eb7cea421cfbc1f8217510e1eec5d0e2a43d2829a39ee6639",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-ff/ff_1p980V_27C/corner.cir"
+    },
+    {
+      "sha256": "ffc6ced5cde3b881d05e303babb7e13122ed688354a25736dc02e4975747380f",
+      "size": 10816,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/ff/ffc6ced5cde3b881d05e303babb7e13122ed688354a25736dc02e4975747380f",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-ff/ff_1p980V_27C/ngspice.log"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-ff/ff_1p980V_n40C/.spiceinit"
+    },
+    {
+      "sha256": "3b38352c63b1d9b8dd414c739c7b427c42ddb53183779861f55d40c337c899a2",
+      "size": 745,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/3b/3b38352c63b1d9b8dd414c739c7b427c42ddb53183779861f55d40c337c899a2",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-ff/ff_1p980V_n40C/corner.cir"
+    },
+    {
+      "sha256": "1bd4b9cfbd4019fddd6cce031e4d38ea35a86563161de7240cffa6b248e6a9cb",
+      "size": 17617,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/1b/1bd4b9cfbd4019fddd6cce031e4d38ea35a86563161de7240cffa6b248e6a9cb",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-ff/ff_1p980V_n40C/ngspice.log"
+    },
+    {
+      "sha256": "5dfb58c75361cc628f2cb467f4395aaa1793931462da5a8c693b6b23012d3504",
+      "size": 1368,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/5d/5dfb58c75361cc628f2cb467f4395aaa1793931462da5a8c693b6b23012d3504",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-ff/icmr-ff-request.stderr.txt",
+      "media_type": "text/plain"
+    },
+    {
+      "sha256": "1447386d2366692d29583e536aa8473545a4f6d9c6576f01bd863b2c5fb1c73a",
+      "size": 27167,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/14/1447386d2366692d29583e536aa8473545a4f6d9c6576f01bd863b2c5fb1c73a",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-ff/report.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "1447386d2366692d29583e536aa8473545a4f6d9c6576f01bd863b2c5fb1c73a",
+      "size": 27167,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/14/1447386d2366692d29583e536aa8473545a4f6d9c6576f01bd863b2c5fb1c73a",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-ff-response.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "12fb003a9e73ba84d934aa94a85d0060be2c005e27f9608f6d0cb14f7d8dcdaf",
+      "size": 840,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/12/12fb003a9e73ba84d934aa94a85d0060be2c005e27f9608f6d0cb14f7d8dcdaf",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-fs/icmr-fs-request.stderr.txt",
+      "media_type": "text/plain"
+    },
+    {
+      "sha256": "f2812817f4d40d7054e0a324d19c71d36a8d5c54f04195825f29c9922c9e976e",
+      "size": 543,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/f2/f2812817f4d40d7054e0a324d19c71d36a8d5c54f04195825f29c9922c9e976e",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-sf/icmr-sf-request.stderr.txt",
+      "media_type": "text/plain"
+    },
+    {
+      "sha256": "f57b993708afd8f8d0ce53c6c477d81a12abddfb1d759cc81dcfae5f838df077",
+      "size": 840,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/f5/f57b993708afd8f8d0ce53c6c477d81a12abddfb1d759cc81dcfae5f838df077",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-ss/icmr-ss-request.stderr.txt",
+      "media_type": "text/plain"
+    },
+    {
+      "sha256": "7795c89a438e6c8bda8e24519627f4d5fd3d761304ed7e679c10ee8a51c74b0b",
+      "size": 543,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/77/7795c89a438e6c8bda8e24519627f4d5fd3d761304ed7e679c10ee8a51c74b0b",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-icmr-tt/icmr-tt-request.stderr.txt",
+      "media_type": "text/plain"
+    },
+    {
+      "sha256": "91c7f830d58788c354031410d5519826a305ff7262cf7e5a657d40baef106295",
+      "size": 690,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/91/91c7f830d58788c354031410d5519826a305ff7262cf7e5a657d40baef106295",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/batch-receipt.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ff_1p980V_125C/.spiceinit"
+    },
+    {
+      "sha256": "b290a2dd0ab0b412b84c3384b70a4e5c576b65f7949e2aad1bbdd66b9d3365d6",
+      "size": 695,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/b2/b290a2dd0ab0b412b84c3384b70a4e5c576b65f7949e2aad1bbdd66b9d3365d6",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ff_1p980V_125C/corner.cir"
+    },
+    {
+      "sha256": "45158c9ea14ec86abc584901b46eac5fcbdb54ecf72f91a274f3fe605a7fe2b4",
+      "size": 2106,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/45/45158c9ea14ec86abc584901b46eac5fcbdb54ecf72f91a274f3fe605a7fe2b4",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ff_1p980V_125C/ngspice.log"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ff_1p980V_27C/.spiceinit"
+    },
+    {
+      "sha256": "81ea5aa85a18462c3611e9da01e41282d6af07caedf3bd0b9debdc8e74a153a2",
+      "size": 694,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/81/81ea5aa85a18462c3611e9da01e41282d6af07caedf3bd0b9debdc8e74a153a2",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ff_1p980V_27C/corner.cir"
+    },
+    {
+      "sha256": "de108de70b4299554b0a224dd864dd51d73a6cbb34eee20a46ac97ee27bdb5e9",
+      "size": 2105,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/de/de108de70b4299554b0a224dd864dd51d73a6cbb34eee20a46ac97ee27bdb5e9",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ff_1p980V_27C/ngspice.log"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ff_1p980V_n40C/.spiceinit"
+    },
+    {
+      "sha256": "7f181d0344362efe93ac794d02fb0fda0f3c59eac68a6c19181cdc952ab5d6b2",
+      "size": 695,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/7f/7f181d0344362efe93ac794d02fb0fda0f3c59eac68a6c19181cdc952ab5d6b2",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ff_1p980V_n40C/corner.cir"
+    },
+    {
+      "sha256": "90485dd997b0258cd24f002210534100ae47cdc7a2165741f8ba25b8c1fcb70c",
+      "size": 2106,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/90/90485dd997b0258cd24f002210534100ae47cdc7a2165741f8ba25b8c1fcb70c",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ff_1p980V_n40C/ngspice.log"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/fs_1p800V_125C/.spiceinit"
+    },
+    {
+      "sha256": "b2a652ae22baa4aeec2400d2971725c187aad7619b675a74f969ee72bc1a383b",
+      "size": 694,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/b2/b2a652ae22baa4aeec2400d2971725c187aad7619b675a74f969ee72bc1a383b",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/fs_1p800V_125C/corner.cir"
+    },
+    {
+      "sha256": "e8e9525f0a12921635851bcd4a50fc1b786fc063a6f78309830f68e6f31ea9b6",
+      "size": 2106,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/e8/e8e9525f0a12921635851bcd4a50fc1b786fc063a6f78309830f68e6f31ea9b6",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/fs_1p800V_125C/ngspice.log"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/fs_1p800V_27C/.spiceinit"
+    },
+    {
+      "sha256": "c13d3d6740a4d023c4cee102d0015c995721fbac8f4c851060ff90cafa0c659a",
+      "size": 693,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/c1/c13d3d6740a4d023c4cee102d0015c995721fbac8f4c851060ff90cafa0c659a",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/fs_1p800V_27C/corner.cir"
+    },
+    {
+      "sha256": "35dd5ad15bed6f525458746c1ce955ba33eeba693c9c92b563d551efb35b8856",
+      "size": 2105,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/35/35dd5ad15bed6f525458746c1ce955ba33eeba693c9c92b563d551efb35b8856",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/fs_1p800V_27C/ngspice.log"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/fs_1p800V_n40C/.spiceinit"
+    },
+    {
+      "sha256": "22c45b12cd5ae274fc41c2554ce0561a391c5ae77728d4de0604db6f67389d24",
+      "size": 694,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/22/22c45b12cd5ae274fc41c2554ce0561a391c5ae77728d4de0604db6f67389d24",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/fs_1p800V_n40C/corner.cir"
+    },
+    {
+      "sha256": "38b1cb56a131566a0c253b0bd32f9e2f0fff4bba44d84da03a53b527f5d1ef74",
+      "size": 2106,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/38/38b1cb56a131566a0c253b0bd32f9e2f0fff4bba44d84da03a53b527f5d1ef74",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/fs_1p800V_n40C/ngspice.log"
+    },
+    {
+      "sha256": "541a6d00c366664f5021c5949221a5774adec16717d1c7365d5cefe6a95aa9a5",
+      "size": 69929,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/54/541a6d00c366664f5021c5949221a5774adec16717d1c7365d5cefe6a95aa9a5",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/report.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/sf_1p800V_125C/.spiceinit"
+    },
+    {
+      "sha256": "1fdbe7e7b521d9150573b19cf2f20f62618d9be22e9ceb0bbeebb36088af227a",
+      "size": 694,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/1f/1fdbe7e7b521d9150573b19cf2f20f62618d9be22e9ceb0bbeebb36088af227a",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/sf_1p800V_125C/corner.cir"
+    },
+    {
+      "sha256": "71bf256aec66e705f8463ba098903e33f5779bc888051b0be5121968bbca62d9",
+      "size": 2106,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/71/71bf256aec66e705f8463ba098903e33f5779bc888051b0be5121968bbca62d9",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/sf_1p800V_125C/ngspice.log"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/sf_1p800V_27C/.spiceinit"
+    },
+    {
+      "sha256": "26997aec9fdf8fc6567895ba0e75c371096bcf2b8997a658832ff2bacb8be58e",
+      "size": 693,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/26/26997aec9fdf8fc6567895ba0e75c371096bcf2b8997a658832ff2bacb8be58e",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/sf_1p800V_27C/corner.cir"
+    },
+    {
+      "sha256": "5504e6c16bcc3d262b8e1e703d1f3b93b1527825b636b276878a1f58882041cb",
+      "size": 2105,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/55/5504e6c16bcc3d262b8e1e703d1f3b93b1527825b636b276878a1f58882041cb",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/sf_1p800V_27C/ngspice.log"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/sf_1p800V_n40C/.spiceinit"
+    },
+    {
+      "sha256": "61d350bea96f4a741f7c971ba401bedff5f1c46a51f2d2c8043d12e665295289",
+      "size": 694,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/61/61d350bea96f4a741f7c971ba401bedff5f1c46a51f2d2c8043d12e665295289",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/sf_1p800V_n40C/corner.cir"
+    },
+    {
+      "sha256": "17acb6c7a478c1b9d10cb40078b36064a13e0613874ebe21e045ae4c7a1d5ad4",
+      "size": 2031,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/17/17acb6c7a478c1b9d10cb40078b36064a13e0613874ebe21e045ae4c7a1d5ad4",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/sf_1p800V_n40C/ngspice.log"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ss_1p620V_125C/.spiceinit"
+    },
+    {
+      "sha256": "e79f53b2592247fd092882203e32345fe39697a918ddf4b32cec930c512374ea",
+      "size": 695,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/e7/e79f53b2592247fd092882203e32345fe39697a918ddf4b32cec930c512374ea",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ss_1p620V_125C/corner.cir"
+    },
+    {
+      "sha256": "5c7ceec7267b58355a12af8ec051d53dfa71af4c2ad8a025d1206c55126e743e",
+      "size": 2106,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/5c/5c7ceec7267b58355a12af8ec051d53dfa71af4c2ad8a025d1206c55126e743e",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ss_1p620V_125C/ngspice.log"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ss_1p620V_27C/.spiceinit"
+    },
+    {
+      "sha256": "dceb9fd4167e3b89a1225056bde54973dbcede9c4e86891de9694bc84715afc0",
+      "size": 694,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/dc/dceb9fd4167e3b89a1225056bde54973dbcede9c4e86891de9694bc84715afc0",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ss_1p620V_27C/corner.cir"
+    },
+    {
+      "sha256": "2d6bf044870eae38c3602d6b79400a103977e056affba50640178800e36b2ad2",
+      "size": 2105,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2d/2d6bf044870eae38c3602d6b79400a103977e056affba50640178800e36b2ad2",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ss_1p620V_27C/ngspice.log"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ss_1p620V_n40C/.spiceinit"
+    },
+    {
+      "sha256": "011df8ea82c3d34d094eb8a8ff9b0a1a0d81b27f84e65adc62b5b45c59f9b23f",
+      "size": 695,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/01/011df8ea82c3d34d094eb8a8ff9b0a1a0d81b27f84e65adc62b5b45c59f9b23f",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ss_1p620V_n40C/corner.cir"
+    },
+    {
+      "sha256": "41771ed0f8acdb84757676f9db733f5c217890df5810a1639e102f31c3721f06",
+      "size": 2106,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/41/41771ed0f8acdb84757676f9db733f5c217890df5810a1639e102f31c3721f06",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/ss_1p620V_n40C/ngspice.log"
+    },
+    {
+      "sha256": "a210409a64d37ffd154ae707f55ba8ca1c27e1f74c77bcd515433e6069940cea",
+      "size": 1372,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/a2/a210409a64d37ffd154ae707f55ba8ca1c27e1f74c77bcd515433e6069940cea",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/tran-sr-request.stderr.txt",
+      "media_type": "text/plain"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/tt_1p800V_125C/.spiceinit"
+    },
+    {
+      "sha256": "a4dff475517bac6310f63161d29b036419eaaef894d921227e4088cbb7f46419",
+      "size": 694,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/a4/a4dff475517bac6310f63161d29b036419eaaef894d921227e4088cbb7f46419",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/tt_1p800V_125C/corner.cir"
+    },
+    {
+      "sha256": "9dda3acbdb7b38aab93fe479b92c5e9a42042c3e7e934b0fee8ec901dfe9b401",
+      "size": 2106,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/9d/9dda3acbdb7b38aab93fe479b92c5e9a42042c3e7e934b0fee8ec901dfe9b401",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/tt_1p800V_125C/ngspice.log"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/tt_1p800V_27C/.spiceinit"
+    },
+    {
+      "sha256": "664efd04ffedc87aa8f369fe4be4ca196620164ac394c3cc1bb599443bdf4316",
+      "size": 693,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/66/664efd04ffedc87aa8f369fe4be4ca196620164ac394c3cc1bb599443bdf4316",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/tt_1p800V_27C/corner.cir"
+    },
+    {
+      "sha256": "1d99c54436bbea3835cf5c686f058958dad07364b9cd9f10b29ab616de87ec13",
+      "size": 2105,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/1d/1d99c54436bbea3835cf5c686f058958dad07364b9cd9f10b29ab616de87ec13",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/tt_1p800V_27C/ngspice.log"
+    },
+    {
+      "sha256": "2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "size": 18,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/2e/2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/tt_1p800V_n40C/.spiceinit"
+    },
+    {
+      "sha256": "6d9df1acdacc78ebe2ad14ebff57c397003ba3996b2263709a7461813bc06f50",
+      "size": 694,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/6d/6d9df1acdacc78ebe2ad14ebff57c397003ba3996b2263709a7461813bc06f50",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/tt_1p800V_n40C/corner.cir"
+    },
+    {
+      "sha256": "0f6c6968bd9dfec02db060ac23760f8754d6dba878077002757d8dcce31d7edc",
+      "size": 2031,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/0f/0f6c6968bd9dfec02db060ac23760f8754d6dba878077002757d8dcce31d7edc",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr/tt_1p800V_n40C/ngspice.log"
+    },
+    {
+      "sha256": "db9cd8ca6511747fd1260e0cfe1f1121f6e2dd4bb4498efe17cca31331fbfe57",
+      "size": 543,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/db/db9cd8ca6511747fd1260e0cfe1f1121f6e2dd4bb4498efe17cca31331fbfe57",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr-icmr-ff--40C-1.98V/tran-sr-icmr-ff--40C-1.98V-request.stderr.txt",
+      "media_type": "text/plain"
+    },
+    {
+      "sha256": "bee423b9ab2933d6257bc01f1d533e478b548575af2a062354fc3c061bc52256",
+      "size": 840,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/be/bee423b9ab2933d6257bc01f1d533e478b548575af2a062354fc3c061bc52256",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr-icmr-ff-125C-1.98V/tran-sr-icmr-ff-125C-1.98V-request.stderr.txt",
+      "media_type": "text/plain"
+    },
+    {
+      "sha256": "47a7c881482b6352f6bc9c8c03d47bfee0e63b584ab4e55c199d14cd19e2ec1f",
+      "size": 840,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/47/47a7c881482b6352f6bc9c8c03d47bfee0e63b584ab4e55c199d14cd19e2ec1f",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr-icmr-ff-27C-1.98V/tran-sr-icmr-ff-27C-1.98V-request.stderr.txt",
+      "media_type": "text/plain"
+    },
+    {
+      "sha256": "541a6d00c366664f5021c5949221a5774adec16717d1c7365d5cefe6a95aa9a5",
+      "size": 69929,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.11.dev670+ge2af956e0845",
+        "loom.repo": "2AMLogic/sky130-opamp",
+        "commit": "18555ca5ee2f7330c5b12331f4e1abafbf12667f"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-opamp/54/541a6d00c366664f5021c5949221a5774adec16717d1c7365d5cefe6a95aa9a5",
+      "name": "sim/.work/.stage/opamp-characterization-20261223-173018-18555ca5-cf175f/klt-tran-sr-response.json",
+      "media_type": "application/json"
+    }
+  ]
+}
