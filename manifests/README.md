@@ -119,7 +119,9 @@ identified there.
         negative-controlled: pointing the tie at `vss` reports
         `erc.missing_tie`.
     - **Item 7 (post-layout)** is `unmet` / `stale_evidence` since the #569
-      rebuild; the rest of this entry describes the previous layout. It cites
+      rebuild; the rest of this entry describes the previous layout. The
+      re-run on the re-routed stream (#573) was refused by the batch fleet
+      (`batch_no_capacity`, 2am#9936), so the citation is unchanged. It cites
       the `klt pex` report
       [`20261027-pex-opamp_core.pex.json`](../sim/opamp-characterization/records/20261027-pex-opamp_core.pex.json)
       (issue [#247](https://github.com/2AMLogic/sky130-opamp/issues/247)): 150
@@ -549,7 +551,14 @@ is inside [`sky130-opamp.signoff.json`](sky130-opamp.signoff.json):
   (inventory-derived, re-checked in CI).
 - **Item 7 (post-layout) — `unmet` / `stale_evidence`**: the `klt pex` report
   described above measured the previous layout (GDS `59f900e1…`), and the
-  manifest pins the rebuilt one. It has not been re-run (#569).
+  manifest pins the re-routed one (`76ee614f…`, #573). It has not been
+  re-run: on 2026-12-25 the batch fleet refused every launch, both of the
+  #569 attempt (08:52–11:09 UTC) and of the #573 attempt on the re-routed
+  GDS (18:58–20:08 UTC), with `batch_no_capacity` (0–96 vCPU running
+  against 256–992 vCPU "in flight" under `BATCH_MAX_VCPU=224`, 2am#9936).
+  The #573 run extracted the netlist but its schematic-side measurement
+  never got a runner, and `klt pex` exited 1 when its 4200 s measurement
+  cap expired. No grid was run locally.
 - **Item 5 (corner verification) — `unmet` / `check_failed`**, cited on nine
   `klt sim` envelopes that grade the ratified rows themselves.
   `detail.failed_rows` names `output_swing`, `quiescent_power` and
@@ -595,11 +604,12 @@ full-core signoff or ratification):
 - Item 6 (Monte Carlo): measured offset data exists against a proposed
   (DR-009), OPEN target, and does not meet it; the remaining gate is a
   `klt yield` report and citation — see the per-item rationale above.
-- Item 7 (post-layout): re-run `klt pex` on the rebuilt layout and re-cite it.
-  The figures and attribution split above describe the previous layout.
+- Item 7 (post-layout): re-run `klt pex` on the re-routed layout and re-cite
+  it. The figures and attribution split above describe the previous layout.
 - Items 2, 3, 4 and 11 are cited on the assembled core; the open gaps
-  there are item 3's partial coverage and `capm.10` violations, and the
-  ungraded p-substrate tie.
+  there are item 3's partial coverage (klt's deck leaves 10 `capm` rules
+  unchecked; the PDK's KLayout decks report no `capm` violation since #573)
+  and the ungraded p-substrate tie.
 
 As evidence lands, the manifest's `evidence` map grows one item at a
 time — every citation must pin the `content_hash` of the artifact it
