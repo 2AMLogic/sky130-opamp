@@ -95,7 +95,7 @@
     },
     "9": {
       "file": "manifests/envelopes/item9.attest.json",
-      "content_hash": "sha256:ea0d91b55a73e35b9030f97d4784975437c3562a5a8516827a0ea50899bbc0f8"
+      "content_hash": "sha256:461debc78ee33399ac156767176f5f0e87b56a1a0a63f9735c9333427c90091d"
     },
     "10": {
       "file": "manifests/envelopes/item10.attest.json",

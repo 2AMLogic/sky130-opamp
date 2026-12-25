@@ -351,7 +351,9 @@ identified there.
       pins the inventory's bytes and every inventoried file's hash and runs
       the declared PDK-free checks), never on a hand-written one. Item 9's
       cold start is the PDK-free harness unit tests; the full ngspice
-      sweeps stay documented in each bench README. CI re-runs `klt signoff
+      sweeps stay documented in each bench README, which item 9 does not
+      hash (DR-014, issue
+      [#552](https://github.com/2AMLogic/sky130-opamp/issues/552)). CI re-runs `klt signoff
       --attest N --inventory ... --check <envelope>` per envelope (exit 3 =
       drift): edit an inventoried file and regenerate the envelope in the
       same PR. The klt pin moved to 0.10.9 (from 0.8.0, where `--attest` first
