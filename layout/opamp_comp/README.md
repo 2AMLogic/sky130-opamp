@@ -17,8 +17,8 @@ spec or target changed, so no new PVT campaign was run.
 **Status: the PDK's Magic `drc(full)`, netgen, klt extraction and LVS pass;
 klt DRC is `clean_partial` (0 violations, 10 `capm` rules unchecked).** The
 PDK's KLayout decks report no `capm` violation on this cell
-(`capm-drc/capm-drc.json`); the assembled `opamp_core` does have `capm.10`
-findings (`opamp_core/README.md`). Rebuilt on klt 0.10.9 (issue #569); the
+(`capm-drc/capm-drc.json`); the assembled `opamp_core` reports none either
+since its `vdd` re-route (#573). Rebuilt on klt 0.10.9 (issue #569); the
 resistor-head failure described under "Magic DRC blocker" below is resolved.
 
 ## Result

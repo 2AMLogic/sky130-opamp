@@ -85,17 +85,22 @@ identified there.
       compound set `erc.json` + `lvs.json` (`klt erc` on
       [`erc-spec.json`](../layout/opamp_core/erc-spec.json)). Verdicts come
       from `klt signoff`; nothing is hand-marked. The stream is the klt 0.10.9
-      rebuild (#569). What each verdict does and does not say:
+      rebuild (#569), re-routed for #573. What each verdict does and does
+      not say:
       - **Item 3 is `unmet` / `partial_coverage`** (it was `met` on the klt
         0.7.0 stream). `drc.json` is `clean_partial`: 0 violations, and
         `coverage.skipped` holds one entry, `drc.unmodeled_family:["capm"]`,
         10 MiM-cap rules klt's deck does not transcribe. The PDK's own KLayout
-        deck covers them in
-        [`capm-drc.json`](../layout/opamp_core/capm-drc/capm-drc.json) and
-        reports **3 `capm.10` violations**, so the item is not clean under
-        another deck either. Magic `drc(full)` passes
+        decks cover them in
+        [`capm-drc.json`](../layout/opamp_core/capm-drc/capm-drc.json) and,
+        since the `vdd` re-route of #573, report **0 `capm` violations** (the
+        stream before it had 3 `capm.10`). That closes the violation, not the
+        coverage gap: the item stays `unmet` because klt's own deck does not
+        check the family. Magic `drc(full)` passes
         (`magic-signoff/magic.json`, `drc_total` 0); it does not check
-        `capm.10`. The deck holes `layout/README.md` names otherwise stand.
+        `capm.10`. The deck holes `layout/README.md` names otherwise stand,
+        and the KLayout deck's `licon.7` (2) and `m3.3ab` (1) findings are
+        recorded, not adjudicated.
       - **Item 4**: `power_connectivity.status` is `unchecked` (the
         `subckt-call` reference carries its own supply pins, so they take
         part in the ordinary compare) and `body_verification.status` is
@@ -538,7 +543,8 @@ is inside [`sky130-opamp.signoff.json`](sky130-opamp.signoff.json):
   described above, with the caveats there (the p-substrate tie is disclosed,
   not graded).
 - **Item 3 (DRC) — `unmet` / `partial_coverage`**: `capm` rules unchecked by
-  klt, and `capm.10` violated under the PDK's KLayout deck.
+  klt. The PDK's KLayout decks report no `capm` violation since the `vdd`
+  re-route (#573); they reported 3 `capm.10` before it.
 - **Items 9 and 10** — `met` on the `--attest` envelopes described above
   (inventory-derived, re-checked in CI).
 - **Item 7 (post-layout) — `unmet` / `stale_evidence`**: the `klt pex` report

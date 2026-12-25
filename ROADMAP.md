@@ -11,7 +11,7 @@ The deliverable in reach is T1 (sim-validated): all 11 items of the committed
 row to get there ([`CLAUDE.md`](CLAUDE.md)). The tracker is #3.
 
 Status as of 2026-12-23, `main` @ `18555ca5`; the layout rows and items
-2, 3, 4, 7 and 11 as of 2026-12-25 (#569).
+2, 3, 4, 7 and 11 as of 2026-12-25 (#569, #573).
 
 This file orders the work. [`WORK_PLAN.md`](WORK_PLAN.md) is the generated
 view of the tracker's labels;
@@ -77,13 +77,14 @@ extent (161.5 µm × 60.56 µm = 9780.44 µm², pin stubs included, the conventi
 DR-021 proposes). Both rows stay OPEN.
 
 **Layout caveat.** `opamp_core` passes the PDK's Magic `drc(full)` and netgen
-since its klt 0.10.9 rebuild (#569). It is not foundry-DRC-clean: the PDK's
-KLayout deck, with front-end checks on, reports 3 `capm.10` violations (a met1
-route passes under the MiM capacitor). Neither Magic nor klt checks that rule.
-The previous stream had the same 3
-([`layout/opamp_core/README.md`](layout/opamp_core/README.md)). Item 3 stays
-unmet until klt checks the `capm` family or a decision is made on it; fixing
-`capm.10` needs a re-route.
+since its klt 0.10.9 rebuild (#569). It is not foundry-DRC-clean: klt's deck
+leaves 10 `capm` rules unchecked, so item 3 stays `unmet` /
+`partial_coverage` until klt checks the `capm` family or a decision is made
+on it. The PDK's KLayout decks, with front-end checks on, report no `capm`
+violation since the `vdd` re-route (#573) cleared the 3 `capm.10` violations
+a met1 route under the MiM capacitor had caused. Neither Magic nor klt
+checks that rule, so `layout/bin/capm-drc.py` is the check
+([`layout/opamp_core/README.md`](layout/opamp_core/README.md)).
 
 ## Now
 

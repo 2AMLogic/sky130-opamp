@@ -7,6 +7,9 @@
     "stay inside their sub-blocks (lvs.internal_nets, not core pins). Boundary pins: vdd vss inn inp out ibias.",
     "rel_vss: 8 um li1 relay overlapping the stage1 vss stub so the vss route drops 8 um clear of the inn pin stack.",
     "inn/inp waypoints steer the routes north out of the crowded west side of stage1.",
+    "vdd legs: the out.vdd -> pin_vdd leg is steered (waypoints_um) north through the out/comp channel",
+    "so no met1 runs under the XCc capm plate; the default backbone ran east at y = -27.27 under it",
+    "and violated capm.10 in the PDK's KLayout deck (issue #573).",
     "Inherits the opamp_comp Magic drc(full) resistor-head failure (layout/opamp_comp/README.md)."
   ],
   "pdk": {
@@ -763,6 +766,28 @@
         {
           "block": "pin_vdd",
           "port": "CONN"
+        }
+      ],
+      "legs": [
+        {
+          "from_pin": {
+            "block": "out",
+            "port": "vdd"
+          },
+          "to_pin": {
+            "block": "pin_vdd",
+            "port": "CONN"
+          },
+          "waypoints_um": [
+            [
+              84.5,
+              -27.27
+            ],
+            [
+              84.5,
+              10.21
+            ]
+          ]
         }
       ]
     },
