@@ -66,7 +66,7 @@
         "role": "testbench",
         "path": "sim/offset-capability/README.md",
         "passed": true,
-        "content_hash": "sha256:3003c3fc6066ed95450f5695d1b6f700f54058ca13efb0e4ed91fee364c04568"
+        "content_hash": "sha256:e1951ef65e310839edfb5f14fccc845b819cae3eb721759808b90e6d7bf6b81b"
       },
       {
         "check": "present",
