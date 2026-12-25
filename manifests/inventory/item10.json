@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kind": "t1-attestation-inventory",
   "t1_item": 10,
-  "description": "T1 item 10 (Repo hygiene) for sky130-opamp: README, LICENSE, agent instructions, the three CI workflows, and the simulator-free CI gates those workflows run. Only commands that pass without the PDK or xschem are listed, because a --check re-run happens on a runner that has neither (see spec/decision-records/DR-014-t1-attestation-inventories.md).",
+  "description": "T1 item 10 (Repo hygiene) for sky130-opamp: README, LICENSE, agent instructions, the three CI workflows, the three bench READMEs (presence only), and the simulator-free CI gates those workflows run. Only commands that pass without the PDK or xschem are listed, because a --check re-run happens on a runner that has neither (see spec/decision-records/DR-014-t1-attestation-inventories.md).",
   "hygiene": [
     "README.md",
     "LICENSE",
@@ -10,7 +10,10 @@
     ".gitignore",
     ".github/workflows/design-sources.yml",
     ".github/workflows/signoff.yml",
-    ".github/workflows/tests.yml"
+    ".github/workflows/tests.yml",
+    {"path": "sim/gm-id-characterization/README.md", "attest": "presence"},
+    {"path": "sim/opamp-characterization/README.md", "attest": "presence"},
+    {"path": "sim/offset-capability/README.md", "attest": "presence"}
   ],
   "checks": [
     {"name": "sizing_check validate", "argv": ["python3", "design/bin/sizing_check.py", "validate"]},
