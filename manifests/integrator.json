@@ -11,7 +11,7 @@
   "area_note": "KLayout bounding box of opamp_core in layout/opamp_core/opamp_core.gds across all layers, 161.5 × 60.56 µm, pin stubs included (evaluated @ a9c3299d, 2026-12-07)",
   "maturity": {
     "tier": null,
-    "t1_met": 8,
+    "t1_met": 7,
     "t1_total": 11,
     "source": "manifests/sky130-opamp.signoff.json"
   },

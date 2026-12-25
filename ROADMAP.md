@@ -22,9 +22,11 @@ per-row one in [`spec/target-spec.md`](spec/target-spec.md).
 
 ## Where it stands
 
-The committed `klt signoff` record (klt 0.10.9) grades **8 of 11 T1 items
+The committed `klt signoff` record (klt 0.10.9) grades **7 of 11 T1 items
 met**, tier `null`. It was 9 of 11 until #569: **item 3 (DRC) moved from met
-to unmet** because klt 0.10.9 reports the MiM-cap rules it does not check.
+to unmet** because klt 0.10.9 reports the MiM-cap rules it does not check,
+and **item 7 is unmet (`stale_evidence`)** until `klt pex` is re-run on the
+rebuilt layout.
 
 | T1 item | Status | Evidence |
 |---|---|---|
@@ -33,7 +35,7 @@ to unmet** because klt 0.10.9 reports the MiM-cap rules it does not check.
 | 3 DRC | **unmet, `partial_coverage`** | `layout/opamp_core/drc.json`: `clean_partial`, 0 violations, 10 `capm` rules unchecked |
 | 5 Corner verification vs the ratified spec | **unmet, `check_failed`** | nine `klt sim` envelopes: eight of campaign `20261113-150556-60489db-8101bf` and the dc-swing envelope of `20261223-184343-56ebede1-329804` |
 | 6 Monte Carlo evidence | **unmet, `no_evidence`** | no `klt yield` report is cited |
-| 7 Post-layout verification | met | `klt pex` of `opamp_core`, 150 delta rows |
+| 7 Post-layout verification | **unmet, `stale_evidence`** | the `klt pex` report of 2026-10-27 describes the previous layout |
 | 8 Characterization report | met | `sim/opamp-characterization/records/20261009-103006-566b9a5.characterization.json` |
 | 9 Testbenches, 10 Repo hygiene | met | attested inventories, `manifests/envelopes/item{9,10}.attest.json` |
 
@@ -124,6 +126,8 @@ The work in flight is to land these, not to open more.
   PR #447 keeps `README.md` in the item 10 hash inventory, so this does not
   wait on Now 1. It needs its own owner action: the README correction paired
   with an item 10 re-attestation.
+- **Re-run `klt pex` on the rebuilt `opamp_core`** and re-cite item 7 (#569).
+  The 2026-12-25 attempt got no fleet capacity.
 - **Clear the `capm.10` violations in `opamp_core`** by routing met1 clear of
   the MiM capacitor, then regenerate the layout evidence. No issue is filed
   for this yet.

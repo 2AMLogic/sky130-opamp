@@ -113,7 +113,9 @@ identified there.
         `disclosed_undeclared_tie_classes`. The declaration was
         negative-controlled: pointing the tie at `vss` reports
         `erc.missing_tie`.
-    - **Item 7 (post-layout)** cites the `klt pex` report
+    - **Item 7 (post-layout)** is `unmet` / `stale_evidence` since the #569
+      rebuild; the rest of this entry describes the previous layout. It cites
+      the `klt pex` report
       [`20261027-pex-opamp_core.pex.json`](../sim/opamp-characterization/records/20261027-pex-opamp_core.pex.json)
       (issue [#247](https://github.com/2AMLogic/sky130-opamp/issues/247)): 150
       `delta[]` rows (10 measurements x 15 PVT points), all `pass`, run with
@@ -518,7 +520,7 @@ python3 design/bin/check_ci.py                # default gate; includes the above
 
 ## Current verdict
 
-**Not-T1 — T1 items 1, 2, 4, 7, 8, 9, 10 and 11 met (8 of 11)** as of this record. Item 3 moved from
+**Not-T1 — T1 items 1, 2, 4, 8, 9, 10 and 11 met (7 of 11)** as of this record. Items 3 and 7 moved from
 `met` to `unmet` with the klt 0.10.9 layout rebuild (#569). Every item's `reason`
 is inside [`sky130-opamp.signoff.json`](sky130-opamp.signoff.json):
 
@@ -539,8 +541,9 @@ is inside [`sky130-opamp.signoff.json`](sky130-opamp.signoff.json):
   klt, and `capm.10` violated under the PDK's KLayout deck.
 - **Items 9 and 10** — `met` on the `--attest` envelopes described above
   (inventory-derived, re-checked in CI).
-- **Item 7 (post-layout) — `met`** on the `klt pex` report described above,
-  with the extraction-model limits and the device-only attribution split there.
+- **Item 7 (post-layout) — `unmet` / `stale_evidence`**: the `klt pex` report
+  described above measured the previous layout (GDS `59f900e1…`), and the
+  manifest pins the rebuilt one. It has not been re-run (#569).
 - **Item 5 (corner verification) — `unmet` / `check_failed`**, cited on nine
   `klt sim` envelopes that grade the ratified rows themselves.
   `detail.failed_rows` names `output_swing`, `quiescent_power` and
@@ -586,8 +589,8 @@ full-core signoff or ratification):
 - Item 6 (Monte Carlo): measured offset data exists against a proposed
   (DR-009), OPEN target, and does not meet it; the remaining gate is a
   `klt yield` report and citation — see the per-item rationale above.
-- Item 7 (post-layout): cited on the `klt pex` report above (`met`, `body_bias` biased); the
-  attribution split above (device-only leg) stands.
+- Item 7 (post-layout): re-run `klt pex` on the rebuilt layout and re-cite it.
+  The figures and attribution split above describe the previous layout.
 - Items 2, 3, 4 and 11 are cited on the assembled core; the open gaps
   there are item 3's partial coverage and `capm.10` violations, and the
   ungraded p-substrate tie.
