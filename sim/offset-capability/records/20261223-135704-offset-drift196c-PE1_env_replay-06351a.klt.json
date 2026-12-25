@@ -1,0 +1,316 @@
+{
+  "schema_version": 3,
+  "netlist": {
+    "path": "sim/offset-capability/records/dut-drift196/offset_dc.spice",
+    "scope": "repo"
+  },
+  "status": "pass",
+  "corner_count": 1,
+  "passed": 1,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 1,
+    "sim__corner__passed_count": 1,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/home/ubuntu/.local/bin/ngspice",
+    "models_lib": {
+      "path": null,
+      "scope": "external"
+    },
+    "models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+    "netlist_sha256": "0bafe511031853990cbaefa9cb8267ad474be76315b07e7e8dc4f7817ec0d41d",
+    "netlist_closure": [
+      {
+        "path": "sim/offset-capability/records/dut-drift196/offset_dc.spice",
+        "scope": "repo",
+        "sha256": "0bafe511031853990cbaefa9cb8267ad474be76315b07e7e8dc4f7817ec0d41d"
+      },
+      {
+        "path": "sim/offset-capability/records/dut-drift196/opamp_core.spice",
+        "scope": "repo",
+        "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+      }
+    ],
+    "netlist_source": "schematic",
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-d6b67a1bcddc",
+      "bucket": "2am-batch-jobs-221082181346",
+      "region": "us-east-1",
+      "instance_id": "i-065eb0285f2b51164",
+      "instance_type": "m6i.4xlarge",
+      "availability_zone": "us-east-1d",
+      "ami_id": "ami-001472b34c8e75632",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 26,
+      "runner_klt_version": "0.10.0",
+      "client_klt_version": "0.7.0",
+      "runner_compatibility": "mismatch",
+      "runner_compatibility_warning": "the fleet runner ran klt 0.10.0 but the submitting client is 0.7.0; request options the runner does not know may have been ignored -- update the runner image or use a compatible client"
+    },
+    "monte_carlo": {
+      "n": 1,
+      "seed": 20261085,
+      "vary": "mismatch",
+      "family_mismatch": [
+        {
+          "family": "capacitor",
+          "active": null,
+          "note": "mismatch activity for the 'capacitor' family is not independently verified for PDK family 'sky130'; treat any sampled spread for it as unconfirmed."
+        }
+      ]
+    }
+  },
+  "coverage": {
+    "corners_simulated": 1,
+    "measurements_declared": 3,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "measurement:[0,\"tt_mm/1.620V/-40C/mc0\",\"out_hi\"]/observation",
+      "measurement:[0,\"tt_mm/1.620V/-40C/mc0\",\"out_lo\"]/observation",
+      "measurement:[0,\"tt_mm/1.620V/-40C/mc0\",\"vos_inp\"]/observation"
+    ],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "measurement:[0,\"tt_mm/1.620V/-40C/mc0\",\"out_hi\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt_mm/1.620V/-40C/mc0\",\"out_lo\"]/limits",
+        "reason": "characterization_without_limits"
+      },
+      {
+        "id": "measurement:[0,\"tt_mm/1.620V/-40C/mc0\",\"vos_inp\"]/limits",
+        "reason": "characterization_without_limits"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
+  },
+  "provenance": {
+    "klt_version": "0.7.0",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "search root: ~/.ciel",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "deck": {
+      "name": "sky130.lib.spice",
+      "content_hash": "sha256:17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:0bafe511031853990cbaefa9cb8267ad474be76315b07e7e8dc4f7817ec0d41d",
+      "role": "netlist"
+    }
+  },
+  "measurements": [
+    {
+      "name": "vos_inp",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt_mm/1.620V/-40C/mc0",
+        "value": 0.895787,
+        "margin": null
+      },
+      "monte_carlo": {
+        "n": 1,
+        "errored": 0,
+        "inconclusive": 0,
+        "mean": 0.895787,
+        "stddev": null,
+        "min": 0.895787,
+        "max": 0.895787,
+        "quantiles": {
+          "p5": 0.895787,
+          "p50": 0.895787,
+          "p95": 0.895787
+        },
+        "sigma_window": null,
+        "by_corner": [
+          {
+            "corner_id": "tt_mm/1.620V/-40C",
+            "n": 1,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 0.895787,
+            "stddev": null,
+            "min": 0.895787,
+            "max": 0.895787,
+            "quantiles": {
+              "p5": 0.895787,
+              "p50": 0.895787,
+              "p95": 0.895787
+            },
+            "sigma_window": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "out_lo",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt_mm/1.620V/-40C/mc0",
+        "value": 1.38809e-08,
+        "margin": null
+      },
+      "monte_carlo": {
+        "n": 1,
+        "errored": 0,
+        "inconclusive": 0,
+        "mean": 1.38809e-08,
+        "stddev": null,
+        "min": 1.38809e-08,
+        "max": 1.38809e-08,
+        "quantiles": {
+          "p5": 1.38809e-08,
+          "p50": 1.38809e-08,
+          "p95": 1.38809e-08
+        },
+        "sigma_window": null,
+        "by_corner": [
+          {
+            "corner_id": "tt_mm/1.620V/-40C",
+            "n": 1,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 1.38809e-08,
+            "stddev": null,
+            "min": 1.38809e-08,
+            "max": 1.38809e-08,
+            "quantiles": {
+              "p5": 1.38809e-08,
+              "p50": 1.38809e-08,
+              "p95": 1.38809e-08
+            },
+            "sigma_window": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "out_hi",
+      "unit": "V",
+      "limits": null,
+      "status": "pass",
+      "worst_case": {
+        "corner_id": "tt_mm/1.620V/-40C/mc0",
+        "value": 1.60584,
+        "margin": null
+      },
+      "monte_carlo": {
+        "n": 1,
+        "errored": 0,
+        "inconclusive": 0,
+        "mean": 1.60584,
+        "stddev": null,
+        "min": 1.60584,
+        "max": 1.60584,
+        "quantiles": {
+          "p5": 1.60584,
+          "p50": 1.60584,
+          "p95": 1.60584
+        },
+        "sigma_window": null,
+        "by_corner": [
+          {
+            "corner_id": "tt_mm/1.620V/-40C",
+            "n": 1,
+            "errored": 0,
+            "inconclusive": 0,
+            "mean": 1.60584,
+            "stddev": null,
+            "min": 1.60584,
+            "max": 1.60584,
+            "quantiles": {
+              "p5": 1.60584,
+              "p50": 1.60584,
+              "p95": 1.60584
+            },
+            "sigma_window": null
+          }
+        ]
+      }
+    }
+  ],
+  "corners": [
+    {
+      "corner_id": "tt_mm/1.620V/-40C/mc0",
+      "process": "tt_mm",
+      "supply_v": {
+        "vdd": 1.62
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 14.064,
+      "peak_rss_bytes": 380612608,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [
+        {
+          "name": "vos_inp",
+          "value": 0.895787,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_lo",
+          "value": 1.38809e-08,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        },
+        {
+          "name": "out_hi",
+          "value": 1.60584,
+          "unit": "V",
+          "status": "pass",
+          "margin": null
+        }
+      ],
+      "diagnostics": [],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 1498631954,
+        "process_seed": 1282563354,
+        "mismatch_seed": 1100039409
+      }
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import csv
 import json
 import shutil
 import tempfile
@@ -156,6 +157,40 @@ class FixtureTests(unittest.TestCase):
         self.assertTrue(any("cannot recompute" in e for e in sf.check(self.tmp)))
 
 
+class MarkedRecordIdTests(unittest.TestCase):
+    """Issue #510: `git_sha` marks a revision that was unpushed or dirty when
+    stamped (`<rev>-unpushed[-dirty]`), so a record id carries the marks between
+    its revision and its token; the id grammar must read the whole id."""
+
+    MARKED = f"{RID}-unpushed-dirty-beef01"
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        rec = self.tmp / sf.OPAMP_RECORDS
+        rec.mkdir(parents=True)
+        (rec / f"{self.MARKED}-ac.csv").write_text(CSV)
+        (rec / f"{self.MARKED}.json").write_text("{}")
+        (self.tmp / "spec").mkdir()
+        (self.tmp / "manifests").mkdir()
+        (self.tmp / sf.SPEC).write_text(SPEC.replace(RID, self.MARKED), encoding="utf-8")
+        (self.tmp / sf.MAPPING).write_text(json.dumps(MAPPING).replace(RID, self.MARKED), encoding="utf-8")
+
+    def test_marked_id_is_read_whole(self):
+        for rid in (self.MARKED, f"{RID}-unpushed-beef01", f"{RID}-dirty-beef01", f"{RID}-beef01", RID):
+            with self.subTest(rid=rid):
+                self.assertEqual(sf.ID_RE.findall(f"record `{rid}` and {rid}-ac.csv"), [rid] * 2)
+
+    def test_marked_record_cited_as_a_figure_passes(self):
+        self.assertEqual(sf.check(self.tmp), [])
+
+    def test_marked_campaign_variant_resolves(self):
+        rec = self.tmp / sf.OPAMP_RECORDS
+        (rec / f"{self.MARKED}.json").rename(rec / f"{self.MARKED}-psrr-noise.json")
+        self.assertEqual(sf.resolve_record(self.tmp, self.MARKED),
+                         (rec / f"{self.MARKED}-psrr-noise.json", None))
+
+
 class SupplyBindingTests(unittest.TestCase):
     """Binding supply (issue #172). Fixture: power-like max with two supplies at ff/125."""
     PSPEC = SPEC.replace("| Other row |", f"| Quiescent power | superseded sizing **131.92 µW @ FF / 125 °C / 1.98 V** `{RID}` |\n| Other row |")
@@ -251,6 +286,44 @@ class SupplyBindingTests(unittest.TestCase):
                      printed=["131.92 µW @ FF / 125 °C / 1.62 V"])
         self.write_rows()
         self.assertTrue(any("claimed" in e for e in sf.check(self.tmp)))
+
+    def test_binding_accepts_the_corner_and_temp_spellings_the_matrix_accepts(self):
+        """Issue #490: matrix coverage keys a stripped corner and a six-decimal
+        temperature (point_identity); the binding row must compare the same way."""
+        for spelling in (" ff ,125.0,1.98", "ff,125.0000001,1.98"):
+            self.write_rows([r.replace("ff,125.0,1.98", spelling) for r in self.rows])
+            self.assertEqual(sf.check(self.tmp), [], spelling)
+
+    def test_supply_mismatch_detail_selected_under_equivalent_spelling(self):
+        self.write_rows([r.replace("ff,125.0,1.98", " ff ,125.0000001,1.98") for r in self.rows])
+        self.write_spec(self.PSPEC.replace("1.98 V", "1.62 V"))
+        self.set_map(at={"corner": "ff", "temp_c": 125, "supply_v": 1.62},
+                     printed=["131.92 µW @ FF / 125 °C / 1.62 V"])
+        errs = [e for e in sf.check(self.tmp) if "binding" in e]
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn("measured supply 1.98 V != claimed supply 1.62 V", errs[0])
+
+    def test_unusable_authored_point_reports_errors_for_both_figures(self):
+        self.write_rows([r.replace("61.6392", "60.0") for r in self.rows])
+        mapping = json.loads((self.tmp / sf.MAPPING).read_text())
+        power = mapping["figures"][0]
+        mapping["figures"].append(MAPPING["figures"][0])
+        for corner, temp, reason in ((" ", 125, "empty corner"),
+                                     ("ff", "NaN", "nonfinite value"),
+                                     ("ff", "Infinity", "nonfinite value")):
+            with self.subTest(corner=corner, temp=temp):
+                power["at"].update(corner=corner, temp_c=temp)
+                self.write_map(mapping)
+                errs = sf.check(self.tmp)
+                self.assertTrue(any(e.startswith("Quiescent power: invalid mapping at")
+                                    and reason in e for e in errs), errs)
+                self.assertTrue(any(e.startswith("Open-loop DC gain: recomputed min gain_dc_db")
+                                    for e in errs), errs)
+
+    def test_unusable_identity_on_the_tied_row_is_a_mismatch_not_a_crash(self):
+        self.write_rows([r.replace("ff,125.0,1.98", ",125.0,1.98") for r in self.rows])
+        errs = [e for e in sf.check(self.tmp) if "binding corner is" in e]
+        self.assertEqual(len(errs), 1, errs)
 
 
 class MatrixTests(FixtureTests):
@@ -684,6 +757,25 @@ class CommittedTests(unittest.TestCase):
     def test_committed_spec_agrees_with_records(self):
         self.assertEqual(sf.check(_paths.REPO), [])
 
+    def test_cmrr_1hz_only_regression_changes_minimum_and_binding(self):
+        mapping = json.loads((_paths.REPO / sf.MAPPING).read_text(encoding="utf-8"))
+        for bias in ("mid", "window"):
+            with self.subTest(bias=bias):
+                fig, = (f for f in mapping["figures"]
+                        if f["csv"] == "cmrr" and f["where"]["cm_point"] == bias)
+                record = _paths.RECORDS / f"{fig['record']}-cmrr.csv"
+                with record.open(newline="", encoding="utf-8") as f:
+                    rows = list(csv.DictReader(f))
+                point, = (row for row in rows if row["cm_point"] == bias
+                          and row["corner"] == "tt" and float(row["temp_c"]) == 27
+                          and float(row["vdd_v"]) == 1.8)
+                point["cmrr_1hz_db"] = "49"
+                point["acm_1hz_db"] = str(float(point["adm_1hz_db"]) - 49)
+                minimum, tied, count = sf.worst(fig, rows)
+                self.assertEqual(count, 45)
+                self.assertEqual(minimum, 49)
+                self.assertEqual(tied, [point])
+
     def test_committed_scopes_are_explicit(self):
         m = json.loads((_paths.REPO / sf.MAPPING).read_text(encoding="utf-8"))
         allf = m["figures"] + m["campaign_figures"]
@@ -691,17 +783,47 @@ class CommittedTests(unittest.TestCase):
         # Offset evidence has no canonical campaign: it must stay explicitly historical.
         self.assertTrue(all(f["scope"] == "historical" and f.get("legacy_unverified")
                             for f in m["campaign_figures"]))
-        # Deterministic current claims cite the DR-013 canonical records, the
-        # issue-#110 independent-supply (cartesian) campaign, or the issue-#282
-        # PSRR re-run -- all on the same canonical DUT snapshot.
+        # Deterministic current claims cite the DR-013 paired records, the
+        # issue #110 independent-supply campaigns, or the issue #282 PSRR
+        # re-run, all on the same canonical DUT snapshot.
         for f in m["figures"]:
             if f["scope"] == "current":
                 self.assertIn(f["record"], (
                     "20261011-140526-04489d4-7e5893",  # DR-013 paired ac/tran-sr/dc-swing
                     "20261011-141126-04489d4-b4ac6f",  # DR-013 paired icmr/cmrr/tran-step
                     "20261011-194651-046fe81-86146b",  # issue #110 cartesian fleet campaign
+                    "20261011-200341-046fe81-f7ce78",  # DR-008 45-point CMRR grid
                     "20261114-032827-96d9fbc-288af8",  # issue #282 PSRR+/PSRR- re-run
+                    "20261119-030444-02cc663-b6d61e",  # issue #506 November integrated-noise campaign
                 ))
+
+    def test_integrated_noise_range_is_mapped_and_drift_fails(self):
+        m = json.loads((_paths.REPO / sf.MAPPING).read_text(encoding="utf-8"))
+        noise = {f["reduce"]: f for f in m["figures"] if f.get("key") == "vn_int_100hz_1mhz_uvrms"}
+        self.assertEqual({k: v["expected"] for k, v in noise.items()}, {"min": 62.49, "max": 82.19})
+        spec = _paths.REPO / "spec" / "target-spec.md"
+        text = spec.read_text(encoding="utf-8")
+        self.assertEqual(text.count("**62.49–82.19 µV rms**"), 1)
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        for old in ("62.49", "82.19"):
+            with self.subTest(drifted=old):
+                # Fixture built from symlinks to the committed tree, with only the
+                # spec text substituted: nothing is copied, so the temp dir may sit
+                # inside the checkout without the fixture recursing into itself.
+                root = tmp / old
+                (root / "spec").mkdir(parents=True)
+                for entry in _paths.REPO.iterdir():
+                    if entry.name != "spec":
+                        (root / entry.name).symlink_to(entry)
+                for entry in (_paths.REPO / "spec").iterdir():
+                    if entry.name != "target-spec.md":
+                        (root / "spec" / entry.name).symlink_to(entry)
+                (root / "spec" / "target-spec.md").write_text(
+                    text.replace("**62.49–82.19 µV rms**", f"**{'62.50' if old == '62.49' else '62.49'}–"
+                                 f"{'82.19' if old == '62.49' else '82.20'} µV rms**"), encoding="utf-8")
+                errs = sf.check(root)
+                self.assertTrue(any("noise" in e.lower() for e in errs), errs)
 
 
 if __name__ == "__main__":

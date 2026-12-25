@@ -2,6 +2,21 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-09-30
+
+- **PR #21**: spec: reconcile target-spec.md's six [P] rows against measured PVT data
+- **Issue #20** (closed): spec: reconcile target-spec.md's six [P] performance rows against sim/opamp-characterization measured PVT data
+
+### 2026-09-29
+
+- **PR #41**: refactor: extract shared --check-env tool/PDK report into sim/lib/spice_harness.py
+- **Issue #40** (closed): Extract check_env's duplicated tool/PDK-availability report into sim/lib/spice_harness.py
+
+### 2026-09-28
+
+- **PR #39**: docs: add DR-006 recording the keep-ngspice-default solver-tolerance convention
+- **Issue #38** (closed): ngspice solver-tolerance convention: keep the default (coordination from sg13g2-opamp DR-0005)
+
 ### 2026-09-23
 
 - **PR #37**: docs: record DR-005 declining the 3.3 V I/O-device flavor

@@ -4,12 +4,171 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Archives
 
+- [2026-10](work_log/WORK_LOG_2026-10.md)
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #499**: docs: regrade DR-008 CMRR and clarify post-layout evidence
+- **Issue #498** (closed): DR-008 still says "no layout exists" — stale since layout/opamp_core landed
+
+### 2026-12-24
+
+- **PR #515**: fix(manifests): declare item 5 evidence toolchain per envelope
+- **PR #567**: refactor(sim): drop the unused row_misses() class-AB report helper
+- **Issue #488** (closed): T1 item 9's pin block names a PDK revision and ngspice version no cited item-5 envelope was produced with
+- **Issue #566** (closed): Remove unused row_misses() helper from the class-AB report script
+- **PR #564**: chore(loom): resync installed Loom to v0.20.176
+
+### 2026-12-23
+
+- **PR #562**: docs: correct output-swing low-edge failing-corner count to 11 of 15
+- **Issue #560** (closed): ROADMAP: output-swing low-edge failing-corner count should be 11 of 15, not 12
+- **PR #559**: feat(signoff): grade output swing natively and pin klt 0.10.9
+- **PR #558**: feat(sim): add class-AB fleet evidence and mismatch driver
+- **PR #557**: feat: commit CMRR envelopes graded against DR-008's proposed floor
+- **Issue #358** (closed): T1 item 5: grade the output-swing row with klt sim's slope_band form now that klayout-tools#5518 is closed
+- **PR #555**: feat(offset): add PE1-first drift continuation driver and records
+
+### 2026-12-22
+
+- **PR #553**: chore(loom): resync installed Loom to v0.20.165
+- **PR #547**: docs: record klt 0.10.0 Magic-clean regeneration of both layout cells
+- **Issue #545** (closed): Test the upstream resistor-head fix on opamp_comp and opamp_core
+- **PR #548**: chore(loom): resync installed Loom to v0.20.164
+
+### 2026-12-21
+
+- **PR #544**: fix: promote only declared lvs.pins to Magic ports in signoff
+- **PR #543**: fix: reject stale layout evidence in the regenerated signoff record
+- **PR #537**: docs: refresh the roadmap to 2026-12-21
+- **PR #539**: chore: prune 262 spent entries from the append-only allowlist
+- **Issue #540** (closed): Use the six declared core pins for Magic extraction
+- **Issue #541** (closed): Reject stale GDS evidence when regenerating the T1 verdict
+- **Issue #536** (closed): Remove the 262 spent #298 entries from sim/append-only-allowlist.txt: each is a standing edit/delete exemption for a path that no longer exists
+- **Issue #188** (closed): Auditor: refine worktree-write-confinement for sweep checkpoint writes
+- **PR #304**: Layout: record the measured opamp_core extent and validate its published GDS
+- **Issue #178** (closed): Auditor Capability Request: Python interpreter for simulator-free local validation
+
+### 2026-12-19
+
+- **Issue #367** (closed): Ratification-lane verdict comments are truncated at posting, losing findings
+
+### 2026-12-18
+
+- **PR #528**: Bump Repo Skills 0.27.8 -> 0.29.20
+
+### 2026-12-17
+
+- **PR #531**: refactor: write PVT klt responses and job entries in one function
+- **Issue #530** (closed): Write PVT response envelopes and job records through one function
+
+### 2026-12-16
+
+- **PR #525**: chore(loom): resync installed Loom to v0.20.144
+
+### 2026-12-15
+
+- **PR #516**: feat(spec-figures): map integrated noise range to the November noise CSV
+- **Issue #506** (closed): Map the integrated input-noise range in spec_figures_check
+
+### 2026-12-13
+
+- **PR #520**: chore(loom): resync installed Loom to v0.20.125
+- **PR #522**: docs(sim): record ac-iq bias-current reconciliation and replay tests
+- **Issue #521** (closed): T1 item 5 — reconcile the AC bias-current failures with the quiescent-power reduction
+
+### 2026-12-12
+
+- **PR #477**: docs: qualify the resize fall-slew claim as 12 of 15 paired points
+- **Issue #474** (closed): Correct the all-corners falling-slew improvement claim for the DR-002 resize
+
+### 2026-12-11
+
+- **PR #518**: docs: record both slew-rate misses in roadmap item 5
+- **PR #502**: docs: add the integrated input-noise figure to the noise spec row
+- **Issue #517** (closed): ROADMAP item 5 names only the fall edge for the slew-rate miss; the committed envelope also grades rise fail at SS / -40 C
+- **Issue #503** (closed): Stale README clause: characterization README says no integrated noise figure is in the spec, but row 5 now discloses one
+- **Issue #501** (closed): Add a buyer-comparable total integrated noise figure beside the row-5 noise gap
+
+### 2026-12-10
+
+- **PR #494**: fix: pass GITHUB_TOKEN to volare in the netlist-drift PDK step
+- **Issue #493** (closed): CI flake: Install pinned sky130 PDK hits GitHub rate limit in netlist-drift
+
+### 2026-12-09
+
+- **PR #514**: ci: pin volare==0.20.6 in design-sources netlist-drift
+- **PR #508**: docs: point DR-014 item-10 checks at item10.json and check_ci.py
+- **PR #509**: chore(loom): resync installed Loom to v0.20.112
+- **Issue #513** (closed): netlist-drift: pin volare like the other tools in the job
+- **Issue #345** (closed): DR-014 describes item-10 checks as the tests.yml gates after the move to check_ci.py
+
+### 2026-12-08
+
+- **PR #511**: fix: mark record revisions that were unpushed or dirty when stamped
+- **PR #507**: fix(sim): keep ungraded corners out of floor agrees aggregate
+- **Issue #510** (closed): Campaign record ids embed git revisions that resolve to no commit (22 records, 3 revisions)
+- **Issue #356** (closed): Cross-check 'agrees' aggregate reads False when a corner errors (pvt_sweep.py, psrr_noise_sweep.py)
+
+### 2026-12-07
+
+- **PR #355**: Characterize the sampled noise minimum and keep thermal-floor signoff open
+- **PR #344**: ci: single-source the simulator-free gate in check_ci.py; drop the workflow-parity tests
+- **PR #496**: chore(loom): resync installed Loom to v0.20.103
+- **PR #348**: ci: run append-only check in the merge queue, failing closed on an unresolvable base
+- **Issue #274** (closed): Grade the input-referred white-noise floor on T1 item 5
+- **Issue #342** (closed): Single-source the simulator-free gate: tests.yml calls design/bin/check_ci.py; drop the workflow-comparison tests
+- **Issue #347** (closed): Merge queue: add the merge_group trigger and adapt the PR-metadata gates
+- **Issue #336** (closed): xschem pin migration: migrate sky130-opamp to the fleet 3.4.7
+- **Issue #490** (closed): Use shared corner and temperature normalization for spec figure binding
+- **PR #337**: ci: build fleet-pinned xschem 3.4.7 from source instead of noble apt 3.4.4
+- **PR #491**: fix: key spec figure binding on the shared point identity
+
+### 2026-12-06
+
+- **Issue #415** (closed): check-main-clean.sh exits 3 on the daemon-written .loom/account-ranking.codex (gitignore block predates it)
+
+### 2026-12-05
+
+- **PR #485**: chore(loom): resync installed Loom to v0.20.92
+- **PR #482**: chore(loom): resync installed Loom to v0.20.87
+- **PR #478**: docs: correct the falling slew rate comparison in DR-007
+- **Issue #476** (closed): Correct the all-points fall-SR clause in DR-007 section (b) (same claim as #474)
+
+### 2026-12-04
+
+- **PR #484**: Install Repo Skills 0.27.8
+- **PR #481**: feat: screen AC-coupled output drive at two slew corners
+
+### 2026-12-03
+
+- **PR #470**: chore(loom): resync installed Loom to v0.20.82
+- **Issue #432** (closed): Split the three opt-in diagnostic subsystems out of pvt_sweep.py into sibling modules
+- **PR #468**: refactor: move the tran_step, swing_fixcm and tran_sr_icmr diagnostics into _pvt_* sibling modules
+- **Issue #466** (closed): Skip redundant offset-attribution submissions after non-capacity failures
+- **PR #469**: fix: retry offset attribution chunks only on capacity refusals
+- **Issue #425** (closed): spec_row_grading's klt_vs_python join is supply-blind: multi-supply cartesian campaigns grade against the wrong report unit
+- **PR #463**: fix: key the PVT klt-vs-Python grading join by supply in cartesian campaigns
+- **PR #370**: refactor(sim): key the remaining PVT point joins through sim/lib/point_identity
+- **Issue #369** (closed): Consolidate the remaining six (corner, temp_c, vdd_v) point-key copies in pvt_sweep.py and pex_measure.py onto sim/lib/point_identity.py
+- **PR #403**: fix: normalize PVT report lookups and ICMR coverage checks
+- **Issue #402** (closed): Use shared point identity for PVT report lookups, Cartesian supplies and ICMR row matching
+- **PR #372**: docs: re-ground DR-017's −0% rejection on the exact-bound argument
+- **Issue #353** (closed): DR-017 lower-side rationale cites the superseded DR-002 grid without saying so
+- **PR #455**: fix: fail sizing_check validate on unreproducible populated rows
+- **Issue #454** (closed): Remove the silent skip for unreproducible DR-002 sizing rows
+
 ### 2026-12-02
 
+- **PR #452**: fix: reject unsupported flags on dut_identity current-offset
+- **Issue #394** (closed): Drop the two ignored options from the current-offset DUT check
+- **PR #451**: refactor: extract the sizing probe and campaign summary
+- **Issue #449** (closed): Split the operating-point probe and post-campaign summary subsystems out of sim/offset-capability/bin/sizing_feasibility.py
+- **PR #448**: refactor: extract paired-stats math from offset_drift.py
+- **Issue #444** (closed): Split the pure-math paired-statistics subsystem out of sim/offset-capability/bin/offset_drift.py
 - **PR #439**: refactor: extract GDS import and extraction-verify helpers from compose-cell.py
 - **Issue #438** (closed): Split GDS import helpers and extraction verification out of layout/bin/compose-cell.py
 
@@ -167,229 +326,3 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **PR #248**: feat(sim): cite klt pex run on the opamp_core layout for T1 item 7
 - **Issue #247** (closed): T1 item 7 (post-layout verification): klt pex of opamp_core against the ratified rows
 
-### 2026-10-25
-
-- **PR #244**: feat: attest T1 items 9 and 10 with klt 0.8.0 envelopes
-- **Issue #223** (closed): T1 items 9/10: produce attestation envelopes once a klt release has --attest (phase B of #221)
-
-### 2026-10-23
-
-- **PR #241**: feat(sim): store new evidence bytes in the artifact store, commit manifests
-- **Issue #240** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-
-### 2026-10-20
-
-- **PR #234**: chore: remove unreferenced constants and dead alias in sim scripts
-- **Issue #233** (closed): Remove unreferenced constants and dead alias in sim scripts (two look like enforced tolerances)
-
-### 2026-10-17
-
-- **PR #231**: feat(manifests): cite opamp_core extract/DRC/LVS/ERC evidence for T1 items 2, 3, 4, 11
-- **PR #229**: refactor: reuse attribution.logical_lines in sizing_feasibility
-- **PR #228**: refactor(layout): probe-passives uses shared run_klt
-- **PR #225**: feat(layout): assemble opamp_core from the four verified sub-blocks
-- **PR #224**: spec: add T1 item 9/10 attestation inventories and DR-014 wait-for-release record
-- **Issue #222** (closed): Cite the assembled core for T1 items 2, 3, 4 and 11 (DRC/LVS/ERC)
-- **Issue #227** (closed): Consolidate probe-passives.py's duplicate run_klt/check_toolchain into layout/bin/_klt_common.py
-- **Issue #226** (closed): Consolidate duplicated SPICE logical_lines helpers (6 copies, 2 identical)
-- **Issue #221** (closed): Cite T1 items 9 and 10 with artifact-anchored inventories (klt signoff --attest)
-- **Issue #220** (closed): Assemble the full opamp_core layout from the four verified sub-blocks (T1 item 2)
-
-### 2026-10-14
-
-- **Issue #35** (closed): README: embed the fleet burndown chart (one line)
-
-### 2026-10-13
-
-- **PR #216**: tests: unit tests for psrr_noise_sweep.py
-- **Issue #68** (closed): tests: add simulator-free unit tests for psrr_noise_sweep.py
-- **PR #93**: ratification: install ee-key and market-key reviewer trees; fix stale DR Status lines (#49)
-- **Issue #49** (closed): Install ratification/ee-key and ratification/market-key reviewer trees (product#151)
-
-### 2026-10-12
-
-- **PR #212**: Enable committed sub-block composition and explicit internal LVS nets
-- **Issue #210** (closed): Enable committed sub-block composition and explicit internal LVS nets
-- **PR #209**: Lay out the canonical output stage XM6/XM7 as opamp_out sub-block
-- **PR #207**: Lay out the canonical bias/tail mirror XMB1/XM5 as a verified sub-block (#204)
-- **PR #206**: grid_check: reject missing/empty required dimensions (#205)
-- **PR #202**: Sink bias-margin study: ic075 screen, 15-point expansion, mismatch probe (#197)
-- **Issue #208** (closed): Lay out the canonical XM6/XM7 output stage as a verified sub-block
-- **Issue #203** (closed): Auditor guard review: preserve installed Loom file ownership
-- **Issue #27** (closed): layout: provide klt erc power-delivery evidence (T1 item 11) once layout exists
-- **Issue #204** (closed): Lay out the canonical bias and tail mirror as a verified sub-block
-- **Issue #205** (closed): Reject missing and empty required dimensions in the manufacturing-grid gate
-- **Issue #197** (closed): Screen lower-overhead signal-dependent sink bias on the current DUT
-- **Issue #46** (closed): T1 item 2, first increment: bring up the layout flow and lay out the first-stage matched groups (input pair and PMOS mirror), DRC clean and LVS matched
-
-### 2026-10-11
-
-- **PR #200**: Measure paired offset drift before prototyping foreground trim (partial: 1 of 4 conditions)
-
-- **PR #198**: Reject malformed MOS geometry before manufacturing-grid arithmetic
-- **PR #195**: Offset technique study: trim, chopping, auto-zero, consumer-side (#147)
-- **PR #194**: sim+spec: independent-supply cartesian PVT baseline campaigns and section-2 coverage figures (#110)
-- **PR #193**: Measure input-range contribution to the falling slew gap (tran_sr_icmr)
-- **PR #192**: layout: PMOS mirror XM3/XM4 and seven-pin LVS signoff in opamp_stage1 (#121)
-- **Issue #190** (closed): Reject malformed MOS geometry before manufacturing-grid arithmetic
-- **Issue #189** (closed): Auditor: retain stash-scope:create-redirect guard
-- **Issue #185** (closed): Measure input-range contribution to the falling slew gap
-- **Issue #147** (closed): Offset closure: scoped technique study (trim / chopping / auto-zero) after sizing was found insufficient
-- **Issue #121** (closed): Extend opamp_stage1 with the grid-legal PMOS mirror and seven-pin LVS signoff
-- **Issue #110** (closed): sim: evaluate independent supply extremes across the PVT process grid
-- **Issue #50** (closed): Sizing on the 0.005 um grid: M3/M4/M6 (W=4.634) and MB1/M5/M7 (W=7.819) cannot be drawn DRC-clean; decide grid-legal widths, then lay out the PMOS mirror into layout/opamp_stage1
-- **PR #187**: Bind spec section 2 figures to DUT scope and identity (#186)
-- **PR #184**: DR-013: grid-legal canonical MOS widths (4.635/7.820 um) with fleet PVT evidence (#120)
-- **PR #183**: Fixed-input-common-mode output-swing diagnostic and 5x3 fleet attribution record
-- **PR #182**: fix: refuse multi-unit local ngspice grids on the batch backend in pvt_sweep
-- **PR #180**: fix: reject non-object JSON reports at the klt_sim boundary
-- **PR #177**: Keep generic signoff evidence paths inside the checkout
-- **PR #174**: spec figures: verify the supply attributed to binding extrema
-- **Issue #186** (closed): Verify current-design DUT provenance for spec figure citations
-- **Issue #181** (closed): Diagnose output-stage swing limits at fixed input common-mode
-- **Issue #179** (closed): Reject non-object JSON reports at the shared klt simulation boundary
-- **Issue #176** (closed): Keep generic signoff evidence paths inside the checkout
-- **Issue #175** (closed): Auditor: preserve unresolved recursive deletion protection
-- **Issue #172** (closed): spec figures: verify the supply attributed to binding extrema
-- **Issue #171** (closed): Auditor guard review: keep stash-scope:create-redirect flagged
-- **Issue #170** (closed): Auditor guard review: keep worktree-write-confinement-unresolved-var flagged
-- **Issue #169** (closed): Auditor guard review: keep gh-api-rawfield-body-literal-at flagged
-- **Issue #163** (closed): pvt_sweep: refuse a multi-unit local ngspice grid when the backend is batch
-- **Issue #120** (closed): Select and verify grid-legal canonical widths for the DR-007 mirror and output groups
-- **Issue #47** (closed): T1 item 5: evaluate the two structural fixes DR-007 names for the falling slew-rate gap and draft the superseding topology record
-
-
-### 2026-10-11
-
-- **PR #168**: Layout: routed Rz/Cc compensation block with passive LVS verification (#167)
-- **Issue #167** (closed): Layout: build a routed Rz/Cc compensation block with passive LVS verification
-
-### 2026-10-10
-
-- **PR #166**: Signal-dependent output sink candidate and proposed topology comparison (DR-012)
-- **PR #165**: Test tail_clamp_sizing.py against committed netlists (#164)
-- **PR #162**: Key variant comparison by (corner, temp_c, vdd_v)
-- **PR #160**: Detect uncommitted evidence edits in the local append-only gate
-- **Issue #79** (closed): Evaluate a signal-dependent output sink and draft the topology comparison decision
-- **Issue #164** (closed): tests: add simulator-free unit tests for tail_clamp_sizing.py
-- **Issue #150** (closed): Auditor: retain shared-worktree stash restriction
-- **Issue #161** (closed): Preserve supply voltage in variant comparison identity
-- **Issue #158** (closed): Detect uncommitted evidence edits in the local append-only gate
-- **PR #157**: Reject malformed manifest entries in the generic evidence freshness gate
-- **PR #156**: Tail-clamp candidate for the fall-slew gap: measured negative result (#78)
-- **PR #154**: Extract generic-evidence artifact hash gate into a tested local checker (#152)
-- **PR #153**: Bind PSRR/noise campaigns and validation runs to an immutable DUT snapshot
-- **PR #148**: pvt_sweep: bind historical AC cross-checks to matching DUT and supply points
-- **PR #146**: offset: matched-group sizing feasibility for the proposed offset allocation (#144)
-- **PR #145**: layout: unit-test probe-passives.py (#142)
-- **PR #141**: docs: reconcile signoff guide with partial layout, measured offset and klt 0.7.0 pin
-- **PR #140**: Restore grid_check in local CI runner; detect workflow omissions
-- **PR #139**: docs: restore CMRR in issue #53 README section and add 1 MHz erratum
-- **PR #136**: Add fleet execution for AC, slew and swing characterization with selectable netlists
-- **PR #135**: Grid-legal compensation resistor (XRz L=9.765) and passive realizability probes
-- **PR #134**: Identify sizing_check as historical DR-002 replay
-- **Issue #155** (closed): Reject malformed manifest entries in the standalone artifact freshness gate
-- **Issue #152** (closed): Expose generic-evidence artifact freshness as a tested local checker
-- **Issue #151** (closed): Bind PSRR/noise campaigns and validation runs to an immutable DUT snapshot
-- **Issue #149** (closed): Auditor: guard worktree-write-confinement rejects scoped sweep checkpoint writes
-- **Issue #144** (closed): Quantify matched-group sizing feasibility for the proposed offset allocation
-- **Issue #143** (closed): Bind historical AC cross-checks to matching DUT and supply points
-- **Issue #142** (closed): layout: unit-test probe-passives.py and de-duplicate its klt/Magic helpers
-- **Issue #138** (closed): Reconcile current signoff prerequisites with partial layout and measured offset
-- **Issue #137** (closed): Restore passive-grid checking and detect workflow omissions in the local CI runner
-- **Issue #132** (closed): Identify sizing_check widths and corners as historical DR-002 replay
-- **Issue #131** (closed): Verify grid-legal compensation resistor geometry and passive realizability
-- **Issue #130** (closed): Auditor guard review: worktree-write-confinement
-- **Issue #78** (closed): Characterize a tail clamp or degeneration candidate for the falling slew gap
-- **Issue #77** (closed): Add fleet execution for AC, slew and swing characterization with selectable netlists
-- **Issue #71** (closed): sim/opamp-characterization: README issue-#53 section has 'CMRR' replaced by a record id; record 566b9a5 overstates 1 MHz CMRR flatness
-
-- **PR #129**: test: assert klt version pin is identical across signoff workflow and manifest
-- **PR #128**: tests: unit tests for layout/bin/_klt_common.run_klt
-- **PR #125**: fix(integrator_check): resolve artifact paths, reject partial-layout aliases
-- **PR #124**: fix(netlist_check): parameter-specific derived-parameter tolerances
-- **PR #123**: ci: run layout flow unit tests in the unit-tests job
-- **Issue #127** (closed): tests: assert the klt version pin is identical across the signoff workflow and manifest
-- **Issue #126** (closed): tests: add simulator-free unit tests for layout/bin/_klt_common.run_klt
-- **Issue #116** (closed): Reject aliased partial-layout paths and directories in integrator GDS validation
-- **Issue #59** (closed): netlist_check: tighten derived-parameter tolerance (0.5% lets small hand edits of ad/pd/nrd pass)
-- **Issue #57** (closed): Run layout flow unit tests in CI
-- **Issue #112** (closed): Auditor guard review: worktree-write-confinement should remain enforced
-
-### 2026-10-09
-
-- **PR #118**: sim: attribute the offset Monte Carlo sigma to device groups (#107)
-- **PR #115**: sim: bind offset Monte Carlo chunks and resume to one DUT snapshot
-- **PR #114**: sim: opt-in Cartesian supply mode for PVT runner (#110)
-- **PR #111**: Wire package.json test/check:ci to real simulator-free checks
-- **PR #109**: spec: propose offset target via DR-009; reconcile offset row with N=300 MC campaign
-- **PR #106**: Preserve exact DUT netlist per PVT campaign and check current-design identity
-- **Issue #107** (closed): sim: attribute the 8.6 mV offset Monte Carlo sigma to device groups
-- **Issue #113** (closed): sim: bind offset Monte Carlo chunks and resume to one DUT snapshot
-- **Issue #101** (closed): Wire package.json test/check:ci to the real simulator-free checks
-- **Issue #108** (closed): spec: reconcile the offset row with the N=300 Monte Carlo campaign via a decision record
-- **Issue #104** (closed): Preserve the exact DUT netlist for PVT campaigns and check current-design identity
-- **PR #103**: tests: add unit tests for gm/ID sweep.py derive_points and interp
-- **PR #100**: Make PSRR and noise cross-check disagreements fail validation
-- **PR #99**: Validate PVT matrix completeness before accepting spec figures
-- **PR #95**: sim: PVT grid record for closed-loop step bench (#86)
-- **PR #94**: sim: closed-loop small-step overshoot/settling bench to cross-check AC phase margin (#86)
-- **PR #92**: sim: offset Monte Carlo campaign N=300 TT/SS/FF (+SF/FS) on the batch fleet (#85)
-- **PR #91**: docs(sim): log third batch noise-grid attempt for #54
-- **Issue #102** (closed): tests: add unit tests for gm/ID sweep.py derive_points and interp
-- **Issue #96** (closed): Auditor guard review: worktree-write-confinement-unresolved-var should remain blocked
-- **Issue #98** (closed): Make PSRR and noise cross-check disagreements fail validation
-- **Issue #97** (closed): Validate PVT matrix completeness before accepting spec figures
-- **Issue #86** (closed): sim: add a closed-loop small-step (overshoot/settling) bench to cross-check AC phase margin across PVT
-- **Issue #85** (closed): sim: run the offset Monte Carlo campaign (TT/SS/FF, batch fleet) on the #52 capability probe
-- **PR #87**: test: assert sky130 PDK pin is identical across CI, sim and layout configs
-- **PR #89**: spec: check target-spec §2 measured figures against committed PVT records
-- **PR #88**: docs(spec): add prior-art survey of public sky130 op-amps
-- **PR #84**: Reserve unique simulation record namespaces before writing evidence
-- **PR #83**: docs(sim): log second noise-grid re-attempt, fleet runner still klt 0.5.0 (Part of #54)
-- **PR #80**: Keep integrator maturity and port metadata consistent with cited sources
-- **PR #70**: spec: reconcile ICMR/CMRR rows with record 20261009-103006-566b9a5; DR-008 proposes CMRR target (#66)
-- **PR #72**: ci: enforce append-only evidence under sim/ (#67)
-- **PR #69**: refactor(sim): consolidate klt sim wrappers and KLT_CMD into spice_harness (#65)
-- **PR #64**: sim: seeded-mismatch capability probe for offset Monte Carlo (#52)
-- **PR #63**: feat(sim): ICMR and CMRR benches over the PVT grid (issue #53)
-- **PR #62**: docs(sim): log noise-grid re-attempt, fleet runner still klt 0.5.0 (Part of #54)
-- **PR #61**: test: simulator-free unit tests + CI job (#56)
-- **PR #60**: feat(sim): PSRR+/PSRR- and input-referred noise benches as klt sim requests (#54)
-- **PR #58**: feat: guard opamp_core.spice against schematic drift in CI; cite for T1 item 1
-- **PR #51**: feat: layout flow bring-up and stage-1 input pair (DRC/LVS clean)
-- **Issue #81** (closed): tests: assert the sky130 PDK pin is identical across CI, sim and layout configs
-- **Issue #82** (closed): spec: mechanically check target-spec §2 measured figures against the committed PVT records
-- **Issue #76** (closed): docs: add a prior-art survey — cite and honestly compare against public sky130 op-amp art (CLAUDE.md requirement, currently undelivered)
-- **Issue #75** (closed): Reserve unique simulation record namespaces before writing evidence
-- **Issue #74** (closed): Keep integrator maturity and port metadata consistent with cited sources
-- **Issue #73** (closed): Auditor guard review: gh-api-rawfield-body-literal-at should remain blocked
-- **Issue #66** (closed): spec: reconcile the input common-mode range and CMRR rows with the issue #53 PVT records
-- **Issue #67** (closed): CI: enforce append-only evidence under sim/ records, corners and netlist snapshots
-- **Issue #65** (closed): Consolidate four duplicated klt sim wrappers and KLT_CMD into spice_harness.py
-- **Issue #52** (closed): Offset: verify pinned-PDK mismatch and seeded klt sim capability before the Monte Carlo campaign
-- **Issue #53** (closed): Add input common-mode range (ICMR) and CMRR benches to the PVT characterization
-- **Issue #56** (closed): Add simulator-free CI tests for the Python harness and DR-002 sizing check (T1 items 9/10)
-- **Issue #55** (closed): Guard design/netlist/opamp_core.spice against schematic drift in CI and cite it for T1 item 1
-
-### 2026-10-01
-
-- **PR #44**: manifest: cite the PVT characterization report as T1 item 8 evidence
-- **PR #42**: design: resize opamp_core per DR-007 to close the GBW/rise-SR gaps
-- **Issue #43** (closed): manifest: cite the PVT characterization report as T1 item 8 evidence (the one T1 item achievable without layout)
-- **Issue #22** (closed): design: resize opamp_core devices to close the GBW / fall-slew-rate / output-swing gaps issue #20 reconciled
-
-### 2026-09-30
-
-- **PR #21**: spec: reconcile target-spec.md's six [P] rows against measured PVT data
-- **Issue #20** (closed): spec: reconcile target-spec.md's six [P] performance rows against sim/opamp-characterization measured PVT data
-
-### 2026-09-29
-
-- **PR #41**: refactor: extract shared --check-env tool/PDK report into sim/lib/spice_harness.py
-- **Issue #40** (closed): Extract check_env's duplicated tool/PDK-availability report into sim/lib/spice_harness.py
-
-### 2026-09-28
-
-- **PR #39**: docs: add DR-006 recording the keep-ngspice-default solver-tolerance convention
-- **Issue #38** (closed): ngspice solver-tolerance convention: keep the default (coordination from sg13g2-opamp DR-0005)

@@ -1,4 +1,5 @@
 """Simulator-free tests for sim/offset-capability/bin/sizing_feasibility.py (issue #144)."""
+import json
 import math
 import sys
 import tempfile
@@ -130,6 +131,42 @@ class OpDeck(unittest.TestCase):
         self.assertTrue(math.isclose(po["gm3"], 3e-5))
         self.assertTrue(math.isclose(po["id6"], 5e-6))
         self.assertTrue(math.isclose(po["gm7"], 6e-5))
+
+
+class CampaignSummary(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        record = sf.RECORDS / "20261010-142614-sizing144-summary-a6bd02.json"
+        cls.summary = json.loads(record.read_text())
+
+    def test_decide_reproduces_recorded_candidate_verdicts(self):
+        self.assertEqual(sf.decide(self.summary["candidates"]), self.summary["decision"])
+
+    def test_decide_uses_two_se_upper_bound_and_handles_missing_candidates(self):
+        reference = self.summary["candidates"]["grid0"]
+        mc = {"sigma_v": sf.TARGET_SIGMA_V / 1.25, "sigma_rel_se": 0.125}
+        candidates = {"grid0": reference, "m2p1": {"mc": mc, "pvt": reference["pvt"]}}
+        self.assertEqual(sf.decide(candidates)["verdict"], "sizing_candidate_supported")
+
+        mc["sigma_v"] = sf.TARGET_SIGMA_V
+        decision = sf.decide(candidates)
+        self.assertFalse(decision["per_candidate"]["m2p1"]["offset_meets_proposed"])
+        self.assertEqual(decision["per_candidate"]["m2p2"], {"complete": False})
+        self.assertEqual(decision["verdict"], "incomplete")
+
+    def test_extrapolate_reproduces_measured_variance_bands(self):
+        result = sf.extrapolate(self.summary["candidates"])
+        expected = self.summary["extrapolation_from_candidates"]
+        for band in ("central", "low"):
+            for key in ("sigma_mirror_long_l_v", "sigma_pair_x4_v", "area_um2"):
+                with self.subTest(band=band, key=key):
+                    self.assertAlmostEqual(result[band][key], expected[band][key])
+        self.assertFalse(result["high"]["resolvable"])
+        self.assertIsNone(sf.extrapolate({}))
+
+    def test_sigma_relative_standard_error(self):
+        self.assertEqual(sf.sigma_rel_se(3), 0.5)
+        self.assertEqual(sf.sigma_rel_se(9), 0.25)
 
 
 if __name__ == "__main__":

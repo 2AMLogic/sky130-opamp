@@ -80,18 +80,19 @@
       "generator": "res_array",
       "cell_name": "comp_rz",
       "source_path": "gen/rz.gds",
-      "source_digest": "sha256:3af3fd32d060903ef82c5b2f70d491a3e632fc20f758f7d43806ede3af617c93",
+      "source_digest": "sha256:970ca98579a0e987e8d77645d3cc3fb38545e0f61dd57aaad1f31ecea9663e4c",
       "offset_um": {
         "x": 2.005,
         "y": 22.0
       },
       "bbox_um": {
-        "x0": 2.005,
-        "y0": 22.0,
-        "x1": 12.61,
-        "y1": 23.41
+        "x0": 1.755,
+        "y0": 21.405,
+        "x1": 16.34,
+        "y1": 24.005
       },
       "orientation": "none",
+      "placed_cell_name": "rz__comp_rz",
       "abuts": []
     },
     {
@@ -100,7 +101,7 @@
       "generator": "cap_array",
       "cell_name": "comp_cc",
       "source_path": "gen/cc.gds",
-      "source_digest": "sha256:000c371b9e0646692d47e2ba3a2f5b463e896f9f5b08da0154c3cbdcd493d76e",
+      "source_digest": "sha256:509d9b237a9853fa508a392fd03131f36861ac1458664da5cfa240cfe49bfbc9",
       "offset_um": {
         "x": 0.0,
         "y": 0.0
@@ -109,9 +110,10 @@
         "x0": 0.0,
         "y0": 0.0,
         "x1": 16.62,
-        "y1": 17.54
+        "y1": 18.04
       },
       "orientation": "none",
+      "placed_cell_name": "cc__comp_cc",
       "abuts": []
     },
     {
@@ -120,18 +122,19 @@
       "generator": "guard_ring",
       "cell_name": "comp_tap",
       "source_path": "gen/tap.gds",
-      "source_digest": "sha256:b6732eb77a0a33876dc59487d348d01798d3bd50526205280591ee08021c0116",
+      "source_digest": "sha256:dfbd6849b62952bc4758abd707658bf7193f847bfb51b43256d6151364967640",
       "offset_um": {
         "x": 22.0,
         "y": 22.0
       },
       "bbox_um": {
-        "x0": 22.0,
-        "y0": 22.0,
-        "x1": 34.84,
-        "y1": 25.84
+        "x0": 21.875,
+        "y0": 21.875,
+        "x1": 34.965,
+        "y1": 25.965
       },
       "orientation": "none",
+      "placed_cell_name": "tap__comp_tap",
       "abuts": []
     },
     {
@@ -152,6 +155,7 @@
         "y1": 25.965
       },
       "orientation": "none",
+      "placed_cell_name": "tap_masks__comp_tap_masks",
       "abuts": []
     },
     {
@@ -172,6 +176,7 @@
         "y1": 23.41
       },
       "orientation": "none",
+      "placed_cell_name": "rz_masks__comp_rz_masks",
       "abuts": []
     },
     {
@@ -189,9 +194,10 @@
         "x0": -6.0,
         "y0": 22.495,
         "x1": -4.5,
-        "y1": 22.915000000000003
+        "y1": 22.915
       },
       "orientation": "none",
+      "placed_cell_name": "pin_d2__stub_metal",
       "abuts": []
     },
     {
@@ -212,6 +218,7 @@
         "y1": 8.52
       },
       "orientation": "none",
+      "placed_cell_name": "pin_out__stub_metal4",
       "abuts": []
     },
     {
@@ -232,6 +239,7 @@
         "y1": 18.42
       },
       "orientation": "none",
+      "placed_cell_name": "pin_cz__stub_metal5",
       "abuts": []
     },
     {
@@ -249,9 +257,10 @@
         "x0": 38.0,
         "y0": 23.71,
         "x1": 39.5,
-        "y1": 24.130000000000003
+        "y1": 24.13
       },
       "orientation": "none",
+      "placed_cell_name": "pin_vss__stub_metal",
       "abuts": []
     }
   ],
@@ -273,27 +282,10 @@
         }
       ],
       "routed": true,
-      "route_length_um": 21.56,
+      "route_length_um": 21.06,
       "status": "routed",
       "landed_on_block": true,
       "legs": [
-        {
-          "pins": [
-            {
-              "block": "rz",
-              "port": "R0_B"
-            },
-            {
-              "block": "cc",
-              "port": "C0_TOP"
-            }
-          ],
-          "routed": true,
-          "route_length_um": 9.465,
-          "reason": null,
-          "channel_track": 0,
-          "landed_on_block": true
-        },
         {
           "pins": [
             {
@@ -306,7 +298,24 @@
             }
           ],
           "routed": true,
-          "route_length_um": 12.094999999999999,
+          "route_length_um": 9.484999999999996,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": true
+        },
+        {
+          "pins": [
+            {
+              "block": "rz",
+              "port": "R0_B"
+            },
+            {
+              "block": "cc",
+              "port": "C0_TOP"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 11.575000000000003,
           "reason": null,
           "channel_track": 0,
           "landed_on_block": true
@@ -326,7 +335,7 @@
         }
       ],
       "routed": true,
-      "route_length_um": 6.715000000000003,
+      "route_length_um": 7.5850000000000035,
       "status": "routed",
       "landed_on_block": true,
       "legs": [
@@ -342,7 +351,7 @@
             }
           ],
           "routed": true,
-          "route_length_um": 6.715000000000003,
+          "route_length_um": 7.5850000000000035,
           "reason": null,
           "channel_track": 0,
           "landed_on_block": true
@@ -362,7 +371,7 @@
         }
       ],
       "routed": true,
-      "route_length_um": 4.500000000000002,
+      "route_length_um": 4.750000000000002,
       "status": "routed",
       "landed_on_block": true,
       "legs": [
@@ -378,7 +387,7 @@
             }
           ],
           "routed": true,
-          "route_length_um": 4.500000000000002,
+          "route_length_um": 4.750000000000002,
           "reason": null,
           "channel_track": 0,
           "landed_on_block": true
@@ -474,12 +483,24 @@
     "block 'tap_masks' is placed 0.00um from block 'tap' (strategy: explicit), closer than tap's own declared drc_hints.min_spacing_um of 0.40um"
   ],
   "provenance": {
-    "klt_version": "0.7.0+g4cbdfa769875",
-    "klayout_version": "0.30.12",
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
+    "klayout_version": "0.30.14",
     "pdk": {
       "name": "sky130A",
-      "source": "search root: ~/.volare",
-      "version": "open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b"
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+      "ambiguous_sources": [
+        "search root: ~/.ciel"
+      ],
+      "compatibility": {
+        "status": "mismatch",
+        "package": "open_pdks-sky130",
+        "expected": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      },
+      "install": null,
+      "store_layout": "manager_family"
     },
     "deck": null,
     "input": null

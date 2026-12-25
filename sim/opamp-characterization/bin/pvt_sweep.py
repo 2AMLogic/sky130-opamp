@@ -31,6 +31,16 @@ subclass that resolves the R+C corner includes, the klt-request builders and
 per-analysis row logic, and `check_env()`'s own netlist and R+C-include report
 lines around the shared report.
 
+The three opt-in waveform diagnostics (`tran_step`, `swing_fixcm`,
+`tran_sr_icmr`; issues #86, #181, #185) are private sibling modules beside this
+file -- `_pvt_tran_step.py`, `_pvt_swing_fixcm.py`, `_pvt_tran_sr_icmr.py` --
+holding their constants, `.meas` cards and reduction rules (issue #432). This
+file keeps the runner side: the `klt sim` requests, the waveform loader, the
+per-unit row folds and every submission. It imports the siblings and
+re-exports their public names, so `pvt.step_metrics`, `pvt.fixcm_extract` and
+friends keep resolving for `tests/` and for the `spec_from_file_location`
+loaders.
+
 Stdlib only -- no third-party Python dependencies, so the only tools this
 script itself requires are python3 and `klt` (plus, to resolve the PDK,
 either `volare` on PATH or PDK_ROOT/PDK set by hand -- see --check-env).
@@ -70,7 +80,10 @@ measurements carry `limits` (the unchanged DR-003 bound) and a `spec_row` tag,
 so the envelope itself records per-corner pass/fail and the binding corner, and
 `klt signoff --manifest` derives item 5's row coverage from it. See the "T1 item 5
 spec-row grading" block below for the per-row provenance of each bound and for
-the rows no `klt sim` request of this harness can grade (declared gaps).
+the rows no `klt sim` request of this harness can grade (declared gaps). The
+`dc_swing` request grades the output-swing row natively through three
+`measurements[].slope_band` entries (issue #358), a form that needs klt >= 0.10.0
+on both sides of a submit: the pinned release and the fleet image.
 
 Every analysis runs as ONE `klt sim` request (corner/supply/temperature
 axes) over circuit-BODY templates (`klt` supplies the `.lib`/`.temp`/
@@ -118,6 +131,7 @@ from corners import (  # noqa: E402  -- the ratified PVT table; sim/lib/corners.
     DEFAULT_TEMPS_C,
     VDD_BY_CORNER,
 )
+from point_identity import IDENTITY_EXC, NDIGITS, norm_corner, norm_num, point_key  # noqa: E402
 from spice_harness import (  # noqa: E402  -- import follows the sys.path bootstrap above
     BATCH_CAPACITY_WAIT_S,
     KLT_CMD,
@@ -133,6 +147,89 @@ from spice_harness import (  # noqa: E402  -- import follows the sys.path bootst
     report_tool_status,
     run_klt_sim,
     write_new,
+)
+
+# The three opt-in waveform diagnostics are private siblings of this file (the
+# design/bin/_common.py pattern). Everything a test or another loader reaches
+# through this module is re-exported below, unchanged in name; the siblings
+# never import this file, so the graph is acyclic and a `spec_from_file_location`
+# load of this runner never pulls in a second copy of it under another name.
+# The few runner-side values a sibling needs are handed in by the thin wrappers
+# further down (AC-reference join key, sweep grid, standard stimulus fractions).
+BIN_DIR = Path(__file__).resolve().parent
+if str(BIN_DIR) not in sys.path:
+    sys.path.insert(0, str(BIN_DIR))
+from _pvt_tran_step import (  # noqa: E402, F401  -- re-exported for callers
+    STEP_BAND_FRAC,
+    STEP_EDGE_MID_S,
+    STEP_HALF_V,
+    STEP_PM_TOL_PP,
+    STEP_T_DELAY_S,
+    STEP_T_EDGE_S,
+    STEP_T_PRE_S,
+    STEP_T_STOP_S,
+    STEP_TOL_V,
+    STEP_V,
+    analyze_waveform,
+    pm_overshoot_summary,
+    pm_overshoot_table as _pm_overshoot_table,
+    pm_to_overshoot_pct,
+    step_metrics,
+    tran_step_measurements,
+    tran_step_row,
+)
+from _pvt_swing_fixcm import (  # noqa: E402, F401  -- re-exported for callers
+    FIXCM_ATTRIB_TOL_V,
+    FIXCM_CM_TOL_V,
+    FIXCM_GAIN_FLOORS_DB,
+    FIXCM_G,
+    FIXCM_KS,
+    FIXCM_PRIMARY,
+    FIXCM_PROXY_NODES,
+    FIXCM_REQUIRED,
+    FIXCM_VCM_FRAC,
+    FIXCM_VID_CLAMP_V,
+    FIXCM_VID_CONSISTENCY_V,
+    FIXCM_VID_VALID_V,
+    fixcm_body_subs,
+    fixcm_extract,
+    fixcm_proxy_columns,
+    fixcm_settings as _fixcm_settings,
+    swing_fixcm_comparison,
+    swing_fixcm_measurements,
+)
+from _pvt_tran_sr_icmr import (  # noqa: E402, F401  -- re-exported for callers
+    ICMR_SR_CLASSES,
+    ICMR_SR_CL_F,
+    ICMR_SR_END_MARGIN_S,
+    ICMR_SR_GAIN_RATIO,
+    ICMR_SR_GUARD_V,
+    ICMR_SR_IBIAS_A,
+    ICMR_SR_LINEAR_MAX_FRAC,
+    ICMR_SR_MIN_SPAN_V,
+    ICMR_SR_PAIR_VDS_LOSS_V,
+    ICMR_SR_PLATEAU_FRAC,
+    ICMR_SR_PROXY_NODES,
+    ICMR_SR_RATE_WINDOW_S,
+    ICMR_SR_REACH_TOL,
+    ICMR_SR_REQUIRED,
+    ICMR_SR_SAME_BAND,
+    ICMR_SR_SETTLE_TOL,
+    ICMR_SR_SLEW_MIN_FRAC,
+    ICMR_SR_TAIL_VDS_LOSS_V,
+    ICMR_SR_T_DELAY_S,
+    ICMR_SR_T_EDGE_S,
+    ICMR_SR_T_PW_S,
+    ICMR_SR_T_STOP_S,
+    icmr_sr_edge,
+    icmr_sr_extract,
+    icmr_sr_row_fields,
+    icmr_sr_unusable_row,
+    icmr_sr_verdict,
+    plan_icmr_steps as _plan_icmr_steps,
+    select_icmr_step as _select_icmr_step,
+    tran_sr_icmr_settings as _tran_sr_icmr_settings,
+    tran_sr_icmr_summary,
 )
 
 GMID_DIR = EXP_DIR.parent / "gm-id-characterization"
@@ -230,24 +327,27 @@ CARTESIAN_SUPPLIES_V = (1.62, 1.80, 1.98)
 #                      binds as the input range the design commits to covering",
 #                      so the measured 40 dB window must CONTAIN it: low edge
 #                      <= 0.888 V and high edge >= 1.024 V.
-#
-#                     output_swing     NOT in ITEM5_GRADED_ROWS yet (Phase A of issue #358): no
-#                     committed envelope grades the row until a released klt
-#                     carries klayout-tools#5518's `slope_band` form (v0.9.2,
-#                     2026-11-15, predates the close). The bounds exist so the
-#                     opt-in native emission (--swing-slope-band,
-#                     swing_slope_band_measurements) already grades the ratified
-#                     row verbatim. target-spec.md Sec 2 "Output swing": "~ 0.072
-#                     - 1.464 V (~ 1.39 Vpp, ~ 86% of the 1.62 V worst-case-low
-#                     rail) [P]" -- like the ratified ICMR window, a range the
-#                     design commits to COVERING, so it grades as containment
-#                     plus span: low edge <= 0.072 V, high edge >= 1.464 V, and
+#   output_swing      DR-003 "RATIFY ~ 1.39 Vpp (~ 86% of the 1.62 V
+#                     worst-case-low rail; i.e. ~ 0.072-1.464 V) unchanged, as a
+#                     target the current design does *not* meet at the worst
+#                     corner", graded as the unity-buffer closed-loop
+#                     compliance swing the committed bench measures --
+#                     target-spec.md Sec 2 "Output swing": "~ 0.072 - 1.464 V
+#                     (~ 1.39 Vpp, ~ 86% of the 1.62 V worst-case-low rail) [P]"
+#                     -- like the ratified ICMR window, a range the design
+#                     commits to COVERING, so it grades as containment plus
+#                     span: low edge <= 0.072 V, high edge >= 1.464 V, and
 #                     vpp >= 1.392 V (the row's own endpoints' difference; the
-#                     row prints it rounded as "~ 1.39 Vpp"). The expected
-#                     outcome is a graded FAIL at the binding corner -- the row
-#                     itself already records 0.948 Vpp @ SS/-40 C/1.62 V vs the
-#                     ~1.39 Vpp estimate ("measured, partially closed") -- a
-#                     finding, never a reason to touch the bounds.
+#                     row prints it rounded as "~ 1.39 Vpp"). The rule is the
+#                     row's own (the largest contiguous run around mid-supply
+#                     where the local tracking slope stays in [0.8, 1.2]),
+#                     expressed natively as three `measurements[].slope_band`
+#                     entries (issue #358, swing_slope_band_measurements) since
+#                     klt 0.10.0. The expected outcome is a graded FAIL at the
+#                     binding corner -- the row itself already records
+#                     0.948 Vpp @ SS/-40 C/1.62 V vs the ~1.39 Vpp estimate
+#                     ("measured, partially closed") -- a finding, never a
+#                     reason to touch the bounds.
 #
 # Rows this harness's `klt sim` requests cannot grade are declared gaps in
 # `manifests/sky130-opamp.json` (`spec_rows."5"`), never silently dropped --
@@ -260,31 +360,36 @@ SPEC_IQ_MAX_A = 65e-6
 SPEC_SWING_LOW_MAX_V = 0.072
 SPEC_SWING_HIGH_MIN_V = 1.464
 SPEC_SWING_VPP_MIN_V = 1.392
+#                     cmrr              NOT ratified: DR-008 PROPOSES ">= 50 dB, DC - 1 kHz",
+#                     graded at the spot frequencies 1 Hz and 1 kHz at both DC
+#                     common-mode bias points (mid-supply and the 0.956 V ICMR
+#                     window centre). It is attached so the committed envelope
+#                     records per-corner pass/fail against the proposed floor,
+#                     NOT to grade item 5: `cmrr` stays in ITEM5_UNGRADED_ROWS
+#                     (and `"ratified": false` in the manifest) until DR-008's
+#                     separate ratification act (#361). Never changed here.
+SPEC_CMRR_MIN_DB = 50.0
 # Radians -> degrees as an ngspice `.meas ... param=` literal (no `pi` in a
 # param expression); 180/pi to 16 significant digits.
 RAD_TO_DEG = "57.29577951308232"
 # Spec-row ids used in `measurements[].spec_row` and in the block manifest's
 # `spec_rows."5"`. One id per `spec/target-spec.md` Sec 2 row.
 ITEM5_GRADED_ROWS = ("open_loop_dc_gain", "gbw_cl2pf", "phase_margin", "slew_rate",
-                     "input_common_mode_range", "quiescent_power")
-# Sec 2 rows no `klt sim` request of this harness grades, and the short reason,
+                     "input_common_mode_range", "quiescent_power", "output_swing")
+# Sec 2 rows this harness cannot grade against a ratified bound, and the short reason,
 # echoed into every record's `spec_row_grading` so a campaign states its own
 # coverage. These are item 5's declared gaps; the AUTHORITATIVE text -- with the
 # issue each gap is tracked by -- is the manifest's `spec_rows."5"`, which
 # `klt signoff` quotes into the committed record's `detail.declared_gaps`.
 # Keep the two consistent in the same PR.
 ITEM5_UNGRADED_ROWS = {
-    "output_swing": "the ratified grading rule is a contiguous-run reduction over a swept waveform "
-                    "(largest run around mid-supply with local slope in [0.8, 1.2]); no `klt sim` "
-                    "measurement form expresses it (klayout-tools#5518), so the row is measured "
-                    "(dc_swing waveform, -dc-swing.csv) but graded by no envelope",
-    "input_referred_noise": "ratified as a target; issue #54's noise bench and its klt sim envelope exist, "
-                            "but carry no limits/spec_row and DR-003 left the graded quantity undecided "
-                            "(issue #274)",
+    "input_referred_noise": "DR-003 thermal-floor compliance remains open; DR-018 documents the "
+                            "sampled-minimum diagnostic and source comparison (#274)",
     "psrr": "[TBD] in spec/target-spec.md, not ratified: no bound to grade",
     "input_referred_offset": "statistical row (T1 item 6, a Monte Carlo campaign, not a corner envelope); "
                              "target proposed by DR-009, not ratified",
-    "cmrr": "target proposed by DR-008, not ratified: no ratified bound to grade",
+    "cmrr": "target proposed by DR-008, not ratified: the cmrr bench grades the proposed 50 dB floor at "
+            "1 Hz and 1 kHz, and the row stays a declared gap until DR-008 is ratified",
     "area": "not a PVT-simulated row (post-layout quantity, [TBD])",
 }
 # Relative tolerance of the klt-card-vs-Python-column cross-check in the record.
@@ -294,6 +399,23 @@ ITEM5_UNGRADED_ROWS = {
 # another decade. 1e-3 relative is therefore the print-precision floor, not a
 # physics tolerance -- a real disagreement is orders of magnitude larger.
 KLT_VS_PYTHON_REL_TOL = 1e-3
+# The native slope_band rule and swing_row() reduce one sweep by two
+# conventions (see swing_slope_band_measurements), so their edges may sit a
+# sweep step or two apart. The record carries the per-corner difference in
+# steps against this bound: a convention tolerance, deliberately NOT
+# KLT_VS_PYTHON_REL_TOL, which is the print-precision floor of the `param=`
+# cards and would call every corner a disagreement.
+SWING_CONVENTION_TOL_STEPS = 2.0
+# Native measurement -> the swing_row() CSV column carrying the same edge.
+SWING_NATIVE_COLUMNS = {"swing_lo_v": "vout_min_v", "swing_hi_v": "vout_max_v", "swing_vpp_v": "vpp_v"}
+
+
+def _report_key(process, temperature_c, vdd, *, by_supply: bool) -> tuple:
+    """Key a requested or reported point, retaining None for a missing Cartesian VDD."""
+    key = (norm_corner(process), norm_num(temperature_c))
+    if by_supply:
+        key += (None if vdd is None else norm_num(vdd),)
+    return key
 
 
 def supply_values(corners: list[str], mode: str = DEFAULT_SUPPLY_MODE,
@@ -302,7 +424,7 @@ def supply_values(corners: list[str], mode: str = DEFAULT_SUPPLY_MODE,
     if mode == "paired":
         return sorted({VDD_BY_CORNER[c] for c in corners})
     if mode == "cartesian":
-        vals = sorted({round(float(v), 6) for v in (CARTESIAN_SUPPLIES_V if supplies is None else supplies)})
+        vals = sorted({norm_num(v) for v in (CARTESIAN_SUPPLIES_V if supplies is None else supplies)})
         if not vals:
             raise ValueError("cartesian supply mode needs at least one supply")
         return vals
@@ -318,7 +440,7 @@ def supply_points(corners: list[str], temps: list[float], mode: str = DEFAULT_SU
         vdds = [VDD_BY_CORNER[c]] if mode == "paired" else supply_values(corners, mode, supplies)
         for t in temps:
             out.extend((c, float(t), float(v)) for v in vdds)
-    if len(set(out)) != len(out):
+    if len({_report_key(*point, by_supply=True) for point in out}) != len(out):
         raise ValueError("duplicate (process, temperature, supply) tuple requested")
     return out
 
@@ -450,6 +572,9 @@ CONSUMER_SENSE_V = 0.73
 # CMRR bench: spot frequencies at which Adm and Acm are read (.meas ... at=)
 CMRR_SPOTS = (("1hz", "1"), ("10hz", "10"), ("100hz", "100"), ("1khz", "1k"),
               ("10khz", "10k"), ("100khz", "100k"), ("1mhz", "1meg"))
+# The two spots DR-008's proposed band (DC - 1 kHz) is graded at; the rest are
+# reported ungraded.
+CMRR_GRADED_SPOTS = ("1hz", "1khz")
 # DC common-mode bias points the CMRR bench is run at: mid-supply (the same
 # point opamp_ac uses, so Adm is directly comparable) and the centre of the
 # ratified ICMR target window (which sits above mid-rail).
@@ -489,10 +614,21 @@ def icmr_measurements(vdd: float) -> list[dict]:
 
 
 def cmrr_measurements() -> list[dict]:
+    """`.meas ac` cards of the CMRR request: Adm and Acm at every spot frequency
+    and the GBW, plus -- after the component cards they read, as ngspice
+    requires -- CMRR = Adm - Acm at DR-008's two graded spots as `param=` cards
+    carrying the PROPOSED floor (`SPEC_CMRR_MIN_DB`) and a `spec_row` tag. Only
+    those two cards are graded; the component gains and the other spots carry
+    no limit (issue #361)."""
     ms = []
     for label, f in CMRR_SPOTS:
         ms.append({"name": f"adm_{label}_db", "unit": "dB", "spice": f".meas ac adm_{label}_db find vdb(out_d) at={f}"})
         ms.append({"name": f"acm_{label}_db", "unit": "dB", "spice": f".meas ac acm_{label}_db find vdb(out_c) at={f}"})
+    for label in CMRR_GRADED_SPOTS:
+        name = f"cmrr_{label}_db"
+        ms.append({"name": name, "unit": "dB",
+                   "spice": f".meas ac {name} param='adm_{label}_db-acm_{label}_db'",
+                   "limits": {"min": SPEC_CMRR_MIN_DB}, "spec_row": "cmrr"})
     ms.append({"name": "gbw_hz", "unit": "Hz", "spice": ".meas ac gbw_hz when vdb(out_d)=0 cross=1"})
     return ms
 
@@ -590,32 +726,14 @@ def tran_sr_measurements() -> list[dict]:
     return ms
 
 
-def swing_measurements(swing_slope_band: bool = False) -> list[dict]:
-    """One sanity `.meas` (mid-sweep output); the sweep itself is the waveform
-    artifact. With `swing_slope_band` set (issue #358, --swing-slope-band) the
-    contiguous-run reduction also rides the request natively as three
-    `measurements[].slope_band` entries; swing_row()'s waveform reduction of
-    record, and this CSV it writes, are unchanged either way."""
-    ms = [{"name": "vout_mid_v", "unit": "V", "spice": ".meas dc vout_mid_v find v(out) at=0.5"}]
-    if swing_slope_band:
-        ms += swing_slope_band_measurements()
-    return ms
-
-
-def item5_row_partition(swing_graded: bool = False) -> tuple[tuple[str, ...], dict[str, str]]:
-    """(graded_rows, ungraded_rows) partition of the 12 Sec 2 rows.
-
-    Default (Phase A of issue #358): `ITEM5_GRADED_ROWS` (6) +
-    `ITEM5_UNGRADED_ROWS` (6, including `output_swing`). When `swing_graded` is
-    True (`--swing-slope-band` or envelopes that already grade `output_swing`),
-    `output_swing` moves from the ungraded gap dict into the graded tuple so the
-    two remain disjoint and still partition all 12 rows. The committed signoff
-    manifest's gap stays untouched until Phase B of issue #358."""
-    if not swing_graded:
-        return ITEM5_GRADED_ROWS, dict(ITEM5_UNGRADED_ROWS)
-    return (*ITEM5_GRADED_ROWS, "output_swing"), {
-        k: v for k, v in ITEM5_UNGRADED_ROWS.items() if k != "output_swing"
-    }
+def swing_measurements() -> list[dict]:
+    """One sanity `.meas` (mid-sweep output) plus, natively, the ratified
+    output-swing row (issue #358): the contiguous-run reduction rides the
+    request as three `measurements[].slope_band` entries. The sweep itself is
+    still the waveform artifact swing_row() reduces into the CSV, so the two
+    readings of one rule are recorded side by side (swing_convention_check)."""
+    return [{"name": "vout_mid_v", "unit": "V", "spice": ".meas dc vout_mid_v find v(out) at=0.5"},
+            *swing_slope_band_measurements()]
 
 
 def swing_slope_band_measurements() -> list[dict]:
@@ -641,9 +759,10 @@ def swing_slope_band_measurements() -> list[dict]:
     slopes on the segments between points -- on record
     20261113-150556-60489db-8101bf the two agree to <= 2 sweep steps per edge
     (VDD/360 = 4.5-5.5 mV; worst vpp difference 9.98 mV, binding corner
-    ss/-40C/1.62V). Needs klt >= the first release carrying
-    klayout-tools#5518; the pinned CI client (0.8.0) must never see these
-    entries, hence the `swing_slope_band` opt-in gate (CampaignConfig)."""
+    ss/-40C/1.62V). `slope_band` first ships in klt 0.10.0: klt 0.8.0 and 0.9.2
+    refuse the request at validation, and the runner reduces the sweep where
+    ngspice ran, so a submit needs that release on both sides (the pinned
+    client and the fleet image)."""
     band = {"y": "v(out)", "x": "v(inp_mid)", "anchor": 0.0,
             "min_slope": SWING_SLOPE_MIN, "max_slope": SWING_SLOPE_MAX}
     return [
@@ -678,24 +797,16 @@ class CampaignConfig:
         sim/lib/check_artifact_manifests.py refuses.
     runner_version_check: klt batch.runner_version_check, from --batch-runner-check.
     timeout_s: per-corner ngspice timeout in the klt request, from --timeout-s.
-    swing_slope_band: --swing-slope-band (issue #358): also emit the dc_swing
-        request's contiguous-run reduction natively (swing_slope_band_measurements).
-        Default OFF: the form needs klt >= the first release carrying
-        klayout-tools#5518 (closed 2026-11-17, after v0.9.2), and the pinned CI
-        client (0.8.0) neither validates nor runs it: a default-on emission
-        would break every committed request shape. Phase B of issue #358 (batch
-        re-run + committed envelope) flips the row's grading provenance once
-        such a release exists.
     """
     dut_path: Path = DESIGN_NETLIST
     export_envelope_dir: Path | None = None
     runner_version_check: str = "warn"
     timeout_s: int = 1200
-    swing_slope_band: bool = False
 
 
 def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
-                     swing_slope_band: bool = False) -> dict:
+                     supply_mode: str = DEFAULT_SUPPLY_MODE,
+                     supplies: Iterable[float] | None = None) -> dict:
     """Per-spec-row rollup of what the campaign's `klt sim` envelopes graded.
 
     Reads the envelopes' own `measurements[]` rollup (so it reports what klt
@@ -706,7 +817,25 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
     is wrong. Agreement is asserted RELATIVELY (KLT_VS_PYTHON_REL_TOL), because
     both paths consume the same 6-significant-figure `.meas` outputs and the
     slew cards divide a difference of two such times -- an absolute bound would
-    be reporting print precision, not disagreement."""
+    be reporting print precision, not disagreement.
+
+    The cross-check joins on the campaign's point identity. Paired mode (the
+    default) keys (corner, temperature): each corner has one VDD, and a report
+    unit may omit it. Cartesian mode keys (corner, temperature, supply) too --
+    the report unit's `supply_v.vdd` against the row's `vdd_v` -- because one
+    (corner, temperature) is then measured at several supplies and a
+    supply-blind join grades every supply's row against whichever unit came
+    last. The worst point is named with its voltage only when the supply axis
+    (`supplies`, the campaign's `matrix.supplies_v`) holds more than one, so
+    paired and single-supply records keep their `corner/tempC` label. Two values
+    for one checked measurement at one normalized point raise rather than be
+    resolved by report order (the `_corner_values` rule); a null card is no value.
+
+    The dc-swing request's native swing is not among `checks`: it reduces the
+    same sweep by another convention than swing_row()'s CSV column, so the two
+    cannot agree at the print-precision floor. `swing_convention` records that
+    pair per corner in sweep steps instead (swing_convention_check), and is
+    absent when no response carries the native values."""
     rows: dict[str, dict] = {}
     for tag, report in reports:
         for m in report.get("measurements") or []:
@@ -732,22 +861,50 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
                         "margin": (binding["worst_case"] or {}).get("margin"),
                         "unit": binding["unit"]}
     # klt `param=` card vs the row builder's Python arithmetic, same response.
+    # CMRR joins on the DC common-mode bias too: one request per bias measures
+    # the same (process, temperature, supply) points, so the bias (the request
+    # tag's `cmrr-<cm_point>` suffix, the row's `cm_point`) is part of its key.
     checks = [("phase_margin_deg", "ac", "phase_margin_deg"), ("pq_w", "ac", "pq_w"),
               ("sr_rise_v_per_us", "tran_sr", "sr_rise_v_per_us"),
-              ("sr_fall_v_per_us", "tran_sr", "sr_fall_v_per_us")]
+              ("sr_fall_v_per_us", "tran_sr", "sr_fall_v_per_us"),
+              ("cmrr_1hz_db", "cmrr", "cmrr_1hz_db"), ("cmrr_1khz_db", "cmrr", "cmrr_1khz_db")]
+    by_supply = supply_mode == "cartesian"
+    name_supply = by_supply and len(supply_values([], supply_mode, supplies)) > 1
     agree: list[dict] = []
     for meas_name, analysis, col in checks:
+        by_bias = analysis == "cmrr"
         by_point: dict[tuple, float] = {}
-        for _tag, report in reports:
-            for c in report.get("corners") or []:
+        for tag, report in reports:
+            bias = tag.partition("-")[2] or tag
+            for i, c in enumerate(report.get("corners") or [], 1):
                 for m in c.get("measurements") or []:
                     if m.get("name") == meas_name and m.get("value") is not None:
-                        by_point[(c["process"], float(c["temperature_c"]))] = float(m["value"])
+                        try:
+                            supply = c.get("supply_v")
+                            pk = _report_key(c["process"], c["temperature_c"],
+                                             None if supply is None else supply.get("vdd"), by_supply=by_supply)
+                        except (*IDENTITY_EXC, AttributeError) as exc:
+                            raise HarnessError(
+                                f"klt_vs_python[{meas_name}]: malformed report unit identity: {exc}") from exc
+                        if by_bias:
+                            pk += (bias,)
+                        if pk in by_point:
+                            # Two cards for this measurement at one operating point may
+                            # conflict; report order is no basis for picking one.
+                            raise HarnessError(
+                                f"klt_vs_python[{meas_name}]: duplicate value at normalized point {pk} ({tag} unit {i})")
+                        by_point[pk] = float(m["value"])
         if not by_point:
             continue
         worst, worst_at, n = 0.0, None, 0
         for r in results.get(analysis) or []:
-            v = by_point.get((r["corner"], float(r["temp_c"])))
+            try:
+                rk = _report_key(r["corner"], r["temp_c"], r["vdd_v"] if by_supply else None, by_supply=by_supply)
+            except IDENTITY_EXC as exc:
+                raise HarnessError(f"klt_vs_python[{meas_name}]: malformed {analysis} row identity: {exc}") from exc
+            if by_bias:
+                rk += (r.get("cm_point"),)
+            v = by_point.get(rk)
             if v is None or r.get(col) is None:
                 continue
             n += 1
@@ -755,14 +912,89 @@ def spec_row_grading(reports: list[tuple[str, dict]], results: dict, *,
             d = abs(v - float(r[col])) / ref if ref else 0.0
             if d > worst:
                 worst, worst_at = d, f"{r['corner']}/{r['temp_c']:g}C"
+                if name_supply:
+                    voltage = f"{rk[2]:.{NDIGITS}f}".rstrip("0").rstrip(".")
+                    worst_at += f"/{voltage}V"
+                if by_bias:
+                    worst_at += f"/{r.get('cm_point')}"
         agree.append({"measurement": meas_name, "python_column": f"{analysis}.{col}", "points": n,
                       "max_rel_delta": worst, "at": worst_at, "rel_tol": KLT_VS_PYTHON_REL_TOL,
-                      "agrees": worst <= KLT_VS_PYTHON_REL_TOL})
-    graded_rows, ungraded_rows = item5_row_partition(swing_slope_band or ("output_swing" in rows))
+                      # Zero matched points proves nothing: never "agrees".
+                      "agrees": n > 0 and worst <= KLT_VS_PYTHON_REL_TOL})
+    swing = swing_convention_check(reports, results.get("dc_swing"), by_supply=by_supply)
     return {"rows": rows, "klt_vs_python": agree,
             "klt_vs_python_agrees": all(c["agrees"] for c in agree) if agree else None,
-            "ungraded_rows": ungraded_rows,
-            "all_graded_rows_present": sorted(rows) == sorted(graded_rows)}
+            "ungraded_rows": dict(ITEM5_UNGRADED_ROWS),
+            "all_graded_rows_present": set(ITEM5_GRADED_ROWS).issubset(rows),
+            **({"swing_convention": swing} if swing is not None else {})}
+
+
+def _swing_point(entry: dict, name_supply: bool) -> str:
+    label = f"{entry['corner']}/{entry['temp_c']:g}C"
+    if name_supply:
+        voltage = f"{entry['vdd_v']:.{NDIGITS}f}".rstrip("0").rstrip(".")
+        label += f"/{voltage}V"
+    return label
+
+
+def swing_convention_check(reports: list[tuple[str, dict]], rows: list[dict] | None, *,
+                           by_supply: bool = False) -> dict | None:
+    """Native `slope_band` swing against swing_row()'s reduction, per corner.
+
+    The runner's `swing_lo_v` / `swing_hi_v` / `swing_vpp_v` and the CSV row's
+    `vout_min_v` / `vout_max_v` / `vpp_v` are two readings of one rule on one
+    sweep (see swing_slope_band_measurements), so each difference is recorded
+    in sweep steps (VDD / SWING_POINTS) with its corner. `agrees` holds only
+    when every edge is within SWING_CONVENTION_TOL_STEPS and every span within
+    twice that (a span is two edges). Returns None when no report unit carries
+    the three native values, as a `.meas`-only dc-swing response does; zero
+    joined points proves nothing, so `agrees` is then None, never True."""
+    native: dict[tuple, dict[str, float]] = {}
+    for tag, report in reports:
+        for i, c in enumerate(report.get("corners") or [], 1):
+            vals = {m.get("name"): m.get("value") for m in c.get("measurements") or []}
+            if not all(vals.get(k) is not None for k in SWING_NATIVE_COLUMNS):
+                continue
+            try:
+                supply = c.get("supply_v")
+                pk = _report_key(c["process"], c["temperature_c"],
+                                 None if supply is None else supply.get("vdd"), by_supply=by_supply)
+            except (*IDENTITY_EXC, AttributeError) as exc:
+                raise HarnessError(f"swing_convention[{tag} unit {i}]: malformed report unit identity: {exc}") from exc
+            if pk in native:
+                # Two units for one point may carry conflicting native values; report
+                # order is no basis for picking one.
+                raise HarnessError(f"swing_convention: duplicate native swing values at normalized point {pk} ({tag} unit {i})")
+            native[pk] = {k: float(vals[k]) for k in SWING_NATIVE_COLUMNS}
+    if not native:
+        return None
+    table = []
+    for r in rows or []:
+        try:
+            rk = _report_key(r["corner"], r["temp_c"], r["vdd_v"] if by_supply else None, by_supply=by_supply)
+        except IDENTITY_EXC as exc:
+            raise HarnessError(f"swing_convention: malformed dc_swing row identity: {exc}") from exc
+        got = native.get(rk)
+        if got is None:
+            continue
+        step = float(r["vdd_v"]) / SWING_POINTS
+        table.append({"corner": r["corner"], "temp_c": float(r["temp_c"]), "vdd_v": float(r["vdd_v"]),
+                      **{name: round((got[name] - float(r[col])) / step, 3)
+                         for name, col in SWING_NATIVE_COLUMNS.items()}})
+    out = {"tolerance_steps": SWING_CONVENTION_TOL_STEPS, "points": len(table), "table": table,
+           "max_edge_delta_steps": None, "at": None, "max_span_delta_steps": None, "span_at": None,
+           "agrees": None}
+    if table:
+        worst_edge = max(table, key=lambda e: max(abs(e["swing_lo_v"]), abs(e["swing_hi_v"])))
+        worst_span = max(table, key=lambda e: abs(e["swing_vpp_v"]))
+        max_edge = max(abs(worst_edge["swing_lo_v"]), abs(worst_edge["swing_hi_v"]))
+        max_span = abs(worst_span["swing_vpp_v"])
+        at = _swing_point(worst_edge, by_supply)
+        out.update(max_edge_delta_steps=max_edge, at=at,
+                   max_span_delta_steps=max_span, span_at=_swing_point(worst_span, by_supply),
+                   agrees=max_edge <= SWING_CONVENTION_TOL_STEPS
+                   and max_span <= 2 * SWING_CONVENTION_TOL_STEPS)
+    return out
 
 
 def write_klt_response(log_dir: Path, tag: str, report: dict, export_dir: Path | None = None) -> str:
@@ -861,7 +1093,7 @@ def build_klt_request(analysis: str, cm_point: str | None, vdd_group: float | No
         tag = "tran-sr"
     elif analysis == "dc_swing":
         analysis_card = {"kind": "dc", "args": f"Vsw 0 {SWING_END:.8g} {1.0 / SWING_POINTS:.12g}"}
-        measurements = swing_measurements(config.swing_slope_band)
+        measurements = swing_measurements()
         vdds, exclude = vdd_pairing(corners, supply_mode, supplies)
         tag = "dc-swing"
     elif analysis == "tran_sr_icmr":
@@ -906,10 +1138,12 @@ def build_klt_request(analysis: str, cm_point: str | None, vdd_group: float | No
         # client (0.5.0 when this was written; 0.9.0 as of issue #246), so the
         # "enforce" gate refuses a skewed job (batch_runner_version_mismatch,
         # exit 87). "warn" runs it anyway and records the skew in
-        # environment.remote; the requests built here deliberately use only
-        # `measurements[].spice` cards (no `expr`, no `analysis_steps`), and the
-        # record carries runner_compatibility + a same-grid cross-check against
-        # the committed ac record so a silently-ignored option would show up.
+        # environment.remote; the requests built here use only
+        # `measurements[].spice` cards (no `expr`, no `analysis_steps`) except
+        # the dc_swing request's `slope_band` entries, which need klt >= 0.10.0
+        # on the runner as well as the client, and the record carries
+        # runner_compatibility + a same-grid cross-check against the committed
+        # ac record so a silently-ignored option would show up.
         # Pin the client to the runner's version (--klt-cmd) and pass
         # --batch-runner-check enforce for a `match` campaign.
         #
@@ -928,15 +1162,21 @@ def _corner_values(report: dict, by_supply: bool = False) -> dict[tuple, dict]:
     """Report units keyed (process, temperature) -- or, with by_supply,
     (process, temperature, vdd) so independent supplies cannot overwrite each other."""
     out = {}
-    for c in report.get("corners", []):
+    for i, c in enumerate(report.get("corners", []), 1):
+        try:
+            supply = c.get("supply_v")
+            vdd = None if supply is None else supply.get("vdd")
+            key = _report_key(c["process"], c["temperature_c"], vdd, by_supply=by_supply)
+        except (*IDENTITY_EXC, AttributeError) as exc:
+            raise HarnessError(f"malformed klt report unit {i} identity: {exc}") from exc
+        if key in out:
+            # Two units normalizing to one operating point may carry conflicting
+            # measurements; report order is no basis for picking one.
+            raise HarnessError(f"duplicate klt report unit {i} for normalized point {key}")
         vals = {m["name"]: m["value"] for m in c.get("measurements", [])}
-        key = (c["process"], float(c["temperature_c"]))
-        if by_supply:
-            v = (c.get("supply_v") or {}).get("vdd")
-            key += (None if v is None else round(float(v), 6),)
         out[key] = {
             "values": vals, "status": c.get("status"), "runtime_s": c.get("runtime_s"),
-            "diagnostics": c.get("diagnostics", []), "vdd": (c.get("supply_v") or {}).get("vdd"),
+            "diagnostics": c.get("diagnostics", []), "vdd": vdd,
             "artifacts": c.get("artifacts") or {},
         }
     return out
@@ -1068,17 +1308,18 @@ def klt_fieldnames_cmrr() -> list[str]:
 REPO_REL_RECORDS = "sim/opamp-characterization/records"
 
 
-def _supply_key(v) -> float | None:
-    return None if v in (None, "") else round(float(v), 6)
-
-
 def _num(v) -> float | None:
     return None if v in (None, "") else float(v)
 
 
 def _ref_key(r: dict) -> tuple:
-    """Join key of an AC reference point: process, temperature, supply."""
-    return (r["corner"], float(r["temp_c"]), _supply_key(r.get("vdd_v")))
+    """Join key of an AC reference point: process, temperature, supply.
+
+    sim/lib/point_identity.py owns the normalisation; the supply stays None for
+    legacy AC rows that pre-date per-corner supplies (it joins the key only when
+    the row carries one)."""
+    v = r.get("vdd_v")
+    return (norm_corner(r["corner"]), norm_num(r["temp_c"]), None if v in (None, "") else norm_num(v))
 
 
 def _unavailable_reference(reasons: list[str], skipped: list[dict] | None = None) -> dict:
@@ -1235,186 +1476,26 @@ def crosscheck(reference: dict, cmrr_mid_rows: list[dict], icmr_rows: list[dict]
 # --------------------------------------------------------------------------
 # tran_step (issue #86): closed-loop small-step overshoot / 1% settling bench,
 # an independent time-domain cross-check of the AC bench's phase margin. A klt
-# analysis like icmr/cmrr (one request for the whole grid, batch fleet); the
-# deck only reports raw levels / band crossings and `step_metrics` below turns
-# them into overshoot and settling time, failing (never zeroing) any run that
-# did not produce a well-formed, settled response.
+# analysis like icmr/cmrr (one request for the whole grid, batch fleet).
+#
+# The bench's constants, `.meas` cards and reduction -- `step_metrics`,
+# `analyze_waveform`, `pm_to_overshoot_pct`, `pm_overshoot_summary`, the row
+# fold `tran_step_row` and the `STEP_*` values the request renders -- live in
+# _pvt_tran_step.py and are re-exported at the top of this file. What stays
+# here is its one runner-side join: the table that sets each step row against
+# the AC phase margin of the same (process, temperature, supply) reference
+# point, keyed by this file's `_ref_key`.
 # --------------------------------------------------------------------------
-
-STEP_HALF_V = 0.020  # input steps VDD/2 -/+ 20 mV (40 mV total: linear regime, no slewing)
-STEP_V = 2 * STEP_HALF_V
-STEP_BAND_FRAC = 0.01  # settling band: +-1 % of the step
-STEP_TOL_V = STEP_BAND_FRAC * STEP_V
-STEP_T_DELAY_S = 200e-9
-STEP_T_EDGE_S = 1e-9
-STEP_T_STOP_S = 4e-6  # observation window end; a response not inside the band by here is non-settling
-STEP_T_PRE_S = 190e-9  # pre-edge sample time for v_init / v_ofs
-STEP_PM_TOL_PP = 5.0  # AC-PM-implied vs measured overshoot: agreement tolerance, percentage points
-STEP_EDGE_MID_S = STEP_T_DELAY_S + 0.5 * STEP_T_EDGE_S  # settling time is counted from the edge midpoint
-
-
-def tran_step_measurements() -> list[dict]:
-    t0, t1 = f"{STEP_T_DELAY_S:g}", f"{STEP_T_STOP_S:g}"
-    return [
-        {"name": "v_init", "unit": "V", "spice": f".meas tran v_init find v(out) at={STEP_T_PRE_S:g}"},
-        {"name": "v_ofs", "unit": "V", "spice": f".meas tran v_ofs find v(ofs) at={STEP_T_PRE_S:g}"},
-        {"name": "v_final", "unit": "V", "spice": f".meas tran v_final find v(out) at={t1}"},
-        {"name": "v_peak", "unit": "V", "spice": f".meas tran v_peak max v(out) from={t0} to={t1}"},
-        {"name": "t_lo_cross", "unit": "s", "spice": ".meas tran t_lo_cross when v(out)=v(lo) cross=last"},
-        {"name": "t_hi_cross", "unit": "s", "spice": ".meas tran t_hi_cross when v(out)=v(hi) cross=last"},
-    ]
-
-
-def step_metrics(values: dict, vdd: float, label: str = "tran_step") -> dict:
-    """Overshoot (% of the settled step) and 1 % settling time from the raw
-    deck quantities. Raises HarnessError -- a FAILED measurement, never a
-    zero -- when a quantity is missing/non-finite, the step did not happen, the
-    output is not inside the +-1 % band at the end of the window, or the
-    crossings are inconsistent. `t_hi_cross` is legitimately absent when the
-    response never exceeds the upper band edge (checked against v_peak)."""
-    def num(k, required=True):
-        x = values.get(k)
-        if x is None:
-            if required:
-                raise HarnessError(f"{label}: missing measurement '{k}'")
-            return None
-        if not math.isfinite(x):
-            raise HarnessError(f"{label}: non-finite measurement '{k}'")
-        return float(x)
-
-    v_init, v_ofs, v_final, v_peak = (num(k) for k in ("v_init", "v_ofs", "v_final", "v_peak"))
-    center = 0.5 * vdd + STEP_HALF_V + v_ofs  # same centre the deck's band uses
-    eps = 1e-9
-    if abs((v_final - v_init) - STEP_V) > 0.5 * STEP_V:
-        raise HarnessError(f"{label}: step not seen at the output (v_init={v_init:.5g}, v_final={v_final:.5g})")
-    if abs(v_final - center) > STEP_TOL_V + eps:
-        raise HarnessError(f"{label}: non-settling -- v_final {v_final:.6g} is outside the +-{STEP_BAND_FRAC:.0%} "
-                           f"band around {center:.6g} at t={STEP_T_STOP_S:g}s")
-    t_lo, t_hi = num("t_lo_cross"), num("t_hi_cross", required=False)
-    if t_hi is None and v_peak > center + STEP_TOL_V + eps:
-        raise HarnessError(f"{label}: inconsistent -- v_peak above the upper band edge but no upper crossing")
-    t_end = max(t_lo, t_hi if t_hi is not None else t_lo)
-    if t_end <= STEP_EDGE_MID_S:
-        raise HarnessError(f"{label}: inconsistent -- band crossing at {t_end:g}s precedes the step edge")
-    if t_end >= STEP_T_STOP_S:
-        raise HarnessError(f"{label}: non-settling -- last band crossing {t_end:g}s is at the window end")
-    return {
-        "overshoot_pct": max(0.0, (v_peak - v_final) / (v_final - v_init) * 100.0),
-        "settle_1pct_s": t_end - STEP_EDGE_MID_S,
-        "v_ofs_v": v_ofs, "v_final_v": v_final,
-    }
-
-
-def analyze_waveform(t: list[float], v: list[float], vdd: float, label: str = "tran_step") -> dict:
-    """Reference implementation of the deck's .meas cards on a sampled v(out)
-    waveform (monotonic time axis): derives the same raw quantities and hands
-    them to `step_metrics`. Used by the simulator-free test; also handy for
-    checking a rawfile dumped from a single-corner debug run."""
-    def at(x):
-        for i in range(1, len(t)):
-            if t[i] >= x:
-                return v[i - 1] + (v[i] - v[i - 1]) * (x - t[i - 1]) / (t[i] - t[i - 1])
-        return v[-1]
-
-    def last_cross(level):
-        for i in range(len(t) - 1, 0, -1):
-            a, b = v[i - 1] - level, v[i] - level
-            if a * b <= 0.0 and a != b:
-                return t[i - 1] + (t[i] - t[i - 1]) * (0.0 - a) / (b - a)
-        return None
-
-    v_init = at(STEP_T_PRE_S)
-    v_ofs = v_init - (0.5 * vdd - STEP_HALF_V)
-    center = 0.5 * vdd + STEP_HALF_V + v_ofs
-    raw = {
-        "v_init": v_init, "v_ofs": v_ofs, "v_final": at(STEP_T_STOP_S),
-        "v_peak": max(x for tt, x in zip(t, v) if STEP_T_DELAY_S <= tt <= STEP_T_STOP_S),
-        "t_lo_cross": last_cross(center - STEP_TOL_V), "t_hi_cross": last_cross(center + STEP_TOL_V),
-    }
-    return step_metrics(raw, vdd, label)
-
-
-def pm_to_overshoot_pct(pm_deg: float) -> float:
-    """Step overshoot (%) of the unity-feedback standard second-order loop
-    L(s) = wn^2 / (s (s + 2 zeta wn)) whose phase margin is `pm_deg` (the
-    textbook PM -> zeta -> overshoot chain). PM >= 76.3 deg means zeta >= 1:
-    no overshoot. An approximation: a real op-amp has a third pole/RHP zero."""
-    def pm_of(z):
-        return math.degrees(math.atan(2 * z / math.sqrt(math.sqrt(1 + 4 * z ** 4) - 2 * z ** 2)))
-    if pm_deg <= 0:
-        raise ValueError("phase margin must be positive")
-    lo, hi = 1e-6, 1.0
-    if pm_deg >= pm_of(hi):
-        return 0.0
-    for _ in range(80):
-        mid = 0.5 * (lo + hi)
-        lo, hi = (mid, hi) if pm_of(mid) < pm_deg else (lo, mid)
-    z = 0.5 * (lo + hi)
-    return 100.0 * math.exp(-math.pi * z / math.sqrt(1 - z * z))
-
-
-def tran_step_row(corner: str, temp: float, info: dict, vdd: float | None = None) -> dict:
-    vdd = VDD_BY_CORNER[corner] if vdd is None else float(vdd)
-    m = step_metrics(info["values"], vdd, f"tran_step[{corner}/{temp:g}C]")
-    return {"corner": corner, "temp_c": temp, "vdd_v": vdd, "step_v": STEP_V,
-            "overshoot_pct": m["overshoot_pct"], "settle_1pct_ns": m["settle_1pct_s"] * 1e9,
-            "v_ofs_uv": m["v_ofs_v"] * 1e6, "elapsed_s": round(info["runtime_s"] or 0.0, 2)}
 
 
 def pm_overshoot_table(ac_rows: list[dict], step_rows: list[dict], tol_pp: float = STEP_PM_TOL_PP) -> list[dict]:
-    """AC phase margin vs measured step overshoot, one row per step point.
-    Report only: `agrees` is None when there is no AC reference at the point,
-    else whether |measured - AC-PM-implied| <= tol_pp. Nothing here edits or
-    gates a spec target."""
-    def key(r):  # supply joins the key only when the rows carry it (cartesian campaigns)
-        v = r.get("vdd_v")
-        return (r["corner"], float(r["temp_c"]), None if v in (None, "") else round(float(v), 6))
-
-    ac: dict[tuple, float] = {}
-    dup: set[tuple] = set()
-    for r in ac_rows:
-        k = key(r)
-        if k in ac:
-            dup.add(k)
-        ac[k] = float(r["phase_margin_deg"])
-    out = []
-    for r in step_rows:
-        k, pm, ref_status = key(r), None, "matched"
-        if k in dup:
-            ref_status = "duplicate_reference"
-        elif k in ac:
-            pm = ac[k]
-        elif k[2] is None:  # step row carries no supply: only an unambiguous corner/temp reference qualifies
-            same = [kk for kk in ac if kk[:2] == k[:2]]
-            if len(same) == 1 and same[0] not in dup:
-                pm = ac[same[0]]
-            else:
-                ref_status = "ambiguous_supply" if same else "missing_reference"
-        else:
-            ref_status = "missing_reference"
-        row = {"corner": r["corner"], "temp_c": float(r["temp_c"]), "ac_pm_deg": pm,
-               "expected_overshoot_pct": None, "measured_overshoot_pct": float(r["overshoot_pct"]),
-               "delta_pp": None, "agrees": None, "settle_1pct_ns": float(r["settle_1pct_ns"]),
-               "reference_status": ref_status}
-        if key(r)[2] is not None:
-            row["vdd_v"] = key(r)[2]
-        if pm is not None:
-            row["expected_overshoot_pct"] = pm_to_overshoot_pct(pm)
-            row["delta_pp"] = row["measured_overshoot_pct"] - row["expected_overshoot_pct"]
-            row["agrees"] = abs(row["delta_pp"]) <= tol_pp
-        out.append(row)
-    return out
-
-
-def pm_overshoot_summary(table: list[dict], tol_pp: float = STEP_PM_TOL_PP) -> dict:
-    cmp_rows = [r for r in table if r["agrees"] is not None]
-    return {"tolerance_pp": tol_pp, "points": len(table), "points_with_ac_reference": len(cmp_rows),
-            "points_without_ac_reference": [
-                f"{r['corner']}/{r['temp_c']:g}C" + (f"/{r['vdd_v']:g}V" if "vdd_v" in r else "")
-                + f" ({r.get('reference_status', 'missing_reference')})" for r in table if r["agrees"] is None],
-            "points_disagreeing": [f"{r['corner']}/{r['temp_c']:g}C" + (f"/{r['vdd_v']:g}V" if "vdd_v" in r else "")
-                                for r in cmp_rows if not r["agrees"]],
-            "max_abs_delta_pp": max((abs(r["delta_pp"]) for r in cmp_rows), default=None)}
+    """AC phase margin vs measured step overshoot, one row per step point (the
+    diagnostic's table: _pvt_tran_step.pm_overshoot_table; report only, nothing
+    here edits or gates a spec target). The AC-reference join key is the
+    runner's `_ref_key`, so step rows join the same normalised (process,
+    temperature, optional supply) identity as `index_reference` and
+    `crosscheck`."""
+    return _pm_overshoot_table(ac_rows, step_rows, tol_pp, ref_key=_ref_key)
 
 
 # --------------------------------------------------------------------------
@@ -1422,46 +1503,20 @@ def pm_overshoot_summary(table: list[dict], tol_pp: float = STEP_PM_TOL_PP) -> d
 # Opt-in klt analysis (like icmr/cmrr/tran_step). The body
 # ../testbench/opamp_swing_fixcm.spice.tmpl holds the input common mode at
 # FIXCM_VCM_FRAC*VDD and servos the output across 0..VDD; the sweep comes back
-# as the klt waveform artifact and `fixcm_extract` applies the rules below.
-# It answers one question the unity-buffer dc_swing bench cannot: is that
+# as the klt waveform artifact and `fixcm_extract` applies the rules. It
+# answers one question the unity-buffer dc_swing bench cannot: is that
 # bench's edge set by the output stage, or by the input common mode moving
 # with the output? `swing_fixcm_comparison` puts the two (and icmr) side by
 # side. dc_swing itself, its rule and its CSV are unchanged.
+#
+# The rules -- the `FIXCM_*` constants, `fixcm_extract`, the headroom-proxy and
+# attribution helpers, `fixcm_body_subs`, `swing_fixcm_comparison` -- live in
+# _pvt_swing_fixcm.py and are re-exported at the top of this file. What stays
+# here reads waveform artifacts or records this runner's own bench values: the
+# waveform loader (shared by dc_swing, swing_fixcm and tran_sr_icmr, so ONE live
+# SWING_POINTS governs both the requested sweep and the loader's minimum point
+# count), the two row folds below, and the settings record.
 # --------------------------------------------------------------------------
-
-FIXCM_VCM_FRAC = 0.5  # Vcm = VDD/2: inside the 40 dB ICMR at all 15 points (record 20261009-103006-566b9a5)
-FIXCM_G = 100.0  # servo node e = G * vid (resolves uV-scale vid above ngspice's default vntol, DR-006)
-FIXCM_KS = 1.0  # servo: vid = KS * (v(set) - v(out)) before the clamp
-FIXCM_VID_CLAMP_V = 0.25  # smooth tanh clamp of the servo's vid (input pair fully steered beyond it)
-FIXCM_VID_VALID_V = 0.05  # point validity: |vid| <= this keeps the input pair in its small-signal regime
-FIXCM_CM_TOL_V = 1e-6  # unit validity: |(v(inp)+v(inn))/2 - Vcm| at every point
-FIXCM_VID_CONSISTENCY_V = 1e-9  # v(inp)-v(inn) must equal v(e)/G (the body is what the extractor assumes)
-# Local open-loop gain floors. 12.04 dB = A of 4: a follower's slope A/(1+A) is
-# then 0.8, the dc_swing rule's threshold, so it is the PRIMARY (buffer-
-# equivalent) floor; 40 dB and 60 dB (the ratified gain target, not edited)
-# form the sensitivity band.
-FIXCM_GAIN_FLOORS_DB = {"12db": 20.0 * math.log10(4.0), "40db": 40.0, "60db": 60.0}
-FIXCM_PRIMARY = "12db"
-# Attribution tolerance: buffer and fixed-CM edges within this are "the same
-# edge". 4 sweep steps of VDD/360 at 1.8 V (the dc_swing fleet-vs-local lower
-# edge moved by up to 3 steps, README "Baseline fleet record").
-FIXCM_ATTRIB_TOL_V = 0.02
-FIXCM_REQUIRED = ("v(sw)", "v(out)", "v(e)", "v(inp)", "v(inn)", "v(vdd)")
-# Headroom proxies (saved node voltages / source currents; NOT device
-# operating-point parameters -- klt 0.5.0 on the fleet takes .meas cards only).
-FIXCM_PROXY_NODES = ("v(xdut.d1)", "v(xdut.d2)", "v(xdut.tail)", "i(vdd)")
-assert FIXCM_VID_VALID_V < 0.5 * FIXCM_VID_CLAMP_V  # a valid point is never a clamped one
-
-
-def fixcm_body_subs() -> dict:
-    return {"VCM_FRAC": f"{FIXCM_VCM_FRAC:g}", "G": f"{FIXCM_G:g}", "KS": f"{FIXCM_KS:g}",
-            "EMAX": f"{FIXCM_G * FIXCM_VID_CLAMP_V:g}", "VID_CLAMP": f"{FIXCM_VID_CLAMP_V:g}"}
-
-
-def swing_fixcm_measurements() -> list[dict]:
-    """Sanity `.meas` cards only; the sweep itself is the waveform artifact."""
-    return [{"name": "vout_mid_v", "unit": "V", "spice": ".meas dc vout_mid_v find v(out) at=0.5"},
-            {"name": "vcm_v", "unit": "V", "spice": ".meas dc vcm_v find v(cm) at=0.5"}]
 
 
 def load_wave(info: dict, label: str, required: Iterable[str], optional: Iterable[str] = ()) -> dict[str, list[float]]:
@@ -1494,134 +1549,12 @@ def load_wave(info: dict, label: str, required: Iterable[str], optional: Iterabl
     return out
 
 
-def _interp(xs: list[float], i: int, j: int, t: float) -> float:
-    return xs[i] + t * (xs[j] - xs[i])
-
-
-def fixcm_proxy_columns(vdd: float, wave: dict[str, list[float]]) -> dict[str, list[float] | None]:
-    """Headroom PROXIES from saved node voltages / the supply current (None when
-    the DUT has no such node, e.g. a --netlist candidate with other names):
-    m6_vsg = VDD - v(d2) (output PMOS gate drive), m2_vds = v(d2) - v(tail)
-    (input-pair headroom on the d2 side), tail = v(tail) (tail-source VDS),
-    m3_vsg = VDD - v(d1) (mirror diode, tracks the tail current), iq = -i(vdd)."""
-    d1, d2, tail, ivdd = (wave.get(k) for k in FIXCM_PROXY_NODES)
-    return {
-        "m6_vsg": None if d2 is None else [vdd - v for v in d2],
-        "m2_vds": None if d2 is None or tail is None else [a - b for a, b in zip(d2, tail)],
-        "tail": tail,
-        "m3_vsg": None if d1 is None else [vdd - v for v in d1],
-        "iq": None if ivdd is None else [-v for v in ivdd],
-    }
-
-
-def fixcm_extract(vdd: float, wave: dict[str, list[float]], label: str = "swing_fixcm") -> dict:
-    """Edges, required vid, local gain and headroom proxies of one fixed-CM sweep.
-
-    Rules (README "Fixed-input-common-mode swing diagnostic"):
-    - unit validity: supply equals `vdd`, the set-point sweep covers 0..VDD
-      monotonically, the input common mode is within FIXCM_CM_TOL_V of
-      FIXCM_VCM_FRAC*VDD at every point, and v(inp)-v(inn) == v(e)/G;
-    - local gain A_i = d out / d vid (central difference; one-sided at the ends);
-    - a point is VALID when |vid| <= FIXCM_VID_VALID_V and out and vid both
-      increase across it (A_i > 0, finite);
-    - from the point whose v(out) is nearest VDD/2 (must be valid with A >=
-      the primary floor -- else the operating interval is invalid), walk
-      outward over valid points with A >= floor; the edge is interpolated in
-      dB between the last passing and the first failing point (stop
-      "gain_floor"), or is the last swept point (stop "sweep_end": the gain
-      held to the end of the sweep);
-    - a primary edge whose walk stops at an INVALID point fails the unit.
-    Raises HarnessError for every failure; never returns a guessed edge."""
-    n = len(wave["v(out)"])
-    if n < 5:
-        raise HarnessError(f"{label}: too few sweep points ({n})")
-    sw, out, e = wave["v(sw)"], wave["v(out)"], wave["v(e)"]
-    if any(abs(v - vdd) > 1e-6 * max(1.0, vdd) for v in wave["v(vdd)"]):
-        raise HarnessError(f"{label}: waveform supply is not {vdd:g} V")
-    if any(b <= a for a, b in zip(sw, sw[1:])) or sw[0] > 1e-9 or sw[-1] < 1.0 - 1e-6:
-        raise HarnessError(f"{label}: set-point sweep does not cover 0..VDD monotonically")
-    vcm = FIXCM_VCM_FRAC * vdd
-    cm_err = max(abs(0.5 * (p + q) - vcm) for p, q in zip(wave["v(inp)"], wave["v(inn)"]))
-    if cm_err > FIXCM_CM_TOL_V:
-        raise HarnessError(f"{label}: input common mode not held (max error {cm_err:.3g} V)")
-    vid = [x / FIXCM_G for x in e]
-    mism = max(abs((p - q) - v) for p, q, v in zip(wave["v(inp)"], wave["v(inn)"], vid))
-    if mism > FIXCM_VID_CONSISTENCY_V:
-        raise HarnessError(f"{label}: v(inp)-v(inn) differs from v(e)/G by {mism:.3g} V")
-
-    gain, valid, why = [], [], []
-    for i in range(n):
-        a, b = max(i - 1, 0), min(i + 1, n - 1)
-        d_out, d_vid = out[b] - out[a], vid[b] - vid[a]
-        g = d_out / d_vid if d_vid > 0 else float("nan")
-        gain.append(g)
-        if not (d_out > 0 and d_vid > 0 and math.isfinite(g)):
-            valid.append(False)
-            why.append("non-monotonic")
-        elif abs(vid[i]) > FIXCM_VID_VALID_V:
-            valid.append(False)
-            why.append(f"|vid| {abs(vid[i]):.3g} V > {FIXCM_VID_VALID_V:g} V")
-        else:
-            valid.append(True)
-            why.append("")
-    gdb = [20.0 * math.log10(g) if valid[i] else float("nan") for i, g in enumerate(gain)]
-    m = min(range(n), key=lambda i: abs(out[i] - 0.5 * vdd))
-    floor_p = FIXCM_GAIN_FLOORS_DB[FIXCM_PRIMARY]
-    if not valid[m] or gdb[m] < floor_p:
-        raise HarnessError(f"{label}: invalid operating interval -- mid-supply point (v(out)={out[m]:.4g} V) "
-                           + (f"is invalid ({why[m]})" if not valid[m] else
-                              f"has gain {gdb[m]:.1f} dB < {floor_p:.2f} dB"))
-
-    def walk(floor: float, step: int):
-        """(edge_v, stop, (i_pass, i_fail, t)) walking from m in direction step."""
-        i = m
-        while True:
-            j = i + step
-            if j < 0 or j >= n:
-                return out[i], "sweep_end", (i, i, 0.0)
-            if not valid[j]:
-                return out[i], "invalid", (i, j, 0.0)
-            if gdb[j] < floor:
-                t = (gdb[i] - floor) / (gdb[i] - gdb[j])
-                return _interp(out, i, j, t), "gain_floor", (i, j, t)
-            i = j
-
-    row: dict = {"vcm_v": vcm, "gain_mid_db": gdb[m], "vid_mid_v": vid[m]}
-    for label_f, floor in FIXCM_GAIN_FLOORS_DB.items():
-        sfx = "" if label_f == FIXCM_PRIMARY else f"_{label_f}"
-        if gdb[m] < floor:  # mid gain below this (secondary) floor: no interval exists
-            row[f"out_low_v{sfx}"] = row[f"out_high_v{sfx}"] = row[f"out_width_v{sfx}"] = float("nan")
-            continue
-        lo, lo_stop, lo_at = walk(floor, -1)
-        hi, hi_stop, hi_at = walk(floor, +1)
-        if label_f == FIXCM_PRIMARY:
-            for side, stop, at in (("low", lo_stop, lo_at), ("high", hi_stop, hi_at)):
-                if stop == "invalid":
-                    raise HarnessError(f"{label}: {side} edge not measurable -- the walk reached an invalid point "
-                                       f"at v(out)={out[at[1]]:.4g} V ({why[at[1]]}) with gain still >= "
-                                       f"{floor:.2f} dB")
-            row["low_stop"], row["high_stop"] = lo_stop, hi_stop
-            row["vid_low_v"] = _interp(vid, *lo_at)
-            row["vid_high_v"] = _interp(vid, *hi_at)
-            for name, col in fixcm_proxy_columns(vdd, wave).items():
-                unit = "a" if name == "iq" else "v"
-                for where, at in (("mid", (m, m, 0.0)), ("low", lo_at), ("high", hi_at)):
-                    row[f"{name}_{where}_{unit}"] = _interp(col, *at) if col is not None else float("nan")
-        row[f"out_low_v{sfx}"], row[f"out_high_v{sfx}"] = lo, hi
-        row[f"out_width_v{sfx}"] = hi - lo
-    row["n_points"] = n
-    row["n_invalid_points"] = valid.count(False)
-    return row
-
-
 def fixcm_settings() -> dict:
-    """Every constant the fixed-CM diagnostic's result depends on (recorded)."""
-    return {"vcm_frac_of_vdd": FIXCM_VCM_FRAC, "servo_scale_g": FIXCM_G, "servo_gain_ks": FIXCM_KS,
-            "vid_clamp_v": FIXCM_VID_CLAMP_V, "vid_valid_v": FIXCM_VID_VALID_V, "cm_tol_v": FIXCM_CM_TOL_V,
-            "gain_floors_db": FIXCM_GAIN_FLOORS_DB, "primary_floor": FIXCM_PRIMARY,
-            "attribution_tol_v": FIXCM_ATTRIB_TOL_V,
-            "sweep": f"Vsw 0 {SWING_END:.8g} {1.0 / SWING_POINTS:.12g} (v(set) = VDD*v(sw))",
-            "load": {"cl_f": CL_F, "dc_load": "none (Cload only)"}, "solver_settings": SOLVER_SETTINGS}
+    """Every constant the fixed-CM diagnostic's result depends on (recorded):
+    the diagnostic's own (_pvt_swing_fixcm) plus this runner's live sweep grid,
+    load and solver values."""
+    return _fixcm_settings(swing_points=SWING_POINTS, swing_end=SWING_END, cl_f=CL_F,
+                           solver_settings=SOLVER_SETTINGS)
 
 
 def swing_fixcm_row(corner: str, temp: float, info: dict, vdd: float | None = None) -> dict:
@@ -1637,7 +1570,7 @@ def swing_fixcm_row(corner: str, temp: float, info: dict, vdd: float | None = No
 # Unity-buffer (dc_swing) headroom proxies at that bench's own edges, read from
 # the same waveform artifact the unchanged swing_row() rule ran on. Collected by
 # run_klt_analyses for same-campaign dc_swing units (its `buffer_headroom`
-# return value, keyed (corner, temp, rounded vdd)); feeds the comparison only
+# return value, keyed by point_key); feeds the comparison only
 # (the dc_swing CSV is unchanged).
 
 
@@ -1658,81 +1591,6 @@ def buffer_edge_headroom(info: dict, row: dict, label: str = "dc_swing") -> dict
     return out
 
 
-def _attribute(side: str, buffer_edge: float, fixcm_edge: float, tol: float) -> str:
-    """Rule: a buffer edge INSIDE the fixed-CM (output-stage) range by more than
-    `tol` cannot be an output-stage limit -> "input_cm" (the follower's moving
-    input common mode binds first); within `tol` -> "output_stage"; a fixed-CM
-    edge inside the buffer edge is contradictory -> "inconsistent"."""
-    inside = (buffer_edge - fixcm_edge) if side == "low" else (fixcm_edge - buffer_edge)
-    if inside > tol:
-        return "input_cm"
-    if inside >= -tol:
-        return "output_stage"
-    return "inconsistent"
-
-
-def swing_fixcm_comparison(fixcm_rows: list[dict], swing_rows: list[dict] | None, icmr_rows: list[dict] | None,
-                           buffer_headroom: dict | None = None, tol: float = FIXCM_ATTRIB_TOL_V) -> dict:
-    """Per-point comparison of the fixed-CM diagnostic with the unchanged
-    unity-buffer metric and the ICMR (40 dB) window at matching (process,
-    temperature, supply). Report only: no spec target or dc_swing figure is
-    edited or re-graded. A point lacking a buffer row is not attributed; a
-    point whose fixed Vcm is outside its ICMR window (or has no ICMR row) is
-    attributed with `vcm_inside_icmr` False/None and `conclusive` False."""
-    def key(r):
-        return (r["corner"], float(r["temp_c"]), round(float(r["vdd_v"]), 6))
-
-    sw = {key(r): r for r in swing_rows or []}
-    ic = {key(r): r for r in icmr_rows or []}
-    bh = buffer_headroom or {}
-    table, unmatched = [], []
-    for f in fixcm_rows:
-        k = key(f)
-        b = sw.get(k)
-        name = f"{k[0]}/{k[1]:g}C/{k[2]:g}V"
-        if b is None:
-            unmatched.append(f"{name}: no unity-buffer (dc_swing) row in this campaign")
-            continue
-        i = ic.get(k)
-        vcm = float(f["vcm_v"])
-        inside = None if i is None else float(i["icmr_low_v"]) <= vcm <= float(i["icmr_high_v"])
-        row = {"corner": k[0], "temp_c": k[1], "vdd_v": k[2], "vcm_v": vcm, "vcm_inside_icmr": inside,
-               "icmr_low_v": None if i is None else float(i["icmr_low_v"]),
-               "icmr_high_v": None if i is None else float(i["icmr_high_v"]),
-               "buffer_vpp_v": float(b["vpp_v"]),
-               "fixcm_vpp_v": float(f["out_width_v"])}
-        for side, bcol, fcol in (("low", "vout_min_v", "out_low_v"), ("high", "vout_max_v", "out_high_v")):
-            be, fe = float(b[bcol]), float(f[fcol])
-            att = _attribute(side, be, fe, tol)
-            outside = None if i is None else (be < float(i["icmr_low_v"]) if side == "low"
-                                              else be > float(i["icmr_high_v"]))
-            row[side] = {
-                "buffer_edge_v": be, "fixcm_edge_v": fe, "fixcm_stop": f.get(f"{side}_stop"),
-                "attribution": att,
-                "buffer_edge_cm_outside_icmr": outside,
-                "conclusive": bool(inside) and att != "inconsistent",
-                "fixcm_headroom": {"vid_v": f.get(f"vid_{side}_v"),
-                                   "m6_vsg_v": f.get(f"m6_vsg_{side}_v"), "m6_vsg_mid_v": f.get("m6_vsg_mid_v"),
-                                   "m2_vds_v": f.get(f"m2_vds_{side}_v"), "tail_v": f.get(f"tail_{side}_v"),
-                                   "iq_a": f.get(f"iq_{side}_a"), "iq_mid_a": f.get("iq_mid_a")},
-                "buffer_headroom": (bh.get(k) or {}).get(side),
-            }
-        table.append(row)
-    counts: dict[str, int] = {}
-    for r in table:
-        for side in ("low", "high"):
-            c = r[side]["attribution"] + ("" if r[side]["conclusive"] else " (inconclusive)")
-            counts[f"{side}: {c}"] = counts.get(f"{side}: {c}", 0) + 1
-    return {"rule": {"primary_floor": FIXCM_PRIMARY, "primary_floor_db": FIXCM_GAIN_FLOORS_DB[FIXCM_PRIMARY],
-                     "tolerance_v": tol,
-                     "input_cm": "buffer edge inside the fixed-CM edge by > tolerance",
-                     "output_stage": "edges agree within tolerance",
-                     "inconsistent": "fixed-CM edge inside the buffer edge by > tolerance",
-                     "conclusive": "fixed Vcm inside the same point's 40 dB ICMR window and not inconsistent"},
-            "points": len(table), "unmatched": unmatched, "summary": counts,
-            "icmr_available": bool(icmr_rows), "table": table}
-
-
 # --------------------------------------------------------------------------
 # ICMR-aware unity-buffer slew diagnostic (issue #185). Opt-in klt analysis
 # `tran_sr_icmr`; the standard `tran_sr` stimulus, definition and CSV are
@@ -1742,232 +1600,35 @@ def swing_fixcm_comparison(fixcm_rows: list[dict], swing_rows: list[dict] | None
 # validity rules (`icmr_sr_extract`) so a missing crossing, an unsettled
 # response or a linear (non-slewing) step can never become a slew claim.
 # README "ICMR-aware slew diagnostic" documents the rules.
+#
+# The rules -- the `ICMR_SR_*` constants, `select_icmr_step`, `icmr_sr_edge`,
+# `icmr_sr_extract` and the row/verdict/summary helpers -- live in
+# _pvt_tran_sr_icmr.py and are re-exported at the top of this file. What stays
+# here is the runner side: the wrappers that hand the sibling this runner's
+# standard `tran_sr` stimulus fractions and solver settings, the row fold that
+# loads the waveform, the ICMR-coverage check, and the submission
+# (`run_tran_sr_icmr`, alongside every other `klt sim` submit).
 # --------------------------------------------------------------------------
-
-ICMR_SR_GUARD_V = 0.05  # guard band kept between the step and each measured ICMR edge
-ICMR_SR_MIN_SPAN_V = 0.20  # smaller steps are not "large-signal" (20-80 % segment would be < 0.12 V)
-ICMR_SR_T_DELAY_S, ICMR_SR_T_EDGE_S, ICMR_SR_T_PW_S, ICMR_SR_T_STOP_S = 200e-9, 1e-9, 1e-6, 2.2e-6  # = SR_TIMING / SR_TRAN_ARGS
-ICMR_SR_CL_F, ICMR_SR_IBIAS_A = 2e-12, 5e-6  # numeric twins of CL_F / IBIAS_A
-ICMR_SR_END_MARGIN_S = 10e-9  # the rise region ends this long before the falling edge starts
-ICMR_SR_REACH_TOL = 0.10  # settled output change must equal the commanded step within this fraction
-ICMR_SR_SETTLE_TOL = 0.01  # output moves < 1 % of the step over the last 10 % of the observation region
-ICMR_SR_RATE_WINDOW_S = 6e-9  # finite-difference window of dv/dt
-ICMR_SR_PLATEAU_FRAC = 0.9  # a sample is "at the slew rate" when |dv/dt| >= this fraction of the peak
-ICMR_SR_SLEW_MIN_FRAC = 0.40  # >= this fraction of the 20-80 % transit at the plateau rate: slew_limited
-ICMR_SR_LINEAR_MAX_FRAC = 0.15  # < this fraction: linear settling (a single pole gives ~0.08); between: inconclusive
-ICMR_SR_TAIL_VDS_LOSS_V = 0.10  # proxy: tail-source VDS below this = tail current at risk
-ICMR_SR_PAIR_VDS_LOSS_V = 0.10  # proxy: input-pair VDS below this = pair leaving saturation
-ICMR_SR_GAIN_RATIO = 1.10  # ICMR-step fall SR >= this x the standard fall SR (same point): input range contributes
-ICMR_SR_SAME_BAND = 0.90  # ratio in [this, GAIN_RATIO): no input-range effect; below: inconclusive
-ICMR_SR_REQUIRED = ("time", "v(out)", "v(inp)", "i(vdd)")
-ICMR_SR_PROXY_NODES = ("v(xdut.d1)", "v(xdut.d2)", "v(xdut.tail)")
-ICMR_SR_CLASSES = ("slew_limited", "linear", "inconclusive", "invalid")
 
 
 def select_icmr_step(vdd: float, icmr_low: float, icmr_high: float, guard: float = ICMR_SR_GUARD_V,
                      min_span: float = ICMR_SR_MIN_SPAN_V) -> dict:
     """Step levels inside one point's measured ICMR window: the standard stimulus
-    (SR_FRAC_LOW..SR_FRAC_HIGH x VDD) intersected with [icmr_low + guard,
-    icmr_high - guard]. `usable` is False -- with a reason, never a clamped
-    guess -- when the window is missing/inverted or the intersection is narrower
-    than `min_span`. `same_as_standard` marks a window that already contains the
-    standard stimulus (the diagnostic then repeats the standard step)."""
-    std_lo, std_hi = SR_FRAC_LOW * vdd, SR_FRAC_HIGH * vdd
-    out = {"std_low_v": std_lo, "std_high_v": std_hi, "icmr_low_v": icmr_low, "icmr_high_v": icmr_high,
-           "guard_v": guard, "usable": False, "reason": "", "v_low_v": float("nan"), "v_high_v": float("nan"),
-           "same_as_standard": False}
-    if not all(math.isfinite(x) for x in (vdd, icmr_low, icmr_high)) or icmr_high <= icmr_low:
-        out["reason"] = "ICMR window missing or empty"
-        return out
-    out["std_below_icmr_v"] = max(0.0, icmr_low - std_lo)
-    out["std_above_icmr_v"] = max(0.0, std_hi - icmr_high)
-    out["std_inside_icmr"] = out["std_below_icmr_v"] == 0.0 and out["std_above_icmr_v"] == 0.0
-    lo, hi = max(std_lo, icmr_low + guard), min(std_hi, icmr_high - guard)
-    if hi - lo < min_span:
-        out["reason"] = (f"no useful large-signal step: usable window {max(hi - lo, 0.0):.3f} V "
-                         f"< {min_span:g} V after the {guard:g} V guard bands")
-        return out
-    out.update({"usable": True, "v_low_v": lo, "v_high_v": hi,
-                "same_as_standard": abs(lo - std_lo) < 1e-12 and abs(hi - std_hi) < 1e-12})
-    return out
+    (this runner's SR_FRAC_LOW..SR_FRAC_HIGH x VDD) intersected with
+    [icmr_low + guard, icmr_high - guard] (the diagnostic's rule:
+    _pvt_tran_sr_icmr.select_icmr_step)."""
+    return _select_icmr_step(vdd, icmr_low, icmr_high, guard, min_span,
+                             std_fracs=(SR_FRAC_LOW, SR_FRAC_HIGH))
 
 
-def _at(t: list[float], v: list[float], x: float) -> float:
-    if x <= t[0]:
-        return v[0]
-    for i in range(1, len(t)):
-        if t[i] >= x:
-            return v[i - 1] + (v[i] - v[i - 1]) * (x - t[i - 1]) / (t[i] - t[i - 1]) if t[i] > t[i - 1] else v[i]
-    return v[-1]
-
-
-def _first_cross(t: list[float], v: list[float], level: float, t0: float, t1: float, rising: bool) -> float | None:
-    """First interpolated crossing of `level` in [t0, t1], in the stated direction."""
-    for i in range(1, len(t)):
-        if t[i] < t0 or t[i - 1] > t1:
-            continue
-        a, b = v[i - 1] - level, v[i] - level
-        if (a < 0.0 <= b) if rising else (a > 0.0 >= b):
-            return t[i - 1] + (t[i] - t[i - 1]) * (0.0 - a) / (b - a)
-    return None
-
-
-def _empty_edge(cls: str, reason: str) -> dict:
-    nan = float("nan")
-    return {"class": cls, "reason": reason, "sr_avg": nan, "sr_peak": nan, "sr_claim": nan, "plateau_frac": nan,
-            "t2080_s": nan, "v_start": nan, "v_end": nan, "i_load_peak_a": nan, "tail_min_v": nan,
-            "pair_vds_min_v": nan, "m3_vsg_peak_v": nan, "i_supply_excess_peak_a": nan,
-            "i_supply_excess_pre_a": nan, "input_headroom_loss": ""}
-
-
-def icmr_sr_edge(wave: dict[str, list[float]], v_from: float, v_to: float, t0: float, t1: float,
-                 vdd: float) -> dict:
-    """Validity rules and metrics of ONE edge of the ICMR-aware step (observation
-    region [t0, t1]; the input commanded v_from -> v_to). Never raises for a
-    response problem: it returns class "invalid" with the reason and no slew
-    numbers. Order: step reached -> settled -> both crossings -> segment shape."""
-    t, v = wave["time"], wave["v(out)"]
-    if len(t) < 10 or any(b < a for a, b in zip(t, t[1:])):
-        return _empty_edge("invalid", "time axis too short or non-monotonic")
-    if t[0] > t0 or t[-1] < t1 - 1e-12:
-        return _empty_edge("invalid", "waveform does not cover the observation region")
-    rising = v_to > v_from
-    v_start, v_end = _at(t, v, t0), _at(t, v, t1)
-    d_cmd, d_out = v_to - v_from, v_end - v_start
-    if not all(math.isfinite(x) for x in (v_start, v_end)):
-        return _empty_edge("invalid", "non-finite output")
-    if abs(d_out - d_cmd) > ICMR_SR_REACH_TOL * abs(d_cmd):
-        e = _empty_edge("invalid", f"step not reached (output moved {d_out:.4g} V of {d_cmd:.4g} V commanded)")
-        e.update(v_start=v_start, v_end=v_end)
-        return e
-    drift = _at(t, v, t1) - _at(t, v, t1 - 0.1 * (t1 - t0))
-    if abs(drift) > ICMR_SR_SETTLE_TOL * abs(d_out):
-        e = _empty_edge("invalid", f"unsettled (still moving {drift:.3g} V over the last 10 % of the region)")
-        e.update(v_start=v_start, v_end=v_end)
-        return e
-    v20, v80 = v_start + 0.2 * d_out, v_start + 0.8 * d_out
-    t20 = _first_cross(t, v, v20, t0, t1, rising)
-    t80 = _first_cross(t, v, v80, t0, t1, rising)
-    if t20 is None or t80 is None:
-        e = _empty_edge("invalid", "missing 20 % / 80 % crossing")
-        e.update(v_start=v_start, v_end=v_end)
-        return e
-    if t80 <= t20:
-        e = _empty_edge("invalid", "inconsistent crossings (80 % level not after 20 % level)")
-        e.update(v_start=v_start, v_end=v_end)
-        return e
-    # dv/dt on a uniform grid across the 20-80 % transit (central difference over the rate window)
-    n, h = 200, 0.5 * ICMR_SR_RATE_WINDOW_S
-    ts = [t20 + (t80 - t20) * (k + 0.5) / n for k in range(n)]
-    sign = 1.0 if rising else -1.0
-    rate = [sign * (_at(t, v, x + h) - _at(t, v, x - h)) / (2 * h) for x in ts]
-    peak = max(rate)
-    plateau = sum(1 for r in rate if r >= ICMR_SR_PLATEAU_FRAC * peak) / n if peak > 0 else 0.0
-    cls = ("slew_limited" if plateau >= ICMR_SR_SLEW_MIN_FRAC else
-           "linear" if plateau < ICMR_SR_LINEAR_MAX_FRAC else "inconclusive")
-    sr_avg = 0.6 * abs(d_out) / (t80 - t20)
-    k_peak = rate.index(peak)
-    t_peak = ts[k_peak]
-    out = _empty_edge(cls, "" if cls == "slew_limited" else
-                      "linear settling (no sustained slew-limited segment)" if cls == "linear" else
-                      "inconclusive (plateau fraction between the linear and slew-limited bounds)")
-    out.update(sr_avg=sr_avg, sr_peak=peak, sr_claim=sr_avg if cls == "slew_limited" else float("nan"),
-               plateau_frac=plateau, t2080_s=t80 - t20, v_start=v_start, v_end=v_end,
-               i_load_peak_a=ICMR_SR_CL_F * peak)
-    ivdd = wave["i(vdd)"]
-    out["i_supply_excess_peak_a"] = -_at(t, ivdd, t_peak) - ICMR_SR_IBIAS_A
-    out["i_supply_excess_pre_a"] = -_at(t, ivdd, t0) - ICMR_SR_IBIAS_A
-    d1, d2, tail = (wave.get(k) for k in ICMR_SR_PROXY_NODES)
-    if tail is not None:
-        idx = [i for i, x in enumerate(t) if t20 <= x <= t80] or [min(range(len(t)), key=lambda i: abs(t[i] - t_peak))]
-        out["tail_min_v"] = min(tail[i] for i in idx)
-        if d1 is not None and d2 is not None:
-            out["pair_vds_min_v"] = min(min(d1[i], d2[i]) - tail[i] for i in idx)
-            out["m3_vsg_peak_v"] = vdd - _at(t, d1, t_peak)
-        loss = out["tail_min_v"] < ICMR_SR_TAIL_VDS_LOSS_V or (
-            math.isfinite(out["pair_vds_min_v"]) and out["pair_vds_min_v"] < ICMR_SR_PAIR_VDS_LOSS_V)
-        out["input_headroom_loss"] = int(loss)
-    return out
-
-
-def icmr_sr_verdict(step: dict, fall_class: str, fall_claim: float, std_fall: float | None) -> str:
-    """Attribution of the falling-edge result at one point. Only a slew_limited
-    ICMR-step fall can support a claim; a smaller amplitude alone never does."""
-    if not step["usable"]:
-        return "no_useful_step"
-    if step.get("std_inside_icmr"):
-        return "standard_inside_icmr"
-    if fall_class != "slew_limited" or not math.isfinite(fall_claim):
-        return "inconclusive"
-    if std_fall is None or not math.isfinite(std_fall) or std_fall <= 0:
-        return "no_standard_reference"
-    ratio = fall_claim / std_fall
-    if ratio >= ICMR_SR_GAIN_RATIO:
-        return "input_range_contributes"
-    return "no_input_range_effect" if ratio >= ICMR_SR_SAME_BAND else "inconclusive"
-
-
-def icmr_sr_extract(vdd: float, step: dict, wave: dict[str, list[float]], std_fall: float | None = None,
-                    std_rise: float | None = None) -> dict:
-    """Both edges + verdict of one point from its waveform (pure; no simulator)."""
-    lo, hi = step["v_low_v"], step["v_high_v"]
-    t_r0 = ICMR_SR_T_DELAY_S
-    t_f0 = ICMR_SR_T_DELAY_S + ICMR_SR_T_EDGE_S + ICMR_SR_T_PW_S
-    rise = icmr_sr_edge(wave, lo, hi, t_r0, t_f0 - ICMR_SR_END_MARGIN_S, vdd)
-    fall = icmr_sr_edge(wave, hi, lo, t_f0 + ICMR_SR_T_EDGE_S, ICMR_SR_T_STOP_S, vdd)
-    return icmr_sr_row_fields(step, rise, fall, std_rise, std_fall)
-
-
-def _us(x: float) -> float:
-    return x / 1e6
-
-
-def icmr_sr_row_fields(step: dict, rise: dict, fall: dict, std_rise: float | None,
-                       std_fall: float | None) -> dict:
-    nan = float("nan")
-    row = {
-        "icmr_low_v": step["icmr_low_v"], "icmr_high_v": step["icmr_high_v"], "guard_v": step["guard_v"],
-        "std_low_v": step["std_low_v"], "std_high_v": step["std_high_v"],
-        "std_below_icmr_v": step.get("std_below_icmr_v", nan), "std_above_icmr_v": step.get("std_above_icmr_v", nan),
-        "step_low_v": step["v_low_v"], "step_high_v": step["v_high_v"],
-        "step_usable": int(step["usable"]), "same_as_standard": int(step["same_as_standard"]),
-        "std_sr_rise_v_per_us": nan if std_rise is None else std_rise,
-        "std_sr_fall_v_per_us": nan if std_fall is None else std_fall,
-    }
-    for name, e in (("rise", rise), ("fall", fall)):
-        row.update({
-            f"{name}_class": e["class"], f"{name}_reason": e["reason"],
-            f"{name}_sr_avg_v_per_us": _us(e["sr_avg"]), f"{name}_sr_peak_v_per_us": _us(e["sr_peak"]),
-            f"{name}_sr_claim_v_per_us": _us(e["sr_claim"]), f"{name}_plateau_frac": e["plateau_frac"],
-            f"{name}_t2080_ns": e["t2080_s"] * 1e9, f"{name}_v_start_v": e["v_start"], f"{name}_v_end_v": e["v_end"],
-            f"{name}_i_load_peak_ua": e["i_load_peak_a"] * 1e6,
-            f"{name}_i_supply_excess_peak_ua": e["i_supply_excess_peak_a"] * 1e6,
-            f"{name}_i_supply_excess_pre_ua": e["i_supply_excess_pre_a"] * 1e6,
-            f"{name}_tail_min_v": e["tail_min_v"], f"{name}_pair_vds_min_v": e["pair_vds_min_v"],
-            f"{name}_m3_vsg_peak_v": e["m3_vsg_peak_v"], f"{name}_input_headroom_loss": e["input_headroom_loss"],
-        })
-    ratio = row["fall_sr_claim_v_per_us"] / std_fall if std_fall and math.isfinite(row["fall_sr_claim_v_per_us"]) else nan
-    row["fall_sr_ratio_to_std"] = ratio
-    row["verdict"] = icmr_sr_verdict(step, fall["class"], row["fall_sr_claim_v_per_us"], std_fall)
-    return row
-
-
-def icmr_sr_unusable_row(step: dict, std_rise: float | None, std_fall: float | None) -> dict:
-    """Row of a point whose ICMR window admits no useful step (nothing simulated)."""
-    e = _empty_edge("invalid", step["reason"])
-    return icmr_sr_row_fields(step, e, dict(e), std_rise, std_fall)
+def plan_icmr_steps(icmr_rows: list[dict]) -> dict[tuple, dict]:
+    """Index steps by point identity and retain the campaign temperature for simulation."""
+    return _plan_icmr_steps(icmr_rows, std_fracs=(SR_FRAC_LOW, SR_FRAC_HIGH))
 
 
 def tran_sr_icmr_settings() -> dict:
-    return {"guard_v": ICMR_SR_GUARD_V, "min_span_v": ICMR_SR_MIN_SPAN_V,
-            "stimulus": "standard 0.3..0.7*VDD intersected with [ICMR_low+guard, ICMR_high-guard] of the same point",
-            "end_margin_s": ICMR_SR_END_MARGIN_S, "timing": {"delay_s": ICMR_SR_T_DELAY_S, "edge_s": ICMR_SR_T_EDGE_S, "pw_s": ICMR_SR_T_PW_S,
-                       "stop_s": ICMR_SR_T_STOP_S}, "reach_tol": ICMR_SR_REACH_TOL,
-            "settle_tol": ICMR_SR_SETTLE_TOL, "rate_window_s": ICMR_SR_RATE_WINDOW_S,
-            "plateau_frac_of_peak": ICMR_SR_PLATEAU_FRAC, "slew_limited_min_fraction": ICMR_SR_SLEW_MIN_FRAC,
-            "linear_max_fraction": ICMR_SR_LINEAR_MAX_FRAC, "tail_vds_loss_v": ICMR_SR_TAIL_VDS_LOSS_V,
-            "pair_vds_loss_v": ICMR_SR_PAIR_VDS_LOSS_V, "gain_ratio": ICMR_SR_GAIN_RATIO,
-            "same_band_ratio": ICMR_SR_SAME_BAND, "solver_settings": SOLVER_SETTINGS}
+    """The diagnostic's recorded settings, with this runner's live solver settings."""
+    return _tran_sr_icmr_settings(solver_settings=SOLVER_SETTINGS)
 
 
 def tran_sr_icmr_row(corner: str, temp: float, info: dict, vdd: float, step: dict,
@@ -1981,46 +1642,109 @@ def tran_sr_icmr_row(corner: str, temp: float, info: dict, vdd: float, step: dic
     return row
 
 
-def plan_icmr_steps(icmr_rows: list[dict]) -> dict[tuple, dict]:
-    """select_icmr_step for every icmr row of the campaign, keyed (corner, temp, vdd)."""
-    return {(r["corner"], float(r["temp_c"]), round(float(r["vdd_v"]), 6)):
-            select_icmr_step(float(r["vdd_v"]), float(r["icmr_low_v"]), float(r["icmr_high_v"]))
-            for r in icmr_rows}
+def _icmr_rows_for_slew(rows, expected, errors):
+    """Check ICMR coverage and pass rows with usable identities to the step planner."""
+    present = set()
+    valid = []
+    for i, row in enumerate(rows, 1):
+        try:
+            key = point_key(row)
+        except IDENTITY_EXC as exc:
+            errors.append(f"tran_sr_icmr: malformed icmr row {i}: {exc}")
+            continue
+        present.add(key)
+        valid.append(dict(row, corner=key[0]))
+    missing = [f"{c}/{t:g}C/{v:g}V" for c, t, v in expected
+               if _report_key(c, t, v, by_supply=True) not in present]
+    if missing:
+        errors.append(f"tran_sr_icmr: no icmr row (failed or absent) for {', '.join(missing)} -- skipped")
+    return valid
 
 
-def tran_sr_icmr_summary(rows: list[dict]) -> dict:
-    counts: dict[str, int] = {}
-    for r in rows:
-        counts[r["verdict"]] = counts.get(r["verdict"], 0) + 1
-    return {"points": len(rows), "verdict_counts": counts,
-            "fall_class_counts": {c: sum(1 for r in rows if r["fall_class"] == c) for c in ICMR_SR_CLASSES},
-            "note": "diagnostic metric only; no target closure or topology adoption is implied"}
+# A failed `klt sim` whose job never ran because the fleet refused it capacity:
+# the shared vCPU budget (BATCH_MAX_VCPU), the concurrency cap
+# (BATCH_MAX_CONCURRENT_INSTANCES) or klt's own `batch_no_capacity` code for
+# either. All three are retried; any other failure is reported at once.
+CAPACITY_REFUSAL_MARKERS = ("BATCH_MAX_CONCURRENT_INSTANCES", "BATCH_MAX_VCPU", "batch_no_capacity")
+
+
+def is_capacity_refusal(exc: HarnessError) -> bool:
+    """Whether a failed submit was refused for fleet capacity. Read from the
+    whole saved stderr of a KltSimError, not only its message: the message
+    carries a 500-character excerpt, and klt's `code` follows the provision
+    script's long explanation of the refusal."""
+    text = f"{exc} {getattr(exc, 'stderr', '') or ''}"
+    return any(marker in text for marker in CAPACITY_REFUSAL_MARKERS)
+
+
+# The fleet script's own diagnostic for the worker-host credential blip it
+# already retries its READS on (2am#9953): every `aws` process resolves the
+# profile's instance-metadata credential chain anew, and now and then finds
+# none before any API call is made. A submit that died of it before the fleet
+# launched the job spent nothing, so it is resubmitted. klt writes
+# `batch-receipt.json` into the submit's directory once a launch is accepted;
+# a failure with a receipt present is never retried, because resubmitting
+# would launch the same job twice.
+CREDENTIAL_BLIP_MARKER = "No credentials found in credential_source"
+
+
+def is_prelaunch_credential_blip(exc: HarnessError, outdir: Path) -> bool:
+    """Whether a failed submit was the credential blip and launched nothing."""
+    text = f"{exc} {getattr(exc, 'stderr', '') or ''}"
+    return CREDENTIAL_BLIP_MARKER in text and not any(outdir.glob("batch-receipt*.json"))
 
 
 def _timed_klt_submit(req_path: Path, tag: str, log_dir: Path,
                       backend: str) -> tuple[dict | None, float, HarnessError | None]:
-    """One `klt sim` submit, timed, with the fleet capacity retry -- shared by
-    run_klt_analyses and run_tran_sr_icmr. The fleet is shared and capped
-    (BATCH_MAX_CONCURRENT_INSTANCES): a submit refused for capacity is retried
-    after a wait (still the fleet, never a local fallback); any other failure is
-    reported at once. Every wait is announced on stderr -- tag, retry count,
-    wait duration -- so a delayed request is diagnosable from stderr alone.
+    """One `klt sim` submit, timed, with the fleet retry -- shared by
+    run_klt_analyses and run_tran_sr_icmr. Two failures are retried after a
+    wait (still the fleet, never a local fallback): a submit refused for
+    capacity (is_capacity_refusal -- the fleet is shared and capped by its vCPU
+    budget and its instance concurrency), and a submit the worker's credential
+    blip killed before anything launched (is_prelaunch_credential_blip). Any
+    other failure is reported at once. Every wait is announced on stderr --
+    tag, cause, retry count, wait duration -- so a delayed request is
+    diagnosable from stderr alone.
     Returns (report, wall_seconds, exc); exc is None exactly when the fleet
     accepted the request."""
     print(f"klt sim {tag} ({backend}) ...", file=sys.stderr)
+    outdir = log_dir / f"klt-{tag}"
     t0 = time.monotonic()
     exc = None
     for attempt in range(CAPACITY_RETRIES + 1):
         try:
-            return run_klt_sim(req_path, log_dir / f"klt-{tag}", backend), time.monotonic() - t0, None
+            return run_klt_sim(req_path, outdir, backend), time.monotonic() - t0, None
         except HarnessError as e:
             exc = e
-            if "BATCH_MAX_CONCURRENT_INSTANCES" not in str(e) or attempt == CAPACITY_RETRIES:
+            cause = ("fleet at capacity" if is_capacity_refusal(e)
+                     else "credential blip before launch" if is_prelaunch_credential_blip(e, outdir)
+                     else None)
+            if cause is None or attempt == CAPACITY_RETRIES:
                 break
-            print(f"klt sim {tag}: fleet at capacity, retry {attempt + 1}/{CAPACITY_RETRIES} in {CAPACITY_WAIT_S}s",
+            print(f"klt sim {tag}: {cause}, retry {attempt + 1}/{CAPACITY_RETRIES} in {CAPACITY_WAIT_S}s",
                   file=sys.stderr)
             time.sleep(CAPACITY_WAIT_S)
     return None, time.monotonic() - t0, exc
+
+
+def _record_klt_job(log_dir: Path, tag: str, report: dict, wall: float, backend: str, snapshot_run_dir: Path,
+                    req_path: Path, klt_jobs: list[dict], *, config: CampaignConfig) -> dict:
+    """Persist one accepted `klt sim` response envelope and append its job entry
+    to `klt_jobs`; returns the response's environment block for the caller's
+    provenance check. The one writer shared by run_klt_analyses and
+    run_tran_sr_icmr (issue #530): both passes of a campaign record the same
+    nine fields against the same response path. The entry precedes the caller's
+    grading, so a response it then rejects keeps its envelope and its entry."""
+    response_rel = write_klt_response(log_dir, tag, report, config.export_envelope_dir)
+    env = report.get("environment", {})
+    klt_jobs.append({
+        "tag": tag, "backend": backend, "status": report.get("status"),
+        "corner_count": report.get("corner_count"), "wall_s": round(wall, 1), "remote": env.get("remote"),
+        "diagnostic_counts": report.get("diagnostic_counts"),
+        "request": f"sim/opamp-characterization/netlist-snapshots/{snapshot_run_dir.name}/{req_path.name}",
+        "response": response_rel,
+    })
+    return env
 
 
 def run_tran_sr_icmr(pdk, corners, backend, req_dir, log_dir, snapshot_run_dir, results, errors, klt_jobs,
@@ -2029,12 +1753,14 @@ def run_tran_sr_icmr(pdk, corners, backend, req_dir, log_dir, snapshot_run_dir, 
     """Second phase (needs the campaign's icmr rows): one single-unit `klt sim`
     request per usable point; unusable points become explicit no_useful_step
     rows. Batch failures are reported, never retried locally."""
-    steps = plan_icmr_steps(icmr_rows)  # (corner, temp, rounded vdd) -> select_icmr_step() result
-    std = {(r["corner"], float(r["temp_c"]), round(float(r["vdd_v"]), 6)): r for r in std_rows or []}
+    steps = plan_icmr_steps(icmr_rows)
+    std = {point_key(r): r for r in std_rows or []}
     out = results["tran_sr_icmr"]
     todo = []
-    for (corner, temp, vdd), step in steps.items():
-        s = std.get((corner, temp, vdd))
+    for key, step in steps.items():
+        corner, _, vdd = key
+        temp = step["temp_c"]
+        s = std.get(key)
         sr, sf = (None, None) if s is None else (float(s["sr_rise_v_per_us"]), float(s["sr_fall_v_per_us"]))
         if step["usable"]:
             todo.append((corner, temp, vdd, step, sr, sf))
@@ -2058,24 +1784,18 @@ def run_tran_sr_icmr(pdk, corners, backend, req_dir, log_dir, snapshot_run_dir, 
             errors.append(f"{label}: {exc}")
             print(f"{label}: FAIL {exc}", file=sys.stderr)
             continue
-        response_rel = write_klt_response(log_dir, tag, report, config.export_envelope_dir)
-        klt_reports.append((tag, report))
-        env = report.get("environment", {})
-        klt_jobs.append({
-            "tag": tag, "backend": backend, "status": report.get("status"),
-            "corner_count": report.get("corner_count"), "wall_s": round(wall, 1), "remote": env.get("remote"),
-            "diagnostic_counts": report.get("diagnostic_counts"),
-            "request": f"sim/opamp-characterization/netlist-snapshots/{snapshot_run_dir.name}/{req_path.name}",
-            "response": response_rel,
-        })
+        env = _record_klt_job(log_dir, tag, report, wall, backend, snapshot_run_dir, req_path, klt_jobs,
+                              config=config)
         if "error" in report:
             errors.append(f"{label}: klt error: {report['error'].get('message')}")
             continue
         if backend == "batch" and not env.get("remote"):
             errors.append(f"{label}: batch response carries no environment.remote provenance -- refusing")
             continue
-        info = _corner_values(report, by_supply=True).get((corner, float(temp), round(vdd, 6)))
         try:
+            by_point = _corner_values(report, by_supply=True)
+            klt_reports.append((tag, report))
+            info = by_point.get(_report_key(corner, temp, vdd, by_supply=True))
             if info is None:
                 raise HarnessError("not in the klt response")
             bad = [d for d in info["diagnostics"] if d.get("severity") == "error"]
@@ -2178,17 +1898,8 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
             errors.append(f"{tag}: {exc}")
             print(f"{tag}: FAIL {exc}", file=sys.stderr)
             continue
-        response_rel = write_klt_response(log_dir, tag, report, config.export_envelope_dir)
-        klt_reports.append((tag, report))
-        env = report.get("environment", {})
-        klt_jobs.append({
-            "tag": tag, "backend": backend, "status": report.get("status"),
-            "corner_count": report.get("corner_count"), "wall_s": round(wall, 1),
-            "remote": env.get("remote"),
-            "diagnostic_counts": report.get("diagnostic_counts"),
-            "request": f"sim/opamp-characterization/netlist-snapshots/{snapshot_run_dir.name}/{req_path.name}",
-            "response": response_rel,
-        })
+        env = _record_klt_job(log_dir, tag, report, wall, backend, snapshot_run_dir, req_path, klt_jobs,
+                              config=config)
         if "error" in report:
             errors.append(f"{tag}: klt error: {report['error'].get('message')}")
             continue
@@ -2199,12 +1910,25 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
             errors.append(f"{tag}: batch response carries no environment.remote provenance -- refusing")
             continue
         cart = supply_mode == "cartesian"
-        by_point = _corner_values(report, by_supply=cart)
+        try:
+            by_point = _corner_values(report, by_supply=cart)
+        except HarnessError as exc:
+            errors.append(f"{tag}: {exc}")
+            continue
+        if analysis == "dc_swing" and report.get("corners") and not any(
+                SWING_NATIVE_COLUMNS.keys() <= v["values"].keys() for v in by_point.values()):
+            # Every dc_swing request carries the slope_band entries that grade
+            # output_swing (swing_measurements), so a response without them
+            # graded nothing: fail closed, as _need does for a missing `.meas`
+            # value, rather than record a campaign that silently skipped the row.
+            errors.append(f"{tag}: response carries no native slope_band swing, so output_swing was not graded")
+            continue
+        klt_reports.append((tag, report))
         group_vdds = ([vdd_group] if vdd_group is not None else supply_values(corners, supply_mode, supplies))
         for corner, temp, vdd in ((c, t, v) for c in group_corners for t in temps
                                   for v in (group_vdds if cart else [VDD_BY_CORNER[c]])):
             label = f"{tag}-{corner}-{temp:g}C" + (f"-{vdd:g}V" if cart else "")
-            info = by_point.get((corner, float(temp), round(vdd, 6)) if cart else (corner, float(temp)))
+            info = by_point.get(_report_key(corner, temp, vdd, by_supply=cart))
             if info is None:
                 errors.append(f"{label}: not in the klt response")
                 continue
@@ -2226,8 +1950,7 @@ def run_klt_analyses(klt_analyses, pdk, corners, temps, backend, req_dir, log_di
                     row = {"tran_sr": tran_sr_row, "dc_swing": dc_swing_row}[analysis](corner, temp, info, vdd)
                     if analysis == "dc_swing" and "swing_fixcm" in klt_analyses:
                         try:  # comparison-only proxies; never fails or alters the dc_swing row
-                            buffer_headroom[(corner, float(temp), round(vdd, 6))] = buffer_edge_headroom(
-                                info, row, label)
+                            buffer_headroom[point_key(row)] = buffer_edge_headroom(info, row, label)
                         except HarnessError as exc:
                             print(f"{label}: buffer headroom proxies unavailable: {exc}", file=sys.stderr)
                 elif analysis == "swing_fixcm":
@@ -2296,12 +2019,6 @@ def parse_args(argv):
                         "instead of into the git-ignored stage, for a campaign whose envelopes are "
                         "cited as T1 item 5 evidence in manifests/sky130-opamp.json (issue #246). "
                         "An exported envelope is never also handed to the artifact store")
-    p.add_argument("--swing-slope-band", action="store_true",
-                   help="dc_swing only (issue #358): additionally emit the contiguous-run swing "
-                        "reduction as native measurements[].slope_band entries (low/high/difference) "
-                        "graded against the ratified output_swing row. Needs klt >= the first release "
-                        "carrying klayout-tools#5518 (after v0.9.2); default off so the pinned CI "
-                        "client (0.8.0) sees an unchanged request. swing_row()'s CSV is unchanged")
     args = p.parse_args(argv)
     args.backend = resolve_backend(args.backend)
     return args
@@ -2314,8 +2031,7 @@ def main(argv=None) -> int:
         raise HarnessError(f"--export-envelopes must stay inside the checkout: {args.export_envelopes}")
     config = CampaignConfig(dut_path=Path(args.netlist).resolve() if args.netlist else DESIGN_NETLIST,
                             export_envelope_dir=export_dir,
-                            runner_version_check=args.batch_runner_check, timeout_s=args.timeout_s,
-                            swing_slope_band=args.swing_slope_band)
+                            runner_version_check=args.batch_runner_check, timeout_s=args.timeout_s)
     if args.klt_cmd:
         KLT_CMD[:] = shlex.split(args.klt_cmd)
 
@@ -2412,14 +2128,10 @@ def main(argv=None) -> int:
                 config=config,
             )
         if "tran_sr_icmr" in klt_analyses:
-            missing = [f"{c}/{t:g}C/{v:g}V" for c, t, v in expected
-                       if not any(r["corner"] == c and r["temp_c"] == t and abs(r["vdd_v"] - v) < 1e-6
-                                  for r in results["icmr"])]
-            if missing:
-                errors.append(f"tran_sr_icmr: no icmr row (failed or absent) for {', '.join(missing)} -- skipped")
+            icmr_rows = _icmr_rows_for_slew(results["icmr"], expected, errors)
             with tempfile.TemporaryDirectory(prefix="opamp-klt-sr-") as req_tmp:
                 run_tran_sr_icmr(pdk, corners, args.backend, Path(req_tmp), log_dir, snapshot_run_dir,
-                                 results, errors, klt_jobs, klt_reports, supply_mode, supplies, results["icmr"],
+                                 results, errors, klt_jobs, klt_reports, supply_mode, supplies, icmr_rows,
                                  results.get("tran_sr"), config=config)
             sr_icmr_summary = tran_sr_icmr_summary(results["tran_sr_icmr"])
             if "tran_sr" not in analyses:
@@ -2527,7 +2239,8 @@ def main(argv=None) -> int:
             **({"klt": klt_version(), "klt_cmd": " ".join(KLT_CMD)} if klt_analyses else {}),
         },
         **({"klt_jobs": klt_jobs, "klt_crosscheck": klt_crosscheck} if klt_analyses else {}),
-        **({"spec_row_grading": spec_row_grading(klt_reports, results, swing_slope_band=config.swing_slope_band)}
+        **({"spec_row_grading": spec_row_grading(klt_reports, results,
+                                                  supply_mode=supply_mode, supplies=supplies)}
            if klt_reports else {}),
         **({"tran_step_pm_crosscheck": pm_crosscheck} if pm_crosscheck else {}),
         **({"swing_fixcm_comparison": fixcm_comparison} if fixcm_comparison is not None else {}),

@@ -417,10 +417,19 @@ class CliTests(Fixture):
 
 
 class CommittedEvidenceTests(unittest.TestCase):
-    def test_committed_generic_evidence_is_fresh(self):
-        n, _, fails = gec.check_manifest(gec.DEFAULT_MANIFEST, _paths.REPO)
-        self.assertEqual(fails, [])
-        self.assertGreaterEqual(n, 1)
+    # The committed artifacts are re-hashed by the standalone gate
+    # (generic_evidence_check.py), not here: this suite is an item-10
+    # attestation command, so a live re-hash would make the attestation depend
+    # on its own envelope (DR-014). Only assert there is something to gate.
+    def test_committed_manifest_cites_generic_evidence(self):
+        manifest = json.loads((_paths.REPO / gec.DEFAULT_MANIFEST).read_text())
+        cited = []
+        for value in manifest["evidence"].values():
+            for entry in value if isinstance(value, list) else [value]:
+                doc = json.loads((_paths.REPO / entry["file"]).read_text())
+                if doc.get("kind") == "generic":
+                    cited.append(entry["file"])
+        self.assertIn("manifests/envelopes/item10.attest.json", cited)
 
     def test_signoff_workflow_calls_checker_without_inline_hashing(self):
         text = (_paths.REPO / ".github/workflows/signoff.yml").read_text()

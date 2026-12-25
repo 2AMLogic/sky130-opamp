@@ -1,0 +1,110 @@
+{
+  "netlist": "drive-ss-body.spice",
+  "engine": "ngspice",
+  "backend": "local",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/ngspice/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      "ss"
+    ],
+    "supply_v": {
+      "vdd": [
+        1.62
+      ]
+    },
+    "temperature_c": [
+      -40
+    ]
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "2n 2.2u"
+  },
+  "measurements": [
+    {
+      "name": "t20_rise",
+      "unit": "s",
+      "spice": ".meas tran t20_rise when v(out)=v(l20) rise=1"
+    },
+    {
+      "name": "t80_rise",
+      "unit": "s",
+      "spice": ".meas tran t80_rise when v(out)=v(l80) rise=1"
+    },
+    {
+      "name": "t80_fall",
+      "unit": "s",
+      "spice": ".meas tran t80_fall when v(out)=v(l80) fall=1"
+    },
+    {
+      "name": "t20_fall",
+      "unit": "s",
+      "spice": ".meas tran t20_fall when v(out)=v(l20) fall=1"
+    },
+    {
+      "name": "v20_level_v",
+      "unit": "V",
+      "spice": ".meas tran v20_level_v find v(l20) at=0"
+    },
+    {
+      "name": "v80_level_v",
+      "unit": "V",
+      "spice": ".meas tran v80_level_v find v(l80) at=0"
+    },
+    {
+      "name": "sr_rise_v_per_us",
+      "unit": "V/us",
+      "spice": ".meas tran sr_rise_v_per_us param='(v80_level_v-v20_level_v)/(t80_rise-t20_rise)/1e6'",
+      "limits": {
+        "min": 20.0
+      },
+      "spec_row": "slew_rate"
+    },
+    {
+      "name": "sr_fall_v_per_us",
+      "unit": "V/us",
+      "spice": ".meas tran sr_fall_v_per_us param='(v80_level_v-v20_level_v)/(t20_fall-t80_fall)/1e6'",
+      "limits": {
+        "min": 20.0
+      },
+      "spec_row": "slew_rate"
+    },
+    {
+      "name": "ng_rest",
+      "unit": "V",
+      "spice": ".meas tran ng_rest find v(xdut.ng) at=1.19u"
+    },
+    {
+      "name": "d2_rest",
+      "unit": "V",
+      "spice": ".meas tran d2_rest find v(xdut.d2) at=1.19u"
+    },
+    {
+      "name": "sink_rest",
+      "unit": "A",
+      "spice": ".meas tran sink_rest find i(v.xdut.vsink) at=1.19u"
+    },
+    {
+      "name": "ng_fall",
+      "unit": "V",
+      "spice": ".meas tran ng_fall find v(xdut.ng) when v(out)=0.81 fall=1 td=1.2u"
+    },
+    {
+      "name": "d2_fall",
+      "unit": "V",
+      "spice": ".meas tran d2_fall find v(xdut.d2) when v(out)=0.81 fall=1 td=1.2u"
+    },
+    {
+      "name": "sink_fall",
+      "unit": "A",
+      "spice": ".meas tran sink_fall find i(v.xdut.vsink) when v(out)=0.81 fall=1 td=1.2u"
+    }
+  ],
+  "options": {
+    "timeout_s": 1200,
+    "keep_artifacts": true
+  }
+}

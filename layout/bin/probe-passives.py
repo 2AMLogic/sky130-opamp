@@ -84,7 +84,9 @@ PROBES = [
 def klt_cmd() -> list[str]:
     if os.environ.get("KLT_CMD"):
         return shlex.split(os.environ["KLT_CMD"])
-    return shlex.split(json.loads(PDK_PIN.read_text())["klt_install"])
+    pin = json.loads(PDK_PIN.read_text())
+    pin = {**pin, **pin.get("cells", {}).get("passive_probes", {})}
+    return shlex.split(pin["klt_install"])
 
 
 def magic_drc(gds: Path, cell: str, tech: Path) -> dict:
@@ -144,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     env = {**os.environ, "PDK": "sky130A"}
     klt = klt_cmd()
-    tool, pdk = check_toolchain(env, klt=klt, cwd=REPO_ROOT)
+    tool, pdk = check_toolchain(env, klt=klt, cwd=REPO_ROOT, cell="passive_probes")
     try:
         tech = Path(pdk["assets"]["magic"]) / f"{pdk['variant']}.tech"
     except (KeyError, TypeError) as exc:

@@ -19,6 +19,37 @@ class SizingCheckTests(unittest.TestCase):
         out = buf.getvalue()
         self.assertEqual(rc, 0, out)
         self.assertIn("EXACT match", out)
+        self.assertRegex(out, r"rows reproduced from -full-sweep\.csv\s*: 465")
+        self.assertRegex(out, r"rows skipped \(blank reference row\)\s*: 15")
+
+    def test_validate_fails_when_a_required_sweep_group_is_missing(self):
+        import csv
+        with open(sc.SUMMARY) as fh:
+            populated = [r for r in csv.DictReader(fh) if r["vov_v"]]
+
+        def group_of(r):
+            return (r["device"], r["corner"], float(r["length_um"]),
+                    float(r["temp_c"]))
+
+        group = group_of(populated[0])
+        dropped = [r for r in populated if group_of(r) == group]
+        removed = sc.GROUPS.pop(group)
+        try:
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = sc.cmd_validate()
+        finally:
+            sc.GROUPS[group] = removed
+        out = buf.getvalue()
+        self.assertEqual(rc, 1, out)
+        self.assertNotIn("EXACT match", out)
+        others = len(populated) - len(dropped)
+        self.assertRegex(out,
+                         rf"rows reproduced from -full-sweep\.csv\s*: {others}")
+        for r in dropped:
+            self.assertIn(f"device={r['device']} corner={r['corner']}"
+                          f" length_um={r['length_um']} temp_c={r['temp_c']}"
+                          f" gm_id_target_per_v={r['gm_id_target_per_v']}", out)
 
     def test_cli_output_identifies_historical_dr002_replay(self):
         for cmd in (sc.cmd_widths, sc.cmd_corners):

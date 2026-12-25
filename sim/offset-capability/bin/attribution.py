@@ -216,9 +216,9 @@ def run(a) -> int:
                         "attempt": attempt, "exit_code": meta["exit_code"], "got_samples": got,
                         "job_id": (meta.get("remote") or {}).get("job_id")})
             print(json.dumps(log[-1]), flush=True)
-            if got or attempt == a.max_attempts:
+            if got or attempt == a.max_attempts or not op.is_capacity_error(meta.get("stderr", "")):
                 break
-            time.sleep(a.retry_wait_s if op.is_capacity_error(meta.get("stderr", "")) else 30)
+            time.sleep(a.retry_wait_s)
     return 0
 
 

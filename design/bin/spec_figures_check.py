@@ -5,10 +5,11 @@ Stdlib only, simulator-free, report-only (never rewrites the spec or records).
 
   spec_figures_check.py validate [--root DIR]   exit 1 on any disagreement
 
-For each row of manifests/spec-section2-figures.json it recomputes the worst
-case (min/max of one CSV column over the record's matrix), compares it to the
-authored expected value within the printed-precision tolerance, checks the
-argmin/argmax corner matches the mapping's `at`, and checks the spec text.
+For each figure in manifests/spec-section2-figures.json it recomputes the
+worst case (min/max over the record's matrix), checks the value and binding
+point against the mapping, and checks the spec text. A figure names one CSV
+column with `key` or several with `keys`. For several columns, the same
+reduction selects the value at each point and then the extremum over points.
 
 Spec-side checks are scoped to the one section 2 table row whose first cell
 starts with the mapping's `row_match` (default: `row`):
@@ -43,8 +44,9 @@ repo's methodology (supply moves with the process corner, not an independent
 sweep), or {"mode": "cartesian", "values": [...]}. The expected tuple set is
 compared, after the figure's `where` filter, with the unique
 (corner, temp_c, supply) tuples of the CSV: missing, duplicate and unexpected
-points and nonfinite values of the figure's key are all errors, with dataset
-and point diagnostics. Figures that cite the same matrix share one validation.
+points and nonfinite values in any of the figure's columns are errors, with
+dataset and point diagnostics. Figures that cite the same matrix share one
+validation.
 The point identity itself (strip + reject a blank corner, reject a nonfinite
 temp/supply, round to 6) and the per-row validation come from
 sim/lib/point_identity.py, shared with
@@ -103,12 +105,15 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "lib"))
-from point_identity import norm_corner, norm_num, validate_rows  # noqa: E402
+from point_identity import IDENTITY_EXC, norm_corner, norm_num, validate_rows  # noqa: E402
+from spice_harness import DIRTY_MARK, UNPUSHED_MARK  # noqa: E402
 
 MAPPING = "manifests/spec-section2-figures.json"
 SPEC = "spec/target-spec.md"
 RECORDS_GLOB = "sim/*/records"
-ID_RE = re.compile(r"\b\d{8}-\d{6}-[0-9a-f]{7}(?:-[0-9a-f]{6})?\b")
+ID_RE = re.compile(
+    r"\b\d{8}-\d{6}-[0-9a-f]{7,40}"
+    rf"(?:{re.escape(UNPUSHED_MARK)})?(?:{re.escape(DIRTY_MARK)})?(?:-[0-9a-f]{{6}})?\b")
 NUM_RE = re.compile(r"\d+(?:\.\d+)?")
 OPAMP_RECORDS = "sim/opamp-characterization/records"
 SCOPES = ("current", "historical")
@@ -363,6 +368,10 @@ def check_matrix(name, m, rows, keys):
     return errs
 
 
+def figure_keys(fig):
+    return fig["keys"] if "keys" in fig else (fig["key"],)
+
+
 def worst(fig, rows, supply_key="vdd_v"):
     """(extremum, tied rows, n). Tied rows all attain the extremum (nonfinite
     values are ignored here; the matrix check reports them), sorted by
@@ -370,17 +379,22 @@ def worst(fig, rows, supply_key="vdd_v"):
     rows = filtered(fig, rows)
     if not rows:
         raise ValueError("no rows after filter")
+    keys = figure_keys(fig)
+    pick = min if fig["reduce"] == "min" else max
     fin = []
     for r in rows:
-        try:
-            v = float(r[fig["key"]])
-        except (TypeError, ValueError):
-            continue
-        if math.isfinite(v):
-            fin.append((v, r))
+        values = []
+        for key in keys:
+            try:
+                v = float(r[key])
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(v):
+                values.append(v)
+        if values:
+            fin.append((pick(values), r))
     if not fin:
-        raise ValueError(f"no finite {fig['key']} values")
-    pick = min if fig["reduce"] == "min" else max
+        raise ValueError(f"no finite values in {', '.join(keys)}")
     ext = pick(v for v, _ in fin)
     tied = [r for v, r in fin if math.isclose(v, ext, rel_tol=1e-9, abs_tol=1e-12)]
     try:
@@ -429,7 +443,7 @@ def check_figure_matrix(name, fig, matrices, allrows, figures, checked):
     if mname in checked:
         return errs
     checked.add(mname)
-    keys = sorted({f["key"] for f in figures if f.get("matrix") == mname})
+    keys = sorted({key for f in figures if f.get("matrix") == mname for key in figure_keys(f)})
     ds = f"{m.get('record')}-{m.get('csv')}" + (f" where {m['where']}" if m.get("where") else "")
     return errs + [e.replace(f"matrix {mname}:", f"matrix {mname} [{ds}]:", 1)
                    for e in check_matrix(mname, m, filtered(m, allrows), keys)]
@@ -486,7 +500,7 @@ def check(root):
             continue
         if abs(val - fig["expected"]) > fig["tol"]:
             errs.append(
-                f"{name}: recomputed {fig['reduce']} {fig['key']} = {val:.6g} {fig['unit']}, "
+                f"{name}: recomputed {fig['reduce']} {', '.join(figure_keys(fig))} = {val:.6g} {fig['unit']}, "
                 f"spec states {fig['expected']} (tol {fig['tol']})"
             )
         errs += check_binding(name, fig, tied, sk, m is not None)
@@ -501,11 +515,21 @@ def check_binding(name, fig, tied, sk, has_matrix):
     binding point; the authored `at` passes if it matches any of them, so the
     result is independent of CSV row order. `at.supply_v` is required for
     matrix figures and compared with the row's supply column (`supply_key`).
+
+    Corner and temperature compare under the shared point identity
+    (`norm_corner`, `norm_num`), the same one matrix coverage keys on, so a row
+    the matrix accepts never fails binding on its spelling (issue #490). A tied
+    row with an unusable identity (already reported by the matrix check) is
+    never a hit.
     """
     at = fig["at"]
     sv = at.get("supply_v")
     if has_matrix and sv is None:
         return [f"{name}: mapping at.supply_v (binding supply, volts) is required for matrix figures"]
+    try:
+        ac, at_t = norm_corner(at["corner"]), norm_num(at["temp_c"])
+    except IDENTITY_EXC as e:
+        return [f"{name}: invalid mapping at.corner or at.temp_c: {e}"]
 
     def supply(r):
         try:
@@ -513,9 +537,15 @@ def check_binding(name, fig, tied, sk, has_matrix):
         except (KeyError, TypeError, ValueError):
             return None
 
+    def same_point(r):
+        try:
+            return norm_corner(r["corner"]) == ac and norm_num(r["temp_c"]) == at_t
+        except IDENTITY_EXC:
+            return False
+
     def hit(r):
         s = supply(r)
-        return (r["corner"] == at["corner"] and float(r["temp_c"]) == float(at["temp_c"])
+        return (same_point(r)
                 and (sv is None or (s is not None and math.isclose(s, float(sv), rel_tol=0, abs_tol=1e-6))))
 
     if any(hit(r) for r in tied):
@@ -524,8 +554,7 @@ def check_binding(name, fig, tied, sk, has_matrix):
     claimed = f"{at['corner']}/{at['temp_c']} C" + (f"/{sv} V" if sv is not None else "")
     return [f"{name}: binding corner is {meas} (measured {sk}), mapping says {claimed} (claimed)"
             + (f"; measured supply {tied[0].get(sk)} V != claimed supply {sv} V"
-               if sv is not None and len(tied) == 1 and tied[0]["corner"] == at["corner"]
-               and float(tied[0]["temp_c"]) == float(at["temp_c"]) else "")]
+               if sv is not None and len(tied) == 1 and same_point(tied[0]) else "")]
 
 
 def check_campaign_figures(root, spec2, mapping):
