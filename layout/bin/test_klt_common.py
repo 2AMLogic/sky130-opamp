@@ -123,6 +123,18 @@ class CheckToolchainTests(unittest.TestCase):
         self.assertIs(pdk, self.pdk_response)
         self.assertEqual([c["argv"][:2] for c in calls], [["version"], ["pdk", "find"]])
 
+    def test_cell_override_replaces_the_klt_pin_for_that_cell_only(self):
+        override = {"klt_commit": "0" * 40}
+        self.pin_path.write_text(
+            json.dumps({**CHECK_TOOLCHAIN_PIN, "cells": {"old": override}})
+        )
+        ver = {"git_commit": "0" * 40}
+        self._check(ver=ver, cell="old")
+        with self.assertRaises(BuildError):
+            self._check(ver=ver, cell="other")
+        with self.assertRaises(BuildError):
+            self._check(cell="old")
+
     def test_klt_commit_mismatch_raises_build_error(self):
         ver = {"version": "0.7.0", "git_commit": "deadbeef"}
         with self.assertRaises(BuildError) as cm:

@@ -1,0 +1,58 @@
+{
+  "cell": "opamp_comp",
+  "gds_sha256": null,
+  "pdk": "open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+  "klayout": "KLayout 0.30.12",
+  "decks": [
+    {
+      "deck": "sky130A_mr.drc",
+      "deck_sha256": "caf4a6b08cb12f78d6bb2d120737424c786b3bae8d6489234b9b269e91107bfc",
+      "feol": "-rd feol=true",
+      "capm_rules_run": [
+        "capm.1",
+        "capm.11",
+        "capm.2a",
+        "capm.2b",
+        "capm.2b_a",
+        "capm.3",
+        "capm.4",
+        "capm.5"
+      ],
+      "capm_violations": {
+        "capm.1": 1
+      },
+      "other_violations": {}
+    },
+    {
+      "deck": "sky130A.lydrc",
+      "deck_sha256": "81cf4f998fc6fb6925ccc8618afba3dc8530058db1d0e31dc1f6ad5299e52372",
+      "feol": "FEOL constant set true in a scratch copy",
+      "capm_rules_run": [
+        "capm.1",
+        "capm.10",
+        "capm.11",
+        "capm.2a",
+        "capm.2b",
+        "capm.3",
+        "capm.4",
+        "capm.5",
+        "capm.6",
+        "capm.7",
+        "capm.8"
+      ],
+      "capm_violations": {
+        "capm.1": 1
+      },
+      "other_violations": {
+        "licon.7": 2,
+        "m3.3ab": 1
+      }
+    }
+  ],
+  "capm_violated_rules": [
+    "capm.1"
+  ],
+  "capm_status": "violations",
+  "seeded_on_gds_sha256": "3a014b24748ec477d037ae4dce551c19cc4b295f5adca2f5136fb8be7f5e9674",
+  "caught": true
+}

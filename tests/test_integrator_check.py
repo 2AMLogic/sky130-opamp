@@ -131,8 +131,8 @@ class IntegratorCheckTests(unittest.TestCase):
     def test_area_record_matches_gds_and_manifest(self):
         rec = json.loads((_paths.REPO / "layout/opamp_core/area.json").read_text())
         self.assertEqual(rec["area_um2"], 9780.44)
-        self.assertEqual(rec["per_layer_merged_sum_um2"], 2668.48)
-        self.assertEqual(rec["projected_union_um2"], 1205.30)
+        self.assertEqual(rec["per_layer_merged_sum_um2"], 2754.79)
+        self.assertEqual(rec["projected_union_um2"], 1224.15)
 
     def test_changed_gds_fails_area_record(self):
         gds = self.tmp / "layout" / "opamp_core" / "opamp_core.gds"

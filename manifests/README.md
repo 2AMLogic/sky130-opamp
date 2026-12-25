@@ -84,27 +84,22 @@ identified there.
       `opamp_core.ref.spice`, the whole 10-device netlist), and item 11 the
       compound set `erc.json` + `lvs.json` (`klt erc` on
       [`erc-spec.json`](../layout/opamp_core/erc-spec.json)). Verdicts come
-      from `klt signoff`; nothing is hand-marked. What each `met` does and
-      does not say:
-      - **Item 3 coverage, quoted from `drc.json`'s `coverage`**:
-        `layers_in_stream_without_rules` = `66/13, 67/5, 68/5, 69/5, 70/5,
-        71/5` (label/pin layers); `rules_skipped` = 52 rules, all
-        `no_applicable_geometry` for layers the stream does not draw
-        (`areaid_re`, `capm2`, `dnwell`, `hvi`, `hvntm`, `hvtp`, `hvtr`,
-        `lvtn`, `met5`, `mf`, `ncm`, `nsm`, `pad`, `pwbm`, `pwde`,
-        `pwell_rs`, `tunm`, `uhvi`, `vhvi`, `via4`, `vpp`); `deck_scope` =
-        `cap2m, capm, ct, difftap, li, licon, m1, m2, m3, m4, m5, nwell, poly,
-        via, via2, via3, via4, x`. The deck holes `layout/README.md` already
-        names stand: it has no implant, `npc` or poly-end-cap rules. The
-        Magic `drc(full)` run alongside **fails** (2 errors, rule `poly
-        contact extends poly resistor by < 2.16um`, inherited from
-        `opamp_comp`; `layout/opamp_core/magic-signoff/magic.json`). So item
-        3 `met` means klt's curated deck is clean, **not** that the layout is
-        foundry-DRC-clean.
+      from `klt signoff`; nothing is hand-marked. The stream is the klt 0.10.9
+      rebuild (#569). What each verdict does and does not say:
+      - **Item 3 is `unmet` / `partial_coverage`** (it was `met` on the klt
+        0.7.0 stream). `drc.json` is `clean_partial`: 0 violations, and
+        `coverage.skipped` holds one entry, `drc.unmodeled_family:["capm"]`,
+        10 MiM-cap rules klt's deck does not transcribe. The PDK's own KLayout
+        deck covers them in
+        [`capm-drc.json`](../layout/opamp_core/capm-drc/capm-drc.json) and
+        reports **3 `capm.10` violations**, so the item is not clean under
+        another deck either. Magic `drc(full)` passes
+        (`magic-signoff/magic.json`, `drc_total` 0); it does not check
+        `capm.10`. The deck holes `layout/README.md` names otherwise stand.
       - **Item 4**: `power_connectivity.status` is `unchecked` (the
         `subckt-call` reference carries its own supply pins, so they take
         part in the ordinary compare) and `body_verification.status` is
-        `verified` (0 devices needing a check), both as reported in
+        `verified` (8 devices inspected, no findings), both as reported in
         `lvs.json`. netgen on the Magic extraction matches circuits with
         equivalent pin lists (`magic-signoff/netgen.out`).
       - **Item 11**: `vdd` and `vss` each resolve to one island with zero
@@ -523,7 +518,8 @@ python3 design/bin/check_ci.py                # default gate; includes the above
 
 ## Current verdict
 
-**Not-T1 — T1 items 1, 2, 3, 4, 7, 8, 9, 10 and 11 met (9 of 11)** as of this record. Every item's `reason`
+**Not-T1 — T1 items 1, 2, 4, 7, 8, 9, 10 and 11 met (8 of 11)** as of this record. Item 3 moved from
+`met` to `unmet` with the klt 0.10.9 layout rebuild (#569). Every item's `reason`
 is inside [`sky130-opamp.signoff.json`](sky130-opamp.signoff.json):
 
 - **Item 8 (characterization report) — `met`**, on the generic evidence
@@ -536,9 +532,11 @@ is inside [`sky130-opamp.signoff.json`](sky130-opamp.signoff.json):
   envelope's `summary` names the other 4).
 - **Item 1 (design sources) — `met`**, on the generic envelope described
   above; backed by the netlist-drift CI job, not by `klt`.
-- **Items 2, 3, 4, 11** — `met` on the `layout/opamp_core/` envelopes
-  described above, with the caveats there (Magic `drc(full)` fails; the
-  p-substrate tie is disclosed, not graded).
+- **Items 2, 4, 11** — `met` on the `layout/opamp_core/` envelopes
+  described above, with the caveats there (the p-substrate tie is disclosed,
+  not graded).
+- **Item 3 (DRC) — `unmet` / `partial_coverage`**: `capm` rules unchecked by
+  klt, and `capm.10` violated under the PDK's KLayout deck.
 - **Items 9 and 10** — `met` on the `--attest` envelopes described above
   (inventory-derived, re-checked in CI).
 - **Item 7 (post-layout) — `met`** on the `klt pex` report described above,
@@ -590,9 +588,9 @@ full-core signoff or ratification):
   `klt yield` report and citation — see the per-item rationale above.
 - Item 7 (post-layout): cited on the `klt pex` report above (`met`, `body_bias` biased); the
   attribution split above (device-only leg) stands.
-- Items 2, 3, 4 and 11 are cited on the assembled core; the open caveats
-  there are the failing Magic `drc(full)` (inherited `opamp_comp` resistor
-  head) and the ungraded p-substrate tie.
+- Items 2, 3, 4 and 11 are cited on the assembled core; the open gaps
+  there are item 3's partial coverage and `capm.10` violations, and the
+  ungraded p-substrate tie.
 
 As evidence lands, the manifest's `evidence` map grows one item at a
 time — every citation must pin the `content_hash` of the artifact it

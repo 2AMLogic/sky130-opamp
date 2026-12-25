@@ -120,6 +120,7 @@
         "y1": 9.835
       },
       "orientation": "none",
+      "placed_cell_name": "bias__opamp_bias",
       "abuts": []
     },
     {
@@ -140,6 +141,7 @@
         "y1": 11.21
       },
       "orientation": "none",
+      "placed_cell_name": "stage1__opamp_stage1",
       "abuts": []
     },
     {
@@ -160,6 +162,7 @@
         "y1": -20.165
       },
       "orientation": "none",
+      "placed_cell_name": "out__opamp_out",
       "abuts": []
     },
     {
@@ -168,7 +171,7 @@
       "generator": null,
       "cell_name": "opamp_comp",
       "source_path": "gen/comp.gds",
-      "source_digest": "sha256:e7673b5bdf38905310bb9a6d2f1961c13790f0fa465ddd291f85acb06d32cf05",
+      "source_digest": "sha256:c6bc195ab788267e4e09ac62610e95d929798737a735ce4b04c96c4e83895bee",
       "offset_um": {
         "x": 95.0,
         "y": -30.0
@@ -180,6 +183,7 @@
         "y1": -4.035
       },
       "orientation": "none",
+      "placed_cell_name": "comp__opamp_comp",
       "abuts": []
     },
     {
@@ -200,6 +204,7 @@
         "y1": 4.245
       },
       "orientation": "none",
+      "placed_cell_name": "rel_vss__relay_rel_vss",
       "abuts": []
     },
     {
@@ -220,6 +225,7 @@
         "y1": 9.42
       },
       "orientation": "none",
+      "placed_cell_name": "pin_ibias__top_ibias",
       "abuts": []
     },
     {
@@ -240,6 +246,7 @@
         "y1": -5.58
       },
       "orientation": "none",
+      "placed_cell_name": "pin_vss__top_vss",
       "abuts": []
     },
     {
@@ -260,6 +267,7 @@
         "y1": 25.5
       },
       "orientation": "none",
+      "placed_cell_name": "pin_inn__top_inn",
       "abuts": []
     },
     {
@@ -280,6 +288,7 @@
         "y1": 25.5
       },
       "orientation": "none",
+      "placed_cell_name": "pin_inp__top_inp",
       "abuts": []
     },
     {
@@ -300,6 +309,7 @@
         "y1": -31.58
       },
       "orientation": "none",
+      "placed_cell_name": "pin_out__top_out",
       "abuts": []
     },
     {
@@ -320,6 +330,7 @@
         "y1": 10.42
       },
       "orientation": "none",
+      "placed_cell_name": "pin_vdd__top_vdd",
       "abuts": []
     }
   ],
@@ -806,15 +817,24 @@
   },
   "warnings": [],
   "provenance": {
-    "klt_version": "0.7.0+g4cbdfa769875",
-    "klayout_version": "0.30.12",
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
+    "klayout_version": "0.30.14",
     "pdk": {
       "name": "sky130A",
       "source": "PDK_ROOT environment variable",
       "version": "open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b",
       "ambiguous_sources": [
         "search root: ~/.ciel"
-      ]
+      ],
+      "compatibility": {
+        "status": "mismatch",
+        "package": "open_pdks-sky130",
+        "expected": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      },
+      "install": null,
+      "store_layout": "manager_family"
     },
     "deck": null,
     "input": null
