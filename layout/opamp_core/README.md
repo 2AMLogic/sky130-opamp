@@ -10,20 +10,24 @@ whole of `design/netlist/opamp_core.spice` (all 10 device cards) with pins
 
 **Status: the PDK's Magic `drc(full)`, netgen, klt extraction and LVS pass;
 klt DRC is `clean_partial` (0 violations, 10 `capm` rules unchecked); the
-PDK's KLayout deck reports 3 `capm.10` violations.** This layout is Magic
-DRC clean. It is **not** clean under every deck the PDK ships, so it must not
-be described as foundry-DRC-clean. T1 item 3 grades `unmet` /
-`partial_coverage` on `drc.json`. The stream was rebuilt on klt 0.10.9
-(issue #569), which draws the resistor heads Magic accepts. No schematic,
-spec or sizing changed. `manifests/sky130-opamp.json` cites `extract.json`,
-`drc.json`, `lvs.json` and `erc.json` for T1 items 2, 3, 4 and 11.
+PDK's KLayout decks report no `capm` violation.** This layout is Magic
+DRC clean and, since the `vdd` re-route of issue #573, clean under the
+`capm` rules of both KLayout decks the PDK ships. It is **not** clean under
+every rule of every deck the PDK ships (klt's deck leaves 10 `capm` rules
+unchecked, and the KLayout deck's `licon.7` and `m3.3ab` findings are not
+adjudicated), so it must not be described as foundry-DRC-clean. T1 item 3
+grades `unmet` / `partial_coverage` on `drc.json`. The stream was rebuilt on
+klt 0.10.9 (issue #569), which draws the resistor heads Magic accepts, and
+re-routed on the same build for #573. No schematic, spec or sizing changed.
+`manifests/sky130-opamp.json` cites `extract.json`, `drc.json`, `lvs.json`
+and `erc.json` for T1 items 2, 3, 4 and 11.
 
 ## Result
 
 | Step | Result | Evidence |
 |---|---|---|
 | `klt drc --deck sky130` | **`status: "clean_partial"`**, `violation_count: 0`, 100 rules run; skipped: `drc.unmodeled_family:["capm"]` (10 rules) | `drc.json` |
-| PDK KLayout decks, front-end checks on (`capm-drc.py`) | **`capm.10` ("capm must not straddle nwell, diff, tap, poly, li1, met1"): 3 violations.** Every other `capm` rule in both decks: 0. See "MiM-capacitor rules" below | `capm-drc/capm-drc.json` |
+| PDK KLayout decks, front-end checks on (`capm-drc.py`) | **0 `capm` violations in both decks** (`capm_status: "clean"`), `capm.10` included. The `.lydrc` run also reports `licon.7` (2) and `m3.3ab` (1), which are recorded, not adjudicated. See "MiM-capacitor rules" below | `capm-drc/capm-drc.json` |
 | `klt extract --deck sky130` | `extracted`: 35 unit devices (10 + 3 + 20 + 2 from the sub-blocks), 10 nets | `extract.json`, `opamp_core.spice` |
 | Geometry checks (`compose-cell.py`) | every reference card's `L`, summed `W` (MOS), resistor and capacitor geometry match the extraction | run it |
 | `klt lvs` vs the full `opamp_core` reference | `status: "match"`: devices 10/10, nets 10/10; boundary pins `vdd vss inn inp out ibias` | `lvs.json` |
@@ -42,7 +46,7 @@ decks is 0.30.12) and sky130A open_pdks
 installed with `volare enable` into a scratch root, whose `SOURCES` file
 names that commit, so the pin check ran and `--allow-unpinned` was not used.
 The SHA-256 of [the top-cell GDS](opamp_core.gds) is
-`d82fe3a57aacb046b1cb42ddb95e12684960af45d4df312775489981f746409b`.
+`76ee614f36744c4abed96a66de1204ce84431fc55f7f2dac2b311c25c1ee00ee`.
 
 Across all layers of `opamp_core` and its instances, the drawn geometry
 spans (−20.0, −32.41) to (141.5, 28.15) µm, including pin stubs. The
@@ -56,8 +60,8 @@ With the KLayout Python bindings installed, run
 the published top cell, its bounding box at database-unit precision, and both
 secondary areas in the [manifest’s](../../manifests/integrator.json) selected
 [measurement record](area.json). Merging polygons within
-each layer and summing yields 2754.79 µm². Merging again across layers counts
-each covered location once and yields 1224.15 µm².
+each layer and summing yields 2752.45 µm². Merging again across layers counts
+each covered location once and yields 1231.35 µm².
 
 ## Regenerate and check
 
@@ -72,7 +76,7 @@ python3 layout/bin/compose-cell.py layout/opamp_core/cell.json --check          
 python3 layout/bin/compose-cell.py layout/opamp_core/cell.json --negative-control XM6:g=vss
 python3 layout/bin/magic-signoff.py layout/opamp_core/cell.json                      # exits 0
 python3 layout/bin/magic-signoff.py layout/opamp_core/cell.json --negative-control out=oout   # exits 0: pin mismatch caught
-python3 layout/bin/capm-drc.py layout/opamp_core/cell.json                           # exits 3: capm.10
+python3 layout/bin/capm-drc.py layout/opamp_core/cell.json                           # exits 0
 python3 layout/bin/capm-drc.py layout/opamp_core/cell.json --negative-control        # exits 0: seeded capm.1 caught
 klt erc layout/opamp_core/opamp_core.gds layout/opamp_core/erc-spec.json \
   --deck sky130 --pdk sky130 --format json > layout/opamp_core/erc.json
@@ -98,12 +102,22 @@ decks, front-end checks enabled: `sky130A_mr.drc` (includes `capm.2b`,
 `capm.2b_a`, `capm.11`) and `sky130A.lydrc` (adds `capm.6`, `capm.7`,
 `capm.8`, `capm.10`; its `FEOL` constant is flipped in a scratch copy).
 
-**Finding: `capm.10`, 3 violations.** A met1 route of the assembled core
-passes under the `XCc` plate and its edges cross the plate region. The
-standalone `opamp_comp` cell has none. The stream committed before #569 (klt
-0.7.0) reports the same 3, so the rebuild did not introduce them; no check run
-then saw them. Magic's deck and klt's deck do not check `capm.10`. It is not
-fixed or waived here.
+**Finding, and its fix (#573).** Until the `vdd` re-route, the met1 leg from
+`out.vdd` to the `vdd` pin ran east at y = −27.27 µm, straight under the
+`XCc` plate, then north across the plate's right edge: 3 `capm.10`
+violations ("capm must not straddle … met1"). The standalone `opamp_comp`
+cell never had any. The stream committed before #569 (klt 0.7.0) reported
+the same 3, so no check that ran at the time saw them. Magic's deck and
+klt's deck still do not check `capm.10`, so this script remains the check.
+
+The leg is now steered through `connectivity[].legs` waypoints: it leaves
+`out.vdd`, runs 2 µm east into the channel between `opamp_out` and
+`opamp_comp`, north at x = 84.5 µm to the y = 10.21 µm trunk, then east
+along that trunk to the `vdd` pin, which the `stage1.vdd` leg already uses.
+No met1 remains under the plate, both decks report 0 `capm` violations, and
+the leg is the same 94.98 µm long as before. Nothing else in the stream
+changed: the `stage1.vdd` leg is the same path, and every sub-cell is the
+committed one.
 
 The `.lydrc` run also reports `licon.7` (2, on the resistor head contacts)
 and `m3.3ab` (1). They are recorded in `capm-drc.json` `other_violations` and
@@ -136,6 +150,10 @@ So each gate is `pass_partial` and the run is `clean_partial`.
   rejected `inn`/`inp`.
 - `inn`/`inp` use `waypoints_um` to leave the crowded west side of `stage1`
   northwards. Pins: `ibias` west, `inn`/`inp` north, `vss`/`vdd`/`out` east.
+- `vdd` is met1, and its `out.vdd` → `vdd` pin leg takes `legs[].waypoints_um`
+  north through the `opamp_out`/`opamp_comp` channel (x = 84.5 µm), because
+  the router's default backbone for that leg ran under the `XCc` plate
+  (`capm.10`, #573). The `stage1.vdd` leg is the default backbone.
 - The router is a heuristic and has no obstacle avoidance; the clean DRC and
   the LVS match are the checks, not the floorplan.
 
@@ -164,6 +182,6 @@ reassembly under #545). 0.10.9 is used because it is the release
 `signoff.yml` grades with, and its deck says which `capm` rules it does not
 check. The trade-off: 0.10.0 reports `clean` on the same recipe, which would
 have kept item 3 `met`, but its report is silent about rules it does not run,
-including the `capm.10` rule this layout violates. 0.10.9 also routes the
+including the `capm.10` rule this layout violated until #573. 0.10.9 also routes the
 `cz` via stack about 0.5 um differently from the 0.10.0 candidate.
 `opamp_bias`, `opamp_stage1` and `opamp_out` are unchanged klt 0.7.0 streams.

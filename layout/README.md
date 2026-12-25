@@ -17,8 +17,9 @@ compensation network; klt LVS, Magic `drc(full)` and netgen pass, klt DRC is
 `opamp_core/` (issue #220) assembles the four sub-blocks into the full core:
 klt LVS match against the whole `opamp_core` netlist, negative control
 mismatches, `--check` reproduces it, Magic `drc(full)` and netgen pass. klt
-DRC is `clean_partial` (`capm` rules unchecked) and the PDK's KLayout deck
-reports 3 `capm.10` violations, so it is not foundry-DRC-clean; see
+DRC is `clean_partial` (`capm` rules unchecked), so it is not
+foundry-DRC-clean; the PDK's KLayout decks report no `capm` violation since
+the `vdd` re-route (#573). See
 `opamp_core/README.md`. The assembled core
 is cited: `manifests/sky130-opamp.json` holds five `layout/opamp_core/`
 evidence citations (`extract.json`, `drc.json` and `lvs.json` for T1 items
@@ -270,7 +271,7 @@ directory or an extension of one, with the same evidence set.
 5. **Top-level assembly `opamp_core`: done (#220).** The sub-blocks are
    placed as committed cells (`blocks[].cell`), with supply rails, the six
    `opamp_core` pins and full-cell DRC/LVS against the whole `opamp_core`
-   netlist; see `opamp_core/README.md` (Magic signoff passes; `capm.10` is
-   open). Next come item 11
+   netlist; see `opamp_core/README.md` (Magic signoff passes; the `capm.10`
+   findings were cleared by the `vdd` re-route, #573). Next come item 11
    (#27: ERC/full-layout checks) and parasitic extraction feeding back into
    `sim/`.

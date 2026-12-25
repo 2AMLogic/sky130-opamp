@@ -41,8 +41,7 @@
         "capm.8"
       ],
       "capm_violations": {
-        "capm.1": 1,
-        "capm.10": 3
+        "capm.1": 1
       },
       "other_violations": {
         "licon.7": 2,
@@ -51,10 +50,9 @@
     }
   ],
   "capm_violated_rules": [
-    "capm.1",
-    "capm.10"
+    "capm.1"
   ],
   "capm_status": "violations",
-  "seeded_on_gds_sha256": "d82fe3a57aacb046b1cb42ddb95e12684960af45d4df312775489981f746409b",
+  "seeded_on_gds_sha256": "76ee614f36744c4abed96a66de1204ce84431fc55f7f2dac2b311c25c1ee00ee",
   "caught": true
 }
