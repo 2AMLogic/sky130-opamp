@@ -9,6 +9,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #499**: docs: regrade DR-008 CMRR and clarify post-layout evidence
+- **Issue #498** (closed): DR-008 still says "no layout exists" — stale since layout/opamp_core landed
+
 ### 2026-12-24
 
 - **PR #515**: fix(manifests): declare item 5 evidence toolchain per envelope
@@ -320,9 +325,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **Issue #251** (closed): Consolidate duplicated Magic DRC pipeline across layout scripts
 - **PR #248**: feat(sim): cite klt pex run on the opamp_core layout for T1 item 7
 - **Issue #247** (closed): T1 item 7 (post-layout verification): klt pex of opamp_core against the ratified rows
-
-### 2026-10-25
-
-- **PR #244**: feat: attest T1 items 9 and 10 with klt 0.8.0 envelopes
-- **Issue #223** (closed): T1 items 9/10: produce attestation envelopes once a klt release has --attest (phase B of #221)
 
