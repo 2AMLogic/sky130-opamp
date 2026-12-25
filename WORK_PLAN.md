@@ -5,7 +5,7 @@ The generated sections below report Loom labels as of the snapshot time. The Ope
 At the 2026-12-04 04:40 UTC snapshot, the label count was zero. Two Judge-approved PRs still required operator ratification. The operator retained the hold on [#304 (consumer verdicts and measured area)](https://github.com/2AMLogic/sky130-opamp/pull/304#issuecomment-7400785955) and on [#355 (sampled noise, listed as approved under issue #274)](https://github.com/2AMLogic/sky130-opamp/pull/355#issuecomment-7400970238).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T14:57:57Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T02:27:21Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -25,6 +25,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#196**: Measure paired offset drift before prototyping foreground trim *(held)*
 - **#360**: Design iteration: screen a power-neutral class-AB output candidate for the output-current-limited fall slew
 - **#361**: T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR *(held)*
+- **#569**: Adopt the Magic-clean resistor heads: rebuild opamp_comp and opamp_core and regenerate the layout evidence
 
 ## Ready
 
@@ -70,6 +71,7 @@ Issues carrying `loom:curated`.
 - **#361**: T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR *(curated)* *(held)*
 - **#497**: Regrade slew rate on an in-ICMR step across both PVT grids *(curated)*
 - **#498**: DR-008 still says "no layout exists" — stale since layout/opamp_core landed *(curated)*
+- **#569**: Adopt the Magic-clean resistor heads: rebuild opamp_comp and opamp_core and regenerate the layout evidence *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -85,13 +87,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 1 |
 | Very important | 1 |
-| Important | 3 |
+| Important | 4 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 8 |
+| Curated | 9 |
 | Architect / Hermit proposals | 1 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
