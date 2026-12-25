@@ -256,3 +256,25 @@ KLT_CMD='uvx --from klayout-tools==0.7.0 klt' python3 sim/offset-capability/bin/
 Before every submission the driver reads the fleet's headroom (`$KLT_BATCH_PROVISION_SCRIPT status --json` and
 `admission --image-profile sim --instances 1`, both `--profile batch-runner-submit`, read-only) and submits
 nothing without an admitting answer; a refused or interrupted submission consumes one attempt.
+
+### B2–B4 under the accepted version change (#196, 2026-12-25)
+
+On 2026-12-25 the operator accepted the exact PE1 replay on klt 0.10.0 and ngspice 47 and let the campaign continue within
+8 requests and 602 sample runs. The ruling is transcribed in
+[`records/offset-drift-version-acceptance-196.json`](records/offset-drift-version-acceptance-196.json), committed before any
+submission and checked by the driver. Under it `bin/offset_drift_continue.py` accepts the recorded PE1 without resubmitting, still
+checks the original REF/P0/B1 records against runner 0.5.0 / ngspice 46, and accepts B2–B4 jobs only at runner 0.10.0 / ngspice 47
+with the pinned models library, bench and DUT hashes (any other or missing value stops the campaign and withholds that
+condition's verdict); without the record the amendment's pins apply and the recorded PE1 still stops it. Result:
+[`records/offset-drift-continuation-196-20261225.md`](records/offset-drift-continuation-196-20261225.md), machine-readable
+[`records/20261225-214523-drift-drift196c-7076d2.drift.json`](records/20261225-214523-drift-drift196c-7076d2.drift.json)
+(outcome `HEADROOM_UNAVAILABLE`, exit 1).
+
+**No condition was measured.** B2's two requests (20:22–20:23Z) passed the headroom check of the time (7 instances running,
+`admission` = `admitted`) and were both refused before launch by the fleet's shared vCPU budget (112 vCPU in use with 480 and
+256 reserved against 224); by the campaign's accounting each refusal consumed one of B2's two attempts, so B2 is `FAILED_BATCH`
+and stays `NOT_MEASURED`. The headroom rule now also requires vCPU room for one more 16-vCPU instance (in use plus reserved
+against the budget); from 20:27Z to 21:45Z five resumable 900 s waits never found room (64–144 vCPU in use, 128–1344 reserved),
+so **B3 and B4 were not submitted** and stay `NOT_MEASURED`. Used: 3 of 8 requests and 201 of 602 sample runs; 5 requests and 401
+sample runs remain for B3 and B4. Measuring B2 needs a ruling that grants it up to two more requests. B1 keeps its conditional
+FAIL_SCREEN (1.006 mV, CI [0.883, 1.169] mV); the 0.275 mV allocation stays proposed; no drift verdict is issued.

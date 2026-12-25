@@ -56,10 +56,16 @@ def seed_original(tmp):
         shutil.copy(oc.RECORDS / rel, Path(tmp) / rel)
 
 
+def seed_records(tmp, record_ids):
+    """Copy attempts (request, report and summary) into a temp ledger."""
+    for rid in record_ids:
+        for ext in ("request.json", "summary.json", "klt.json"):
+            shutil.copy(oc.RECORDS / f"{rid}.{ext}", Path(tmp) / f"{rid}.{ext}")
+
+
 def seed_pe1(tmp):
     """The recorded PE1 attempt (the exact replay the ruling accepted), copied into the temp ledger."""
-    for ext in ("request.json", "summary.json", "klt.json"):
-        shutil.copy(oc.RECORDS / f"{PE1_RECORD}.{ext}", Path(tmp) / f"{PE1_RECORD}.{ext}")
+    seed_records(tmp, [PE1_RECORD])
 
 
 def seeded_names(with_pe1=False):
@@ -250,6 +256,11 @@ class CommittedContinuation(unittest.TestCase):
 
     COMMITTED_GAP = "20261223-135839-drift-drift196c-933b68.drift.json"
     B2_REFUSED = ("20261225-202229-offset-drift196c-B2-448cb6", "20261225-202310-offset-drift196c-B2-r2-1443c2")
+    FINAL_RECORD = "20261225-214523-drift-drift196c-7076d2.drift.json"
+    RESULT_RECORD = "offset-drift-continuation-196-20261225.md"
+    HEADROOM_STOPS = ("20261225-204254-drift-drift196c-0f9ded", "20261225-205835-drift-drift196c-a704d3",
+                      "20261225-211427-drift-drift196c-ed4a2c", "20261225-212941-drift-drift196c-8627e1",
+                      "20261225-214523-drift-drift196c-7076d2")
 
     def _as_committed(self, rep, committed):
         """The recomputed report restricted to the keys of the record written on
@@ -344,6 +355,62 @@ class CommittedContinuation(unittest.TestCase):
         self.assertIn("B2", rep["conditions_not_measured"])
         self.assertFalse(oc.headroom_ok(metas[0]["headroom"]))   # what let them through is now no room
         self.assertFalse(oc.headroom_ok(metas[1]["headroom"]))
+
+    def test_committed_ledger_recomputes_to_the_final_record(self):
+        with tempfile.TemporaryDirectory() as tmp:          # the ledger as this PR leaves it: PE1 and B2's two refusals
+            seed_original(tmp)
+            seed_pe1(tmp)
+            seed_records(tmp, self.B2_REFUSED)
+            pre = preflight(tmp, ACC)
+            self.assertEqual(pre["problems"], [])
+            rep = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, Path(tmp))
+        final = json.loads((oc.RECORDS / self.FINAL_RECORD).read_text())
+        self.assertEqual(set(final) - set(rep), {"label", "dut", "stopped_at", "stop_reason"})
+        self.assertEqual({k: v for k, v in rep.items() if k != "outcome"},
+                         {k: final[k] for k in rep if k != "outcome"})
+        self.assertEqual((rep["outcome"], final["outcome"], final["exit_code"]),
+                         ("INCOMPLETE", "HEADROOM_UNAVAILABLE", 1))      # the run path names the stop it stopped for
+        self.assertEqual((final["stopped_at"], final["stop_reason"]), ("B3", "headroom"))
+        self.assertEqual(rep["step_status"], {PROBE: "ACCEPTED", "B2": "FAILED_BATCH", "B3": "PENDING", "B4": "PENDING"})
+        self.assertEqual(rep["conditions_measured"], [])
+        self.assertEqual(rep["conditions_not_measured"], ["B2", "B3", "B4"])
+        self.assertIsNone(rep["verdicts"])
+        acc = rep["accounting"]
+        self.assertEqual((acc["requests_submitted"], acc["max_requests"], acc["sample_runs"], acc["max_sample_runs"],
+                          acc["capacity_refusals"], acc["orphan_requests"]), (3, 8, 201, 602, 2, 0))
+        self.assertTrue(rep["pe1"]["ok"])
+        self.assertEqual(rep["pairing_evidence"]["failed_items"], [])
+        self.assertEqual(rep["pairing_evidence"]["unevaluated_items"], ["echoed_seeds_equal", "statistical_sanity_gate"])
+        self.assertEqual(rep["verdicts_withheld"], [])
+        # B2 cannot come back without a ruling: its two attempts are spent on the live tree too
+        live = oc.continuation_report(preflight(oc.RECORDS, ACC)["plan"], CAMP, preflight(oc.RECORDS, ACC)["reference"],
+                                      LABEL, oc.RECORDS)
+        self.assertEqual(live["step_status"]["B2"], "FAILED_BATCH")
+        self.assertEqual(live["accounting"]["capacity_refusals"], 2)
+        self.assertIn("B2", live["conditions_not_measured"])
+
+    def test_every_resumable_stop_is_recorded_and_the_result_record_matches(self):
+        stops = [json.loads((oc.RECORDS / f"{rid}.drift.json").read_text()) for rid in self.HEADROOM_STOPS]
+        self.assertEqual([s["outcome"] for s in stops], ["HEADROOM_UNAVAILABLE"] * 5)
+        for s in stops:
+            self.assertEqual((s["stopped_at"], s["stop_reason"], s["exit_code"]), ("B3", "headroom", 1))
+            self.assertEqual(s["step_status"], {PROBE: "ACCEPTED", "B2": "FAILED_BATCH", "B3": "PENDING", "B4": "PENDING"})
+            self.assertEqual((s["accounting"]["requests_submitted"], s["accounting"]["sample_runs"]), (3, 201))
+            self.assertTrue(s["version_acceptance"]["accepted_pe1"]["record_id"] == PE1_RECORD)
+        text = (oc.RECORDS / self.RESULT_RECORD).read_text()
+        self.assertIn(oc.render_tables(stops[-1]), text)             # the record's tables are the committed report's
+        for name in self.HEADROOM_STOPS + self.B2_REFUSED:
+            self.assertIn(f"{name}", text)
+        self.assertIn("Accept the exact replay on klt 0.10.0 and ngspice 47", text)
+        self.assertIn(stops[-1]["version_acceptance"]["operator_ruling"]["ruling_comment"], text)
+        # the report states the version change and its limit
+        self.assertIn("jobs run on the later fleet image (runner klt 0.10.0, ngspice 47)", text)
+        self.assertIn("earlier image (runner klt 0.5.0, ngspice 46)", text)
+        self.assertIn("draws match across images", text)
+        self.assertIn(AMD["pinned_identities"]["dut"]["opamp_core_sha256"].removeprefix("sha256:")[:8], text)
+        readme = (REPO / "sim" / "offset-capability" / "README.md").read_text()
+        self.assertIn(f"records/{self.RESULT_RECORD})", readme)
+        self.assertIn(f"records/{self.FINAL_RECORD})", readme)
 
 
 # ------------------------------------------------------ version acceptance --
