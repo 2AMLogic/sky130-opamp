@@ -294,6 +294,37 @@ def run_lvs(
     return run_klt(["lvs", f"{prefix}lvs.request.json"], env=env, cwd=out_dir)
 
 
+def drc_problems(drc: dict, unmodeled_families: list[str]) -> list[str]:
+    """Why a ``klt drc`` report fails this cell's gate (empty = passes).
+
+    ``clean`` with zero violations passes. ``clean_partial`` with zero
+    violations passes only if every ``coverage.skipped`` entry is an unmodeled
+    rule family the cell names in ``expect.drc_unmodeled_families``. It is
+    still a partial DRC: the report keeps klt's status, and the named rules
+    have to be covered or disclosed elsewhere.
+    """
+    status, count = drc.get("status"), drc.get("violation_count")
+    failed = [f"DRC {status} ({count} violations)"]
+    if count != 0:
+        return failed
+    if status == "clean":
+        return []
+    skipped = (drc.get("coverage") or {}).get("skipped")
+    if status != "clean_partial" or not skipped:
+        return failed
+    allowed = {
+        f'drc.unmodeled_family:["{family}"]' for family in unmodeled_families
+    }
+    unnamed = [
+        entry.get("id")
+        for entry in skipped
+        if entry.get("reason") != "unmodeled_rule_family" or entry.get("id") not in allowed
+    ]
+    if unnamed:
+        return [f"DRC clean_partial skips {unnamed}, not named by the cell"]
+    return []
+
+
 def compose_cell(
     spec: dict, spec_dir: Path, out_dir: Path, *, allow_unpinned: bool
 ) -> dict:
@@ -302,7 +333,9 @@ def compose_cell(
     deck = spec["pdk"]["deck"]
     env = {**os.environ, "PDK": variant}
     sources = validate_blocks(spec, spec_dir)  # before any tool runs
-    toolchain, _ = check_toolchain(env, variant=variant, allow_unpinned=allow_unpinned)
+    toolchain, _ = check_toolchain(
+        env, variant=variant, allow_unpinned=allow_unpinned, cell=cell
+    )
 
     blocks_request = build_blocks(
         spec, variant=variant, env=env, out_dir=out_dir, sources=sources
@@ -363,10 +396,9 @@ def compose_cell(
     write_json(out_dir / "lvs.json", lvs)
 
     problems: list[str] = []
-    if drc.get("status") != "clean" or drc.get("violation_count") != 0:
-        problems.append(
-            f"DRC {drc.get('status')} ({drc.get('violation_count')} violations)"
-        )
+    problems += drc_problems(
+        drc, spec.get("expect", {}).get("drc_unmodeled_families", [])
+    )
     if extract.get("status") != "extracted":
         problems.append(f"extract status {extract.get('status')}")
     expected_units = spec.get("expect", {}).get("extracted_devices")

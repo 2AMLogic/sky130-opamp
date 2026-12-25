@@ -107,6 +107,6 @@ M$32 d1 d1 vdd vdd pfet L=0.3U W=1.545U AS=0.6489P AD=0.6489P PS=3.93U PD=3.93U
 M$33 d2 d1 vdd vdd pfet L=0.3U W=1.545U AS=0.6489P AD=0.6489P PS=3.93U PD=3.93U
 * device instance $34 r0 *1 103.31,-21.69 sky130_fd_pr__model__cap_mim
 C$34 out cz 4.9984e-13
-* device instance $35 r0 *1 102.307,-7.295 res_high_po
-X$35 d2 cz vss res_high_po r=2629.30659215 L=9.765U W=1.41U
+* device instance $35 r0 *1 104.047,-7.295 res_high_po
+X$35 d2 cz vss res_high_po r=2521.5393207 L=9.765U W=1.41U
 .ENDS opamp_core

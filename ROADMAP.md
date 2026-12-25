@@ -10,7 +10,8 @@ The deliverable in reach is T1 (sim-validated): all 11 items of the committed
 `klt signoff` record met against a ratified spec, without relaxing a ratified
 row to get there ([`CLAUDE.md`](CLAUDE.md)). The tracker is #3.
 
-Status as of 2026-12-23, `main` @ `18555ca5`.
+Status as of 2026-12-23, `main` @ `18555ca5`; the layout rows and items
+2, 3, 4, 7 and 11 as of 2026-12-25 (#569).
 
 This file orders the work. [`WORK_PLAN.md`](WORK_PLAN.md) is the generated
 view of the tracker's labels;
@@ -21,17 +22,20 @@ per-row one in [`spec/target-spec.md`](spec/target-spec.md).
 
 ## Where it stands
 
-The committed `klt signoff` record (klt 0.10.9) grades **9 of 11 T1 items
-met**, tier `null`. The count has not moved since the 2026-11-13 snapshot of
-this file; what moved is the evidence under the two unmet items.
+The committed `klt signoff` record (klt 0.10.9) grades **7 of 11 T1 items
+met**, tier `null`. It was 9 of 11 until #569: **item 3 (DRC) moved from met
+to unmet** because klt 0.10.9 reports the MiM-cap rules it does not check,
+and **item 7 is unmet (`stale_evidence`)** until `klt pex` is re-run on the
+rebuilt layout.
 
 | T1 item | Status | Evidence |
 |---|---|---|
 | 1 Design sources | met | `design/netlist/opamp_core.sources.evidence.json`, regeneration gate in `design-sources.yml` |
-| 2 Layout, 3 DRC, 4 LVS, 11 Power delivery | met | `layout/opamp_core/` (`extract.json`, `drc.json`, `lvs.json`, `erc.json`) |
+| 2 Layout, 4 LVS, 11 Power delivery | met | `layout/opamp_core/` (`extract.json`, `lvs.json`, `erc.json`) |
+| 3 DRC | **unmet, `partial_coverage`** | `layout/opamp_core/drc.json`: `clean_partial`, 0 violations, 10 `capm` rules unchecked |
 | 5 Corner verification vs the ratified spec | **unmet, `check_failed`** | nine `klt sim` envelopes: eight of campaign `20261113-150556-60489db-8101bf` and the dc-swing envelope of `20261223-184343-56ebede1-329804` |
 | 6 Monte Carlo evidence | **unmet, `no_evidence`** | no `klt yield` report is cited |
-| 7 Post-layout verification | met | `klt pex` of `opamp_core`, 150 delta rows |
+| 7 Post-layout verification | **unmet, `stale_evidence`** | the `klt pex` report of 2026-10-27 describes the previous layout |
 | 8 Characterization report | met | `sim/opamp-characterization/records/20261009-103006-566b9a5.characterization.json` |
 | 9 Testbenches, 10 Repo hygiene | met | attested inventories, `manifests/envelopes/item{9,10}.attest.json` |
 
@@ -72,14 +76,14 @@ measured minima are 63.5971 dB and 54.9009 dB. The area row gained a measured
 extent (161.5 µm × 60.56 µm = 9780.44 µm², pin stubs included, the convention
 DR-021 proposes). Both rows stay OPEN.
 
-**Layout caveat.** The PDK's Magic `drc(full)` still fails on the assembled
-core (`drc_total` 2, `licon.1c`, inherited from the `opamp_comp` resistor
-heads), so the layout is not foundry-DRC-clean. Regenerating on klt 0.8.0 was
-measured and rejected under #281
-([`layout/opamp_comp/README.md`](layout/opamp_comp/README.md)). The upstream
-generator fix for the head extension has merged since
-([klayout-tools#6356](https://github.com/2AMLogic/klayout-tools/pull/6356))
-and has not been run on this layout. That test is under Next.
+**Layout caveat.** `opamp_core` passes the PDK's Magic `drc(full)` and netgen
+since its klt 0.10.9 rebuild (#569). It is not foundry-DRC-clean: the PDK's
+KLayout deck, with front-end checks on, reports 3 `capm.10` violations (a met1
+route passes under the MiM capacitor). Neither Magic nor klt checks that rule.
+The previous stream had the same 3
+([`layout/opamp_core/README.md`](layout/opamp_core/README.md)). Item 3 stays
+unmet until klt checks the `capm` family or a decision is made on it; fixing
+`capm.10` needs a re-route.
 
 ## Now
 
@@ -122,17 +126,11 @@ The work in flight is to land these, not to open more.
   PR #447 keeps `README.md` in the item 10 hash inventory, so this does not
   wait on Now 1. It needs its own owner action: the README correction paired
   with an item 10 re-attestation.
-- **Test a klt revision containing
-  [klayout-tools#6356](https://github.com/2AMLogic/klayout-tools/pull/6356)
-  on the composed `opamp_comp` block and the assembled `opamp_core`.**
-  [klayout-tools#5659](https://github.com/2AMLogic/klayout-tools/issues/5659)
-  closed on 2026-11-17 and #6356 merged on 2026-11-20 with 2.16 µm end heads.
-  Upstream's Magic run of that fix reported no errors on the standalone
-  reproducer. That is not yet a result for this layout: the committed
-  [`magic.json`](layout/opamp_core/magic-signoff/magic.json) still reports
-  `drc_total: 2`. The fix is in klt v0.10.0 and later, which this repo now
-  pins (0.10.9). The layout evidence is updated only after both cells have
-  been re-run. No issue is filed for this yet.
+- **Re-run `klt pex` on the rebuilt `opamp_core`** and re-cite item 7 (#569).
+  The 2026-12-25 attempt got no fleet capacity.
+- **Clear the `capm.10` violations in `opamp_core`** by routing met1 clear of
+  the MiM capacitor, then regenerate the layout evidence. No issue is filed
+  for this yet.
 
 ## Later
 
@@ -150,10 +148,6 @@ The work in flight is to land these, not to open more.
 - **Ratify the four OPEN rows** (offset DR-009, CMRR DR-008, PSRR DR-019, area
   DR-021) so item 5 can reach full row coverage. Each ratification is a
   separate operator-approved PR; merging a proposal is not ratifying it.
-- **Clear the Magic resistor-head failure and reassemble `opamp_core`**, then
-  re-cite items 2, 3, 4, 7 and 11. This follows the Next test of the upstream
-  head fix on both cells.
-
 ## Blocked and waiting
 
 | Issue | Waiting on |

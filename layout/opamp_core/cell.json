@@ -886,6 +886,9 @@
     "layout_input": "gds"
   },
   "expect": {
+    "drc_unmodeled_families": [
+      "capm"
+    ],
     "extracted_devices": 35,
     "magic_types": [
       "nmos",

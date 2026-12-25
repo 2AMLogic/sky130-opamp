@@ -1,23 +1,28 @@
 {
-  "schema_version": 1,
-  "file": "layout/opamp_core/opamp_core.gds",
+  "schema_version": 2,
+  "file": {
+    "path": "layout/opamp_core/opamp_core.gds",
+    "scope": "repo"
+  },
+  "top": "opamp_core",
   "spec": "layout/opamp_core/erc-spec.json",
-  "pdk": null,
-  "findings_only": true,
+  "pdk": "sky130",
+  "findings_only": false,
   "gate_role": "poly",
   "gate_count": 5,
+  "antenna_tables_omitted": false,
   "gates": [
     {
       "gate_id": "gate0",
       "net": "d2",
       "gate_area_um2": 13.905,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass_partial",
       "levels": [
         {
           "layer": "poly",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 22.371,
+          "cumulative_area_um2": 22.371,
+          "antenna_ratio": 1.608846,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -25,39 +30,39 @@
         },
         {
           "layer": "li1",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 13.665,
+          "cumulative_area_um2": 36.036,
+          "antenna_ratio": 2.591586,
+          "antenna_ratio_max": 75.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.li.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met1",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 8.5518,
+          "cumulative_area_um2": 44.5878,
+          "antenna_ratio": 3.206602,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.met1.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met2",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 1.2348,
+          "cumulative_area_um2": 45.8226,
+          "antenna_ratio": 3.295405,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.met2.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met3",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 38.715625,
+          "cumulative_area_um2": 84.538225,
+          "antenna_ratio": 6.0797,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -65,9 +70,9 @@
         },
         {
           "layer": "met4",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 0.0,
+          "cumulative_area_um2": 84.538225,
+          "antenna_ratio": 6.0797,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -79,13 +84,13 @@
       "gate_id": "gate1",
       "net": "ibias",
       "gate_area_um2": 121.992,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass_partial",
       "levels": [
         {
           "layer": "poly",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 130.3302,
+          "cumulative_area_um2": 130.3302,
+          "antenna_ratio": 1.06835,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -93,39 +98,39 @@
         },
         {
           "layer": "li1",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 5.5776,
+          "cumulative_area_um2": 135.9078,
+          "antenna_ratio": 1.114071,
+          "antenna_ratio_max": 75.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.li.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met1",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 43.4526,
+          "cumulative_area_um2": 179.3604,
+          "antenna_ratio": 1.470264,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.met1.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met2",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 0.0,
+          "cumulative_area_um2": 179.3604,
+          "antenna_ratio": 1.470264,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.met2.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met3",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 0.0,
+          "cumulative_area_um2": 179.3604,
+          "antenna_ratio": 1.470264,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -133,9 +138,9 @@
         },
         {
           "layer": "met4",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 0.0,
+          "cumulative_area_um2": 179.3604,
+          "antenna_ratio": 1.470264,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -147,13 +152,13 @@
       "gate_id": "gate2",
       "net": "d1",
       "gate_area_um2": 2.781,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass_partial",
       "levels": [
         {
           "layer": "poly",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 5.0094,
+          "cumulative_area_um2": 5.0094,
+          "antenna_ratio": 1.801294,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -161,39 +166,39 @@
         },
         {
           "layer": "li1",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 5.5377,
+          "cumulative_area_um2": 10.5471,
+          "antenna_ratio": 3.792557,
+          "antenna_ratio_max": 75.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.li.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met1",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 1.9404,
+          "cumulative_area_um2": 12.4875,
+          "antenna_ratio": 4.490291,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.met1.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met2",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 17.4795,
+          "cumulative_area_um2": 29.967,
+          "antenna_ratio": 10.77562,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.met2.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met3",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 0.0,
+          "cumulative_area_um2": 29.967,
+          "antenna_ratio": 10.77562,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -201,9 +206,9 @@
         },
         {
           "layer": "met4",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 0.0,
+          "cumulative_area_um2": 29.967,
+          "antenna_ratio": 10.77562,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -215,13 +220,13 @@
       "gate_id": "gate3",
       "net": "inn",
       "gate_area_um2": 7.236,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass_partial",
       "levels": [
         {
           "layer": "poly",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 8.5188,
+          "cumulative_area_um2": 8.5188,
+          "antenna_ratio": 1.17728,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -229,39 +234,39 @@
         },
         {
           "layer": "li1",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 0.3528,
+          "cumulative_area_um2": 8.8716,
+          "antenna_ratio": 1.226036,
+          "antenna_ratio_max": 75.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.li.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met1",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 0.3528,
+          "cumulative_area_um2": 9.2244,
+          "antenna_ratio": 1.274793,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.met1.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met2",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 8.6511,
+          "cumulative_area_um2": 17.8755,
+          "antenna_ratio": 2.470357,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.met2.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met3",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 7.691125,
+          "cumulative_area_um2": 25.566625,
+          "antenna_ratio": 3.533254,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -269,9 +274,9 @@
         },
         {
           "layer": "met4",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 0.0,
+          "cumulative_area_um2": 25.566625,
+          "antenna_ratio": 3.533254,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -283,13 +288,13 @@
       "gate_id": "gate4",
       "net": "inp",
       "gate_area_um2": 7.236,
-      "antenna_verdict": "unchecked",
+      "antenna_verdict": "pass_partial",
       "levels": [
         {
           "layer": "poly",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 8.5188,
+          "cumulative_area_um2": 8.5188,
+          "antenna_ratio": 1.17728,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -297,39 +302,39 @@
         },
         {
           "layer": "li1",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 0.3528,
+          "cumulative_area_um2": 8.8716,
+          "antenna_ratio": 1.226036,
+          "antenna_ratio_max": 75.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.li.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met1",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 0.3528,
+          "cumulative_area_um2": 9.2244,
+          "antenna_ratio": 1.274793,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.met1.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met2",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
-          "antenna_ratio_max": null,
-          "antenna_ratio_source": null,
-          "verdict": "unchecked",
+          "step_area_um2": 10.5846,
+          "cumulative_area_um2": 19.809,
+          "antenna_ratio": 2.737562,
+          "antenna_ratio_max": 400.0,
+          "antenna_ratio_source": "https://github.com/google/skywater-pdk/blob/main/docs/rules/antenna/table-Ia-antenna-rules-s8d.csv rule '.met2.1', 'Max EA/A w/o diode' column",
+          "verdict": "pass",
           "remedy": null
         },
         {
           "layer": "met3",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 6.678075,
+          "cumulative_area_um2": 26.487075,
+          "antenna_ratio": 3.660458,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -337,9 +342,9 @@
         },
         {
           "layer": "met4",
-          "step_area_um2": null,
-          "cumulative_area_um2": null,
-          "antenna_ratio": null,
+          "step_area_um2": 0.0,
+          "cumulative_area_um2": 26.487075,
+          "antenna_ratio": 3.660458,
           "antenna_ratio_max": null,
           "antenna_ratio_source": null,
           "verdict": "unchecked",
@@ -377,142 +382,45 @@
   "erc_findings": [],
   "erc_finding_count": 0,
   "erc_status": "clean",
-  "status": "not_checked",
+  "status": "clean_partial",
   "coverage": {
     "scope": "antenna",
     "schema_version": 1,
     "known": true,
-    "checked": [],
+    "checked": [
+      "antenna:[\"gate0\",\"li1\"]",
+      "antenna:[\"gate0\",\"met1\"]",
+      "antenna:[\"gate0\",\"met2\"]",
+      "antenna:[\"gate1\",\"li1\"]",
+      "antenna:[\"gate1\",\"met1\"]",
+      "antenna:[\"gate1\",\"met2\"]",
+      "antenna:[\"gate2\",\"li1\"]",
+      "antenna:[\"gate2\",\"met1\"]",
+      "antenna:[\"gate2\",\"met2\"]",
+      "antenna:[\"gate3\",\"li1\"]",
+      "antenna:[\"gate3\",\"met1\"]",
+      "antenna:[\"gate3\",\"met2\"]",
+      "antenna:[\"gate4\",\"li1\"]",
+      "antenna:[\"gate4\",\"met1\"]",
+      "antenna:[\"gate4\",\"met2\"]"
+    ],
     "skipped": [
       {
-        "id": "antenna:[\"gate0\",\"li1\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate0\",\"met1\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate0\",\"met2\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate0\",\"met3\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate0\",\"met4\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate1\",\"li1\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate1\",\"met1\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate1\",\"met2\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate1\",\"met3\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate1\",\"met4\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate2\",\"li1\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate2\",\"met1\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate2\",\"met2\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate2\",\"met3\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate2\",\"met4\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate3\",\"li1\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate3\",\"met1\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate3\",\"met2\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate3\",\"met3\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate3\",\"met4\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate4\",\"li1\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate4\",\"met1\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate4\",\"met2\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate4\",\"met3\"]",
-        "reason": "findings_only"
-      },
-      {
-        "id": "antenna:[\"gate4\",\"met4\"]",
-        "reason": "findings_only"
+        "id": "antenna:[\"levels\"]",
+        "reason": "missing_antenna_limit",
+        "count": 10
       }
     ],
     "inapplicable": [
       {
-        "id": "antenna:[\"gate0\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate1\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate2\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate3\",\"poly\"]",
-        "reason": "gate_reference_level"
-      },
-      {
-        "id": "antenna:[\"gate4\",\"poly\"]",
-        "reason": "gate_reference_level"
+        "id": "antenna:[\"gate_reference_levels\"]",
+        "reason": "gate_reference_level",
+        "count": 5
       }
     ],
     "unknown": [],
-    "nothing_checked": true,
-    "nothing_checked_reasons": [
-      "findings_only",
-      "gate_reference_level"
-    ]
+    "nothing_checked": false,
+    "nothing_checked_reasons": []
   },
   "erc_coverage": {
     "scope": "connectivity",
@@ -526,7 +434,9 @@
       "erc.floating_gate:[\"gate4\"]",
       "erc.missing_tie:[\"nwell_tap_vdd\"]",
       "erc.net_connectivity:[\"vdd\"]",
-      "erc.net_connectivity:[\"vss\"]"
+      "erc.net_connectivity:[\"vss\"]",
+      "erc.supply_short",
+      "erc.supply_short.substrate"
     ],
     "skipped": [],
     "inapplicable": [
@@ -538,10 +448,12 @@
     "unknown": [],
     "nothing_checked": false,
     "nothing_checked_reasons": [],
+    "missing_tie_checked": true,
     "checked_by_assertion": [],
     "checked_by_well_assertion": [],
     "layers_in_stream_without_declaration": [],
-    "well_assertion_coverage": []
+    "well_assertion_coverage": [],
+    "well_selection_coverage": []
   },
   "ties_disclosure": {
     "reason": "The p-substrate is native: the stream draws no pwell or other layer that bounds it, so its tie to vss cannot be declared without caller-asserted well_boxes. Only the n-well tap tie is graded.",
@@ -551,16 +463,22 @@
     ]
   },
   "provenance": {
-    "klt_version": "0.7.0",
-    "klayout_version": "0.30.12",
-    "pdk": null,
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130",
+      "source": "built-in",
+      "version": null
+    },
     "deck": {
       "name": "sky130",
-      "content_hash": "sha256:f8f2c3f48eada473dc34a7a8926c0b04fef446fb351a70a636ce43a9ca9c70ba",
+      "content_hash": "sha256:293a797ec83ffe99843aefb706a2af006bb4a99ebb918687cc7f4ada0c7fa257",
       "released": true
     },
     "input": {
-      "content_hash": "sha256:59f900e1dcbb088a7b9da9aad761685def2208f7139a671db2f0fbe5d46bf25a",
+      "content_hash": "sha256:d82fe3a57aacb046b1cb42ddb95e12684960af45d4df312775489981f746409b",
       "role": "layout"
     },
     "spec": {
@@ -618,6 +536,22 @@
         "name": "met4",
         "label_layer": "71/5",
         "label_text_count": 3
+      }
+    ],
+    "substrate_bodies": [
+      {
+        "kind": "well",
+        "id": "52880,-1120,59340,6250",
+        "ties": [
+          "nwell_tap_vdd"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "61880,-31120,79120,-23425",
+        "ties": [
+          "nwell_tap_vdd"
+        ]
       }
     ]
   }
