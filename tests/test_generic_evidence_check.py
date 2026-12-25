@@ -423,12 +423,26 @@ class CommittedEvidenceTests(unittest.TestCase):
     # on its own envelope (DR-014). Only assert there is something to gate.
     def test_committed_manifest_cites_generic_evidence(self):
         manifest = json.loads((_paths.REPO / gec.DEFAULT_MANIFEST).read_text())
+        self.assert_cites_item10(manifest)
+
+    def test_coverage_assertion_accepts_every_legal_entry_form(self):
+        manifest = json.loads((_paths.REPO / gec.DEFAULT_MANIFEST).read_text())
+        manifest["evidence"]["string-form"] = "manifests/envelopes/item10.attest.json"
+        manifest["evidence"]["command-form"] = {"command": ["true"]}
+        self.assert_cites_item10(manifest)
+
+    def assert_cites_item10(self, manifest):
         cited = []
         for value in manifest["evidence"].values():
             for entry in value if isinstance(value, list) else [value]:
-                doc = json.loads((_paths.REPO / entry["file"]).read_text())
+                # The checker's own classifier: bare-string and {"command"}
+                # entries are legal and must not break this suite.
+                kind, path = gec._classify_entry(entry)
+                if kind != "file":
+                    continue
+                doc = json.loads((_paths.REPO / path).read_text())
                 if doc.get("kind") == "generic":
-                    cited.append(entry["file"])
+                    cited.append(path)
         self.assertIn("manifests/envelopes/item10.attest.json", cited)
 
     def test_signoff_workflow_calls_checker_without_inline_hashing(self):
