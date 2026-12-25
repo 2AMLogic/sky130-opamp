@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-25
 
+- **PR #574**: layout: rebuild opamp_comp/opamp_core on klt 0.10.9 (Magic-clean resistor heads) (#569)
+- **Issue #569** (closed): Adopt the Magic-clean resistor heads: rebuild opamp_comp and opamp_core and regenerate the layout evidence
 - **PR #499**: docs: regrade DR-008 CMRR and clarify post-layout evidence
 - **Issue #498** (closed): DR-008 still says "no layout exists" — stale since layout/opamp_core landed
 
