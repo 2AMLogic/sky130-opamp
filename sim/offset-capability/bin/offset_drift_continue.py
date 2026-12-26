@@ -80,7 +80,6 @@ _DEFAULT = object()                  # preflight(): load the committed acceptanc
 PROBE = "PE1_env_replay"          # the amendment's step name for the PE1 pairing probe
 STEPS = (PROBE, "B2", "B3", "B4")
 BATCHES = ("B2", "B3", "B4")
-SEED_KEYS = ("seed", "process_seed", "mismatch_seed")
 REFERENCE_KEYS = {"B0_ref_accepted": "B0_ref", "P0_replay_accepted": "P0_replay", "B1_accepted": "B1"}
 MAX_RUNNING_INSTANCES = 8          # amendment: fewer than eight instances running at submission time
 FLEET_PROFILE = "batch-runner-submit"
@@ -406,10 +405,10 @@ def pe1_evidence(plan: dict, res: dict, ref: dict) -> dict:
     if not (a and b and a["ok"] and b["ok"]):
         out.update(ok=False, detail="PE1 or the accepted B1 sample has no finite Vos")
         return out
-    seeds_equal = all(b.get(k) is not None and a.get(k) == b.get(k) for k in SEED_KEYS)
+    seeds_equal = all(b.get(k) is not None and a.get(k) == b.get(k) for k in od.SEED_KEYS)
     pp = provenance_problems(pe1["provenance"], ref["continuation_pinned"])
     diff_v = b["vos_v"] - a["vos_v"]
-    out.update(seed_equal=seeds_equal, seeds={k: {"b1": a.get(k), "pe1": b.get(k)} for k in SEED_KEYS},
+    out.update(seed_equal=seeds_equal, seeds={k: {"b1": a.get(k), "pe1": b.get(k)} for k in od.SEED_KEYS},
                accepted_b1_vos_v=a["vos_v"], pe1_vos_v=b["vos_v"], vos_diff_uv=diff_v * 1e6,
                provenance_problems=pp,
                ok=seeds_equal and abs(diff_v) <= od.SAMPLE_REPLAY_TOL_V and not pp)
@@ -442,9 +441,7 @@ def condition_entries(plan: dict, res: dict, ref: dict, orig: dict) -> dict:
         if ref_acc and acc:
             st = paired_stats(ref_acc["samples"], acc["samples"], ref["ids"], confidence=st_cfg["confidence_level"],
                               min_pairs=st_cfg["minimum_valid_pairs"], screen_mv=screen)
-            bad = [i for i, s in acc["samples"].items()
-                   if i in ref_acc["samples"] and any(s.get(k) != ref_acc["samples"][i].get(k) for k in SEED_KEYS)]
-            missing = [i for i, s in acc["samples"].items() if s.get("seed") is None or s.get("mismatch_seed") is None]
+            bad, missing = od.seed_comparison(ref_acc["samples"], acc["samples"])
             limit = 0.5 * ref["ref_sigma_mv"] if ref["ref_sigma_mv"] is not None else None
             prov = acc["provenance"]
             entry["stats"] = st

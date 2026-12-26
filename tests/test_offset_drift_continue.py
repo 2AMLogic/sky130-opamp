@@ -1089,6 +1089,44 @@ class Execute(unittest.TestCase):
         self.assertIsNone(rep["verdicts"]["B3"])
         self.assertIsNotNone(rep["verdicts"]["B2"])
 
+    def test_condition_seed_not_echoed_withholds_that_verdict_and_stops(self):
+        fleet = self.fleet()
+
+        def silence(payload, req, n):
+            if (req["corners"]["temperature_c"][0], req["corners"]["supply_v"]["vdd"][0]) == (-40.0, 1.98):
+                for c in payload["corners"][:5]:
+                    c["monte_carlo"].pop("mismatch_seed")
+            return payload
+        fleet.mutators.append(silence)
+        rep = run_plan(fleet, self.tmp.name)
+        self.assertEqual([s for _, s, _, _ in fleet.calls], [PROBE, "B2"])
+        self.assertEqual(rep["outcome"], "CAPABILITY_GAP_NO_VERDICT")
+        self.assertEqual(rep["stop_reason"], "echoed_seeds_equal")
+        ev = rep["conditions"]["B2"]["evidence"]
+        self.assertEqual((ev["differing_ids"], ev["ids_without_echoed_seed"]), (IDS[:5], IDS[:5]))
+        self.assertIsNone(rep["verdicts"]["B2"])
+        self.assertTrue(rep["pe1"]["ok"])
+
+    def test_condition_seed_lists_are_the_shared_comparisons(self):
+        """Each batch's two seed lists are what the one shared comparison
+        (issue #589) returns for the original REF and that batch; the PE1
+        replay rule does not go through it."""
+        fleet = self.fleet()
+        run_plan(fleet, self.tmp.name)
+        pre = preflight(self.tmp.name)
+        res = od.resolve_steps(pre["plan"], od.load_ledger(LABEL, Path(self.tmp.name), frozenset(oc.STEPS)),
+                               Path(self.tmp.name), with_dut_sha256=True)
+        stub = mock.Mock(return_value=(["x/1"], ["x/2"]))
+        with mock.patch.object(od, "seed_comparison", stub):
+            conds = oc.condition_entries(pre["plan"], res, pre["reference"], ORIG)
+            pe1 = oc.pe1_evidence(pre["plan"], res, pre["reference"])
+        self.assertEqual({n: (c["evidence"]["differing_ids"], c["evidence"]["ids_without_echoed_seed"],
+                              c["evidence"]["echoed_seeds_equal"]) for n, c in conds.items()},
+                         {n: (["x/1"], ["x/2"], False) for n in oc.BATCHES})
+        ref = pre["reference"]["accepted"]["B0_ref"]["samples"]
+        self.assertEqual(stub.call_args_list, [mock.call(ref, res[n]["accepted"]["samples"]) for n in oc.BATCHES])
+        self.assertTrue(pe1["ok"])
+
     def test_no_headroom_submits_nothing_and_consumes_no_attempt(self):
         fleet = self.fleet()
         polls = []

@@ -61,6 +61,7 @@ import dut_identity  # noqa: E402
 from spice_harness import allocate_record_id, write_new  # noqa: E402
 
 PLAN_PATH = RECORDS / "offset-drift-plan-196.json"
+SEED_KEYS = ("seed", "process_seed", "mismatch_seed")
 SAMPLE_REPLAY_TOL_V = op.CONTROL_TOL_V   # 40 uV, plan: pairing_evidence
 # Pairing-evidence items that can only be evaluated on a measured condition.
 CONDITION_DEPENDENT_ITEMS = frozenset({"echoed_seeds_equal", "statistical_sanity_gate"})
@@ -252,6 +253,22 @@ def latest_attempt(plan: dict, led: dict, name: str, records: Path | None = None
     return evaluate_attempt(led.get(name, [])[-1], step, plan["conditions"][step["condition"]], records, with_dut_sha256)
 
 
+def seed_comparison(ref_samples: dict, samples: dict) -> tuple[list[str], list[str]]:
+    """One batch's echoed seeds against the accepted reference's:
+    (differing_ids, ids_without_echoed_seed), each in the batch's own sample
+    order. An ID differs when it is in both batches and any of SEED_KEYS is
+    not equal; an ID is without an echoed seed when its random or mismatch
+    seed is None (a missing process seed alone is not). Only an ID REF
+    holds too can differ; the echoed-seed check covers every ID of the
+    batch. The one comparison behind the original report's
+    ``echoed_seeds_equal`` and the continuation's condition evidence, so a
+    correction to the fields or the missing-value rule lands in both."""
+    differing = [i for i, s in samples.items()
+                 if i in ref_samples and any(s.get(k) != ref_samples[i].get(k) for k in SEED_KEYS)]
+    missing = [i for i, s in samples.items() if s.get("seed") is None or s.get("mismatch_seed") is None]
+    return differing, missing
+
+
 def pairing_evidence(plan: dict, res: dict) -> dict:
     """Evaluate the plan's required pairing evidence. Each item is
     ok=True / False / None (None: not yet evaluable because its steps are
@@ -270,12 +287,7 @@ def pairing_evidence(plan: dict, res: dict) -> dict:
     else:
         seed_bad = {}
         for n in accepted_conds:
-            acc = res[n]["accepted"]
-            bad = [i for i, s in acc["samples"].items()
-                   if i in ref["samples"] and any(s.get(k) != ref["samples"][i].get(k)
-                                                  for k in ("seed", "process_seed", "mismatch_seed"))]
-            missing = [i for i, s in acc["samples"].items()
-                       if s.get("seed") is None or s.get("mismatch_seed") is None]
+            bad, missing = seed_comparison(ref["samples"], res[n]["accepted"]["samples"])
             if bad or missing:
                 seed_bad[n] = {"differing_ids": bad, "ids_without_echoed_seed": missing}
         items["echoed_seeds_equal"] = {"ok": (not seed_bad) if accepted_conds else None,

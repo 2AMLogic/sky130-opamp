@@ -344,6 +344,66 @@ class EvaluateAttempt(unittest.TestCase):
             self.assertIsNone(ev["provenance"]["dut_sha256"], closure)
 
 
+class SeedComparison(unittest.TestCase):
+    """The one per-batch seed comparison (issue #589) behind the original
+    report's `echoed_seeds_equal` and the continuation's condition evidence:
+    the same two ordered lists for the same REF and batch, whichever driver
+    reads them."""
+
+    REF = {f"{SEED}/{i}": {"seed": rndseed(SEED, i), "process_seed": 1, "mismatch_seed": rndseed(SEED, i) + 1}
+           for i in range(4)}
+
+    @staticmethod
+    def batch(rows):
+        return {i: {"ok": True, "vos_v": 0.0, **s} for i, s in rows}
+
+    def test_equal_seeds_are_in_neither_list_failed_sample_or_not(self):
+        samples = self.batch([(i, dict(s, ok=(i != f"{SEED}/1"))) for i, s in self.REF.items()])
+        self.assertEqual(od.seed_comparison(self.REF, samples), ([], []))
+
+    def test_a_process_seed_mismatch_is_only_differing(self):
+        i = f"{SEED}/2"
+        self.assertEqual(od.seed_comparison(self.REF, self.batch([(i, dict(self.REF[i], process_seed=2))])), ([i], []))
+
+    def test_a_missing_random_or_mismatch_seed_is_in_both_lists(self):
+        a, b = f"{SEED}/0", f"{SEED}/1"
+        samples = self.batch([(a, dict(self.REF[a], seed=None)), (b, dict(self.REF[b], mismatch_seed=None))])
+        self.assertEqual(od.seed_comparison(self.REF, samples), ([a, b], [a, b]))
+
+    def test_a_missing_process_seed_alone_is_not_without_an_echoed_seed(self):
+        i = f"{SEED}/3"
+        samples = self.batch([(i, dict(self.REF[i], process_seed=None))])
+        self.assertEqual(od.seed_comparison(self.REF, samples), ([i], []))
+        ref = {k: dict(s, process_seed=None) for k, s in self.REF.items()}
+        self.assertEqual(od.seed_comparison(ref, samples), ([], []))
+
+    def test_an_id_absent_from_ref_cannot_differ_but_is_still_checked_for_a_seed(self):
+        gone = f"{SEED}/9"
+        echoed = self.batch([(gone, {"seed": 99, "process_seed": 7, "mismatch_seed": 98})])
+        self.assertEqual(od.seed_comparison(self.REF, echoed), ([], []))
+        silent = self.batch([(gone, {"seed": 99, "process_seed": 7, "mismatch_seed": None})])
+        self.assertEqual(od.seed_comparison(self.REF, silent), ([], [gone]))
+
+    def test_absent_null_and_zero_seed_fields(self):
+        ref = {"r/0": {"seed": 0, "process_seed": 0, "mismatch_seed": 0},
+               "r/1": {"seed": None, "process_seed": None, "mismatch_seed": None}}
+        self.assertEqual(od.seed_comparison(ref, dict(ref)), ([], ["r/1"]))
+        self.assertEqual(od.seed_comparison(ref, {"r/0": dict(ref["r/0"])}), ([], []))
+        self.assertEqual(od.seed_comparison(ref, {"r/0": {}}), (["r/0"], ["r/0"]))
+        self.assertEqual(od.seed_comparison(ref, {"r/1": {}}), ([], ["r/1"]))
+
+    def test_each_list_keeps_the_batch_sample_order(self):
+        a, b, c = f"{SEED}/0", f"{SEED}/1", f"{SEED}/2"
+
+        def batch(order):
+            return self.batch([(i, dict(self.REF[i], process_seed=2) if i == a        # differing only
+                                else dict(self.REF[i], mismatch_seed=None) if i == b  # differing and missing
+                                else dict(self.REF[i])) for i in order])              # equal: neither list
+        for order in ([a, b, c], [c, b, a], [b, c, a]):
+            self.assertEqual(od.seed_comparison(self.REF, batch(order)),
+                             ([i for i in order if i != c], [i for i in order if i == b]))
+
+
 # ----------------------------------------------------------------- driver ----
 
 class Execute(unittest.TestCase):
@@ -557,6 +617,38 @@ class Execute(unittest.TestCase):
         self.assertIsNone(rep["verdicts"])
         self.assertIn("echoed_seeds_equal", rep["pairing_evidence"]["failed_items"])
         self.assertEqual([s for _, s, _ in fleet.calls], ["B0_ref", "P0_replay", "B1"])   # stopped at once
+
+    def test_seed_not_echoed_is_capability_gap_without_verdict(self):
+        fleet = FakeFleet(self.tmp.name)
+
+        def silence(payload, req, n):
+            if (req["corners"]["temperature_c"][0], req["corners"]["supply_v"]["vdd"][0]) == (125.0, 1.62):
+                for c in payload["corners"][3:]:
+                    c["monte_carlo"].pop("mismatch_seed")
+            return payload
+        fleet.mutators.append(silence)
+        rep = run_plan(fleet, self.tmp.name)
+        self.assertEqual(rep["outcome"], "CAPABILITY_GAP_NO_VERDICT")
+        self.assertIsNone(rep["verdicts"])
+        self.assertEqual(rep["pairing_evidence"]["items"]["echoed_seeds_equal"]["detail"],
+                         {"B3": {"differing_ids": IDS[3:], "ids_without_echoed_seed": IDS[3:]}})
+        self.assertEqual([s for _, s, _ in fleet.calls], ["B0_ref", "P0_replay", "B1", "B2", "B3"])   # stopped at once
+
+    def test_report_seed_lists_are_the_shared_comparisons(self):
+        """The two lists `echoed_seeds_equal` names per condition are what the
+        one shared comparison (issue #589) returns for REF and that batch."""
+        fleet = FakeFleet(self.tmp.name)
+        run_plan(fleet, self.tmp.name)
+        res = od.resolve_steps(PLAN, od.load_ledger("t", Path(self.tmp.name)), Path(self.tmp.name))
+        stub = mock.Mock(return_value=(["x/1"], ["x/2"]))
+        with mock.patch.object(od, "seed_comparison", stub):
+            item = od.pairing_evidence(PLAN, res)["items"]["echoed_seeds_equal"]
+        self.assertEqual((item["ok"], item["detail"]),
+                         (False, {n: {"differing_ids": ["x/1"], "ids_without_echoed_seed": ["x/2"]}
+                                  for n in ("B1", "B2", "B3", "B4")}))
+        ref = res["B0_ref"]["accepted"]["samples"]
+        self.assertEqual(stub.call_args_list,
+                         [mock.call(ref, res[n]["accepted"]["samples"]) for n in ("B1", "B2", "B3", "B4")])
 
     def test_replay_probe_mismatch_stops_before_condition_batches(self):
         fleet = FakeFleet(self.tmp.name)
