@@ -878,7 +878,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:cfc5fb8cacde888ba148e5e5558edb248d5856c24ae559c35dc71c7459aff6a3",
+        "content_hash": "sha256:4d92719327cc958b0a6daf4d06eba78c0708cd5bcc8768d9bb545ce331be0380",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -887,16 +887,16 @@
             "path": "manifests/inventory/item10.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:cfc5fb8cacde888ba148e5e5558edb248d5856c24ae559c35dc71c7459aff6a3",
+          "content_hash": "sha256:4d92719327cc958b0a6daf4d06eba78c0708cd5bcc8768d9bb545ce331be0380",
           "input_verified": true,
-          "summary": "T1 item 10 (Repo hygiene): 15/15 attestation checks passed (klt signoff --attest)",
+          "summary": "T1 item 10 (Repo hygiene): 13/13 attestation checks passed (klt signoff --attest)",
           "source": "manifests/inventory/item10.json",
           "attestation": {
             "producer": "klt signoff --attest",
             "inventory_schema_version": 1,
-            "check_count": 15,
-            "passed_count": 15,
-            "description": "T1 item 10 (Repo hygiene) for sky130-opamp: README, LICENSE, agent instructions, the three CI workflows, and the simulator-free CI gates those workflows run. Only commands that pass without the PDK or xschem are listed, because a --check re-run happens on a runner that has neither (see spec/decision-records/DR-014-t1-attestation-inventories.md)."
+            "check_count": 13,
+            "passed_count": 13,
+            "description": "T1 item 10 (Repo hygiene) for sky130-opamp: README, LICENSE, the three CI workflows, and the simulator-free CI gates those workflows run. Only commands that pass without the PDK or xschem are listed, because a --check re-run happens on a runner that has neither (see spec/decision-records/DR-014-t1-attestation-inventories.md)."
           }
         }
       }

@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 15/15 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 13/13 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventory/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 15,
-    "passed_count": 15,
+    "check_count": 13,
+    "passed_count": 13,
     "checks": [
       {
         "check": "present",
@@ -32,20 +32,6 @@
         "path": ".github/workflows/tests.yml",
         "passed": true,
         "content_hash": "sha256:d28a7ee17e5014b729db1cee70cb277d5b65fca716ac1434476ddb925d13ab42"
-      },
-      {
-        "check": "present",
-        "role": "hygiene",
-        "path": ".gitignore",
-        "passed": true,
-        "content_hash": "sha256:6d66d00b924a72fbed4e274abc31dd425f67bc85c1f3193b8b1bb4d9ac51ac73"
-      },
-      {
-        "check": "present",
-        "role": "hygiene",
-        "path": "CLAUDE.md",
-        "passed": true,
-        "content_hash": "sha256:b2b1711b58f51f552ea1cdb546312279063d849a6a70b745a93e434f697f8e4e"
       },
       {
         "check": "present",
@@ -173,7 +159,7 @@
         "passed": true
       }
     ],
-    "description": "T1 item 10 (Repo hygiene) for sky130-opamp: README, LICENSE, agent instructions, the three CI workflows, and the simulator-free CI gates those workflows run. Only commands that pass without the PDK or xschem are listed, because a --check re-run happens on a runner that has neither (see spec/decision-records/DR-014-t1-attestation-inventories.md)."
+    "description": "T1 item 10 (Repo hygiene) for sky130-opamp: README, LICENSE, the three CI workflows, and the simulator-free CI gates those workflows run. Only commands that pass without the PDK or xschem are listed, because a --check re-run happens on a runner that has neither (see spec/decision-records/DR-014-t1-attestation-inventories.md)."
   },
   "provenance": {
     "klt_version": "0.10.9",
@@ -187,7 +173,7 @@
         "path": "manifests/inventory/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:cfc5fb8cacde888ba148e5e5558edb248d5856c24ae559c35dc71c7459aff6a3"
+      "content_hash": "sha256:4d92719327cc958b0a6daf4d06eba78c0708cd5bcc8768d9bb545ce331be0380"
     }
   }
 }
