@@ -6,6 +6,7 @@ import random
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import _paths
 import dut_identity
@@ -445,6 +446,63 @@ class Execute(unittest.TestCase):
         self.assertEqual(rep["conditions"]["B1"]["attempts"], 2)
         self.assertEqual(rep["conditions"]["B1"]["stats"]["n_requested"], 100)   # N not inflated
         self.assertEqual(rep["outcome"], "VERDICTS_ISSUED")
+
+    def test_latest_attempt_is_the_resolvers_newest_attempt_of_a_step(self):
+        """`latest_attempt` judges a step's newest ledger entry exactly as
+        `resolve_steps` judges it (verdict, samples, provenance; with and
+        without the DUT opt-in) in one evaluation, whatever else the ledger holds."""
+        fleet = FakeFleet(self.tmp.name)
+        fleet.fail_calls = {3}                                   # B1 is retried: two attempts
+        run_plan(fleet, self.tmp.name)
+        led = od.load_ledger("t", Path(self.tmp.name))
+        self.assertEqual([len(v) for v in led.values()], [1, 1, 2, 1, 1, 1])
+
+        def counting(fn, seen):
+            def count(*a, **k):
+                seen.append(1)
+                return fn(*a, **k)
+            return count
+
+        for with_dut in (False, True):
+            resolved = od.resolve_steps(PLAN, led, Path(self.tmp.name), with_dut_sha256=with_dut)
+            for name in led:
+                evals = []
+                with mock.patch.object(od, "evaluate_attempt", counting(od.evaluate_attempt, evals)):
+                    last = od.latest_attempt(PLAN, led, name, Path(self.tmp.name), with_dut_sha256=with_dut)
+                self.assertEqual(last, resolved[name]["attempts"][-1], name)
+                self.assertEqual(len(evals), 1)
+
+    def test_the_read_after_a_submission_judges_only_that_attempt(self):
+        """After a submission the driver reads the ledger afresh but judges only
+        the attempt it just submitted, to log it and to leave the retry loop; the
+        per-step and final reports still resolve the whole ledger. Counted over
+        the six accepted-at-first-attempt steps with the report replay: 20 ledger
+        loads, 54 attempt evaluations and 54 raw response reads, where the driver
+        that resolved every step after each submission took 69."""
+        loads, evals, reads = [], [], []
+        read_text = Path.read_text
+
+        def counting_read(self, *a, **k):
+            if self.name.endswith(".klt.json"):
+                reads.append(self.name)
+            return read_text(self, *a, **k)
+
+        def counting(fn, seen):
+            def count(*a, **k):
+                seen.append(1)
+                return fn(*a, **k)
+            return count
+
+        with mock.patch.object(od, "load_ledger", counting(od.load_ledger, loads)), \
+                mock.patch.object(od, "evaluate_attempt", counting(od.evaluate_attempt, evals)), \
+                mock.patch.object(Path, "read_text", counting_read):
+            fleet = FakeFleet(self.tmp.name, drift_fn=lambda i, T, V: 5e-5 * math.sin(i) * (T / 100 + (V - 1.8)))
+            rep = run_plan(fleet, self.tmp.name)
+            again = od.drift_report(PLAN, od.load_ledger("t", Path(self.tmp.name)), Path(self.tmp.name))
+        self.assertEqual(rep["outcome"], "VERDICTS_ISSUED")
+        self.assertEqual([s for _, s, _ in fleet.calls], ["B0_ref", "P0_replay", "B1", "B2", "B3", "B4"])
+        self.assertEqual(json.dumps(rep, sort_keys=True), json.dumps(again, sort_keys=True))
+        self.assertEqual((len(loads), len(evals), len(reads)), (20, 54, 54))
 
     def test_orphan_request_counts_against_the_cap(self):
         rec = Path(self.tmp.name)

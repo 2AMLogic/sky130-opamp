@@ -239,6 +239,19 @@ def resolve_steps(plan: dict, led: dict, records: Path | None = None, with_dut_s
     return out
 
 
+def latest_attempt(plan: dict, led: dict, name: str, records: Path | None = None,
+                   with_dut_sha256: bool = False) -> dict:
+    """The newest attempt of step `name`, judged exactly as `resolve_steps`
+    judges it: the last entry of the step's ledger (ordered by record id)
+    through the same evaluator, condition and DUT provenance option, i.e.
+    `resolve_steps(plan, led, records, with_dut_sha256)[name]["attempts"][-1]`
+    without evaluating the attempts of every other step. For a caller that
+    has just read the ledger to learn how one submission fared; a submission
+    decision, a gate or a report still resolves the whole ledger."""
+    step = step_table(plan)[name]
+    return evaluate_attempt(led.get(name, [])[-1], step, plan["conditions"][step["condition"]], records, with_dut_sha256)
+
+
 def pairing_evidence(plan: dict, res: dict) -> dict:
     """Evaluate the plan's required pairing evidence. Each item is
     ok=True / False / None (None: not yet evaluable because its steps are
@@ -421,8 +434,7 @@ def execute(plan: dict, label: str, snap_dir: Path, dut: dict, backend: str | No
                                           "condition": step["condition"], "plan": PLAN_PATH.name}}
             submit(req, f"{label}-{name}" + ("" if attempt == 1 else f"-r{attempt}"), backend, extra)
             led = load_ledger(label, records)
-            res = resolve_steps(plan, led, records)
-            last = res[name]["attempts"][-1]
+            last = latest_attempt(plan, led, name, records)
             log(json.dumps({"step": name, "attempt": attempt, "accepted": last["accepted"],
                             "problems": last["problems"][:3], "job_id": last["provenance"].get("job_id")}))
             if last["accepted"]:
