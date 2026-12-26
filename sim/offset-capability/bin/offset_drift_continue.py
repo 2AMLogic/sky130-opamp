@@ -511,12 +511,11 @@ def acceptance_summary(ref: dict) -> dict | None:
             "limitation": acc["limitation"]}
 
 
-def continuation_report(plan: dict, camp: dict, ref: dict, label: str, records: Path | None = None,
-                        orig: dict | None = None) -> dict:
-    """Everything the continuation states, as a pure function of its ledger."""
-    orig = orig if orig is not None else od.load_plan()
-    led = od.load_ledger(label, records, frozenset(STEPS))
-    res = resolve_steps(plan, led, records)
+def _report_from(plan: dict, camp: dict, ref: dict, led: dict, res: dict, orig: dict) -> dict:
+    """Everything the continuation states, as a pure function of one ledger
+    read: the attempt metas ``led`` and their evaluated attempts ``res``. It
+    reads no records itself, so the pairing gate, the accepted-step check and
+    the budget check of an ``execute`` iteration judge the same attempts."""
     pe1 = pe1_evidence(plan, res, ref)
     prov = provenance_evidence(res, ref["continuation_pinned"])
     conds = condition_entries(plan, res, ref, orig)
@@ -601,6 +600,15 @@ def continuation_report(plan: dict, camp: dict, ref: dict, label: str, records: 
                            "orphan_requests": sum(a["failure_kind"] == "orphan" for v in attempts.values() for a in v),
                            "attempts": attempts},
             "provenance": {n: r["accepted"]["provenance"] for n, r in res.items() if r["accepted"]}}
+
+
+def continuation_report(plan: dict, camp: dict, ref: dict, label: str, records: Path | None = None,
+                        orig: dict | None = None) -> dict:
+    """Everything the continuation states, as a pure function of its ledger,
+    read from the committed records."""
+    orig = orig if orig is not None else od.load_plan()
+    led = od.load_ledger(label, records, frozenset(STEPS))
+    return _report_from(plan, camp, ref, led, resolve_steps(plan, led, records), orig)
 
 
 def gate_stop(rep: dict) -> str | None:
@@ -809,7 +817,7 @@ def execute(plan: dict, camp: dict, ref: dict, label: str, backend: str | None =
         while True:
             led = od.load_ledger(label, records, frozenset(STEPS))
             res = resolve_steps(plan, led, records)
-            gate = gate_stop(continuation_report(plan, camp, ref, label, records, orig))
+            gate = gate_stop(_report_from(plan, camp, ref, led, res, orig))
             if gate:
                 stop = (name, gate)
                 break
