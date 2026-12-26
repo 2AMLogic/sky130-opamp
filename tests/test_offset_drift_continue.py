@@ -908,6 +908,39 @@ class Execute(unittest.TestCase):
         self.assertEqual(json.dumps(rep, sort_keys=True), json.dumps(again, sort_keys=True))
         self.assertEqual((len(loads), len(evals)), (17, 43))
 
+    def test_each_response_is_read_once_per_resolution(self):
+        """The continuation's DUT hash comes from the response the shared
+        evaluator already decoded: a resolution reads each raw report once,
+        never again for the hash. Counted as above (four steps accepted at
+        the first attempt, the fleet's, the run's and the replay's preflight,
+        the report replay): 43 raw response reads for 43 attempt evaluations,
+        where the wrapper that reopened every usable response took 77."""
+        reads, evals = [], []
+        read_text = Path.read_text
+
+        def counting_read(self, *a, **k):
+            if self.name.endswith(".klt.json"):
+                reads.append(self.name)
+            return read_text(self, *a, **k)
+
+        def counting(fn, seen):
+            def count(*a, **k):
+                seen.append(1)
+                return fn(*a, **k)
+            return count
+
+        with mock.patch.object(Path, "read_text", counting_read), \
+                mock.patch.object(od, "evaluate_attempt", counting(od.evaluate_attempt, evals)):
+            fleet = self.fleet(drift_fn=lambda i, T, V: 5e-5 * math.sin(i) * (T / 100 + (V - 1.8)))
+            rep = run_plan(fleet, self.tmp.name)
+            pre = preflight(self.tmp.name)
+            again = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, Path(self.tmp.name))
+        self.assertEqual(rep["outcome"], "VERDICTS_ISSUED")
+        self.assertEqual(json.dumps(rep, sort_keys=True), json.dumps(again, sort_keys=True))
+        self.assertEqual({n: p["dut_sha256"] for n, p in again["provenance"].items()},
+                         dict.fromkeys(oc.STEPS, fleet.dut))          # the hash still reaches every accepted job
+        self.assertEqual((len(reads), len(evals)), (43, 43))
+
     def test_pe1_replay_mismatch_stops_before_b2(self):
         fleet = self.fleet()
 

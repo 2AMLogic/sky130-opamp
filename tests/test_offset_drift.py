@@ -284,6 +284,65 @@ class ValidateResponse(unittest.TestCase):
         self.assertEqual(by_id, {})
 
 
+class EvaluateAttempt(unittest.TestCase):
+    """The evaluator's `with_dut_sha256` opt-in (issue #584): the DUT hash a
+    report's netlist closure names is taken from the response the evaluator
+    already decoded, so no caller reads that response a second time."""
+
+    DUT = "d" * 64
+    BENCH_ENTRY = {"path": "sim/offset-capability/records/dut-x/offset_dc.spice", "sha256": "b" * 64}
+    DUT_ENTRY = {"path": f"sim/offset-capability/records/dut-x/{dut_identity.SNAPSHOT_NAME}", "sha256": DUT}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.records = Path(self.tmp.name)
+        self.step = od.step_table(PLAN)["B1"]
+        self.cond = PLAN["conditions"]["C1"]
+        self.req = od.build_step_request(PLAN, self.step, "x")
+        self.meta = {"record_id": "r", "exit_code": 0, "stderr": "", "drift": {"attempt": 1}}
+
+    def response(self, closure):
+        p = FakeFleet(self.records).payload(self.req)
+        if closure is not None:
+            p["environment"]["netlist_closure"] = list(closure)
+        return p
+
+    def evaluate(self, payload, **kw):
+        """Judge `payload` as the attempt's committed report (None: a refused submission)."""
+        (self.records / "r.klt.json").write_text(json.dumps(payload) + "\n")
+        return od.evaluate_attempt(self.meta, self.step, self.cond, self.records, **kw)
+
+    def test_the_original_resolution_never_names_the_dut(self):
+        self.evaluate(self.response([self.DUT_ENTRY]))
+        plain = od.resolve_steps(PLAN, {"B1": [self.meta]}, self.records)["B1"]["accepted"]
+        self.assertTrue(plain["accepted"])
+        self.assertNotIn("dut_sha256", plain["provenance"])
+
+    def test_opt_in_adds_the_dut_hash_and_nothing_else(self):
+        self.evaluate(self.response([self.BENCH_ENTRY, self.DUT_ENTRY]))
+        plain = od.evaluate_attempt(self.meta, self.step, self.cond, self.records)
+        opted = od.resolve_steps(PLAN, {"B1": [self.meta]}, self.records, with_dut_sha256=True)["B1"]["accepted"]
+        self.assertEqual(opted["provenance"], {**plain["provenance"], "dut_sha256": self.DUT})
+        self.assertEqual({k: v for k, v in opted.items() if k != "provenance"},
+                         {k: v for k, v in plain.items() if k != "provenance"})
+
+    def test_opt_in_names_no_dut_without_a_report_a_sample_or_a_closure_entry(self):
+        refused = self.evaluate(None, with_dut_sha256=True)          # a refused submission reports null
+        self.assertEqual((refused["accepted"], refused["samples"], refused["provenance"]), (False, {}, {}))
+        (self.records / "r.klt.json").unlink()                       # an interrupted one reports nothing
+        self.assertEqual(od.evaluate_attempt(self.meta, self.step, self.cond, self.records, with_dut_sha256=True),
+                         refused)
+        bare = self.evaluate({"status": "pass", "environment": {"netlist_closure": [self.DUT_ENTRY]}},
+                             with_dut_sha256=True)                   # a report no sample was recovered from
+        self.assertEqual((bare["accepted"], bare["samples"]), (False, {}))
+        self.assertNotIn("dut_sha256", bare["provenance"])
+        for closure in (None, [self.BENCH_ENTRY]):                   # samples, but the closure names no DUT
+            ev = self.evaluate(self.response(closure), with_dut_sha256=True)
+            self.assertTrue(ev["accepted"])
+            self.assertIsNone(ev["provenance"]["dut_sha256"], closure)
+
+
 # ----------------------------------------------------------------- driver ----
 
 class Execute(unittest.TestCase):

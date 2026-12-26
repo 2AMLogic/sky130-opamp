@@ -147,6 +147,16 @@ def provenance(payload: dict) -> dict:
             "models_lib_sha256": env.get("models_lib_sha256"), "netlist_sha256": env.get("netlist_sha256")}
 
 
+def closure_dut_sha256(payload) -> str | None:
+    """The DUT hash a report's ``netlist_closure`` names for the snapshot file,
+    or None when it names none."""
+    env = payload.get("environment") if isinstance(payload, dict) else None
+    for item in (env or {}).get("netlist_closure") or []:
+        if isinstance(item, dict) and Path(str(item.get("path", ""))).name == dut_identity.SNAPSHOT_NAME:
+            return item.get("sha256")
+    return None
+
+
 # ------------------------------------------------------------- the ledger ----
 
 LEDGER_STEPS = frozenset({"B0_ref", "P0_replay", "B1", "B2", "B3", "B4"})
@@ -187,9 +197,13 @@ def load_ledger(label: str, records: Path | None = None, steps: frozenset = LEDG
     return led
 
 
-def evaluate_attempt(meta: dict, step: dict, cond: dict, records: Path | None = None) -> dict:
+def evaluate_attempt(meta: dict, step: dict, cond: dict, records: Path | None = None,
+                     with_dut_sha256: bool = False) -> dict:
     """Re-read an attempt's raw klt report and judge it. Pure function of the
-    committed records, so execution and `report` agree."""
+    committed records, so execution and `report` agree. `with_dut_sha256` adds
+    to the provenance of an attempt with recovered samples the DUT hash its
+    report's netlist closure names: a driver that pins the DUT opts in, and
+    the response is still read once."""
     records = Path(records) if records else RECORDS
     path = records / f"{meta['record_id']}.klt.json"
     payload = None
@@ -203,17 +217,20 @@ def evaluate_attempt(meta: dict, step: dict, cond: dict, records: Path | None = 
                 "problems": [f"no usable klt report (exit {meta.get('exit_code')}; "
                              f"{(meta.get('stderr') or '').strip()[-200:]})"], "samples": {}, "provenance": {}}
     probs, by_id = validate_response(payload, step, cond)
+    prov = provenance(payload)
+    if with_dut_sha256 and by_id:
+        prov["dut_sha256"] = closure_dut_sha256(payload)
     return {"record_id": meta["record_id"], "attempt": meta["drift"]["attempt"], "accepted": not probs,
-            "problems": probs, "samples": by_id, "provenance": provenance(payload)}
+            "problems": probs, "samples": by_id, "provenance": prov}
 
 
-def resolve_steps(plan: dict, led: dict, records: Path | None = None) -> dict:
+def resolve_steps(plan: dict, led: dict, records: Path | None = None, with_dut_sha256: bool = False) -> dict:
     """step -> {"attempts": [evaluated...], "accepted": evaluated|None, "status"}."""
     steps = step_table(plan)
     out = {}
     for name, step in steps.items():
         cond = plan["conditions"][step["condition"]]
-        ev = [evaluate_attempt(m, step, cond, records) for m in led.get(name, [])]
+        ev = [evaluate_attempt(m, step, cond, records, with_dut_sha256) for m in led.get(name, [])]
         acc = next((e for e in ev if e["accepted"]), None)
         cap = plan["budget"]["max_attempts_probe" if step["kind"] == "probe" else "max_attempts_per_logical_batch"]
         status = ("ACCEPTED" if acc else "FAILED_BATCH" if len(ev) >= cap else
