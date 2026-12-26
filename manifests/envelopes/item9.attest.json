@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 42/42 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 44/44 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventory/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 42,
-    "passed_count": 42,
+    "check_count": 44,
+    "passed_count": 44,
     "checks": [
       {
         "check": "present",
@@ -94,7 +94,14 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/README.md",
         "passed": true,
-        "content_hash": "sha256:df91013ee2a567cd921a7f7225d7e40a2dd081b7b76b41c5824a1b110c8849a5"
+        "content_hash": "sha256:09123ac9d6a1e4424ea7478f6b78e374967a71839af716eabf0b44d7e57648c6"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/opamp-characterization/bin/_pvt_tran_sr_icmr.py",
+        "passed": true,
+        "content_hash": "sha256:0edee9f2f034792397f2b21527fadaa06813d7e4ee9d1f30d33a3a0684947efd"
       },
       {
         "check": "present",
@@ -115,7 +122,7 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/bin/pvt_sweep.py",
         "passed": true,
-        "content_hash": "sha256:a20ff501eddef99f4b749c61555bda495c5b4380593062f3c6689ac5010169f2"
+        "content_hash": "sha256:65cd3d24eb99d7387e16229175e9e410cc70ef8f1cecd0f5a8708810f8482997"
       },
       {
         "check": "present",
@@ -249,6 +256,13 @@
       {
         "check": "dependency_binding",
         "role": "testbench",
+        "testbench": "sim/opamp-characterization/bin/_pvt_tran_sr_icmr.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
         "testbench": "sim/opamp-characterization/bin/check_noise_floor.py",
         "declared": 0,
         "passed": true
@@ -335,7 +349,7 @@
         "path": "manifests/inventory/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:ea0d91b55a73e35b9030f97d4784975437c3562a5a8516827a0ea50899bbc0f8"
+      "content_hash": "sha256:456cfbf3780aa050edc03853f40fdc9b169d127da6ce61ac56006f271fff5b17"
     }
   }
 }

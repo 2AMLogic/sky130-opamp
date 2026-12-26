@@ -778,6 +778,19 @@ def swing_slope_band_measurements() -> list[dict]:
 KLT_MAX_PARALLEL_SUBMITS = 2  # the fleet is shared and capped; do not grab 5 instances at once
 CAPACITY_RETRIES = 30
 CAPACITY_WAIT_S = 60
+# Every spelling of a fleet-capacity refusal: the shared instance cap, klt's
+# `batch_no_capacity` code and the Spot vCPU budget it reports when the budget
+# wait runs out (issue #497: a saturated fleet failed 2 of 6 submits at once
+# because only the first spelling was recognised as retryable).
+CAPACITY_REFUSALS = ("BATCH_MAX_CONCURRENT_INSTANCES", "batch_no_capacity", "BATCH_MAX_VCPU")
+
+
+def _is_capacity_refusal(exc: BaseException) -> bool:
+    """True for a fleet-capacity refusal. The message keeps only the first 500
+    characters of klt's stderr (spice_harness.KltSimError), so the full stderr
+    is searched too when the exception carries it."""
+    text = f"{exc} {getattr(exc, 'stderr', '') or ''}"
+    return any(marker in text for marker in CAPACITY_REFUSALS)
 
 
 @dataclass(frozen=True)

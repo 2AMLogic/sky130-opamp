@@ -840,7 +840,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:ea0d91b55a73e35b9030f97d4784975437c3562a5a8516827a0ea50899bbc0f8",
+        "content_hash": "sha256:456cfbf3780aa050edc03853f40fdc9b169d127da6ce61ac56006f271fff5b17",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -849,15 +849,15 @@
             "path": "manifests/inventory/item9.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:ea0d91b55a73e35b9030f97d4784975437c3562a5a8516827a0ea50899bbc0f8",
+          "content_hash": "sha256:456cfbf3780aa050edc03853f40fdc9b169d127da6ce61ac56006f271fff5b17",
           "input_verified": true,
-          "summary": "T1 item 9 (Testbenches shipped): 42/42 attestation checks passed (klt signoff --attest)",
+          "summary": "T1 item 9 (Testbenches shipped): 44/44 attestation checks passed (klt signoff --attest)",
           "source": "manifests/inventory/item9.json",
           "attestation": {
             "producer": "klt signoff --attest",
             "inventory_schema_version": 1,
-            "check_count": 42,
-            "passed_count": 42,
+            "check_count": 44,
+            "passed_count": 44,
             "description": "T1 item 9 (Testbenches shipped) for sky130-opamp: the committed benches under sim/, their harnesses and their pinned PDK/tool versions. The cold start is the PDK-free harness check (see spec/decision-records/DR-014-t1-attestation-inventories.md); the full ngspice sweeps stay documented in each bench README."
           }
         }
