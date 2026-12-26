@@ -170,34 +170,6 @@ def provenance_problems(prov: dict, pinned: dict) -> list[str]:
     return out
 
 
-def closure_dut_sha256(payload) -> str | None:
-    """The DUT hash a report's ``netlist_closure`` names for the snapshot file,
-    or None when it names none."""
-    env = payload.get("environment") if isinstance(payload, dict) else None
-    for item in (env or {}).get("netlist_closure") or []:
-        if isinstance(item, dict) and Path(str(item.get("path", ""))).name == dut_identity.SNAPSHOT_NAME:
-            return item.get("sha256")
-    return None
-
-
-def resolve_steps(plan: dict, led: dict, records: Path | None = None) -> dict:
-    """od.resolve_steps, plus the DUT hash each usable report echoes. The
-    original driver's ``provenance`` is untouched, so ``offset_drift.py report``
-    still recomputes the original record."""
-    records = Path(records) if records else RECORDS
-    res = od.resolve_steps(plan, led, records)
-    for r in res.values():
-        for ev in r["attempts"]:
-            if not ev["samples"]:
-                continue
-            try:
-                payload = json.loads((records / f"{ev['record_id']}.klt.json").read_text())
-            except (OSError, ValueError):
-                payload = None
-            ev["provenance"]["dut_sha256"] = closure_dut_sha256(payload)
-    return res
-
-
 def acceptance_problems(acc: dict | None, amd: dict, camp: dict, plan: dict, ref: dict, records: Path) -> list[str]:
     """Ways the committed version-acceptance record is not exactly what the
     operator accepted on 2026-12-25: the same amendment, the same ceilings, a
@@ -242,7 +214,8 @@ def acceptance_problems(acc: dict | None, amd: dict, camp: dict, plan: dict, ref
                                                                         ref["pinned"]["engine_version"]):
         out.append(pre + "reference_provenance is not the amendment's runner and engine")
     led = od.load_ledger(camp["label"], records, frozenset(STEPS))
-    pe1, pin = resolve_steps(plan, led, records)[PROBE]["accepted"], acc["accepted_pe1"]
+    pe1 = od.resolve_steps(plan, led, records, with_dut_sha256=True)[PROBE]["accepted"]
+    pin = acc["accepted_pe1"]
     if not pe1:
         out.append(pre + "the recorded PE1 attempt is not an accepted attempt of the ledger (PE1 is not resubmitted)")
         return out
@@ -608,7 +581,7 @@ def continuation_report(plan: dict, camp: dict, ref: dict, label: str, records: 
     read from the committed records."""
     orig = orig if orig is not None else od.load_plan()
     led = od.load_ledger(label, records, frozenset(STEPS))
-    return _report_from(plan, camp, ref, led, resolve_steps(plan, led, records), orig)
+    return _report_from(plan, camp, ref, led, od.resolve_steps(plan, led, records, with_dut_sha256=True), orig)
 
 
 def gate_stop(rep: dict) -> str | None:
@@ -816,7 +789,7 @@ def execute(plan: dict, camp: dict, ref: dict, label: str, backend: str | None =
         step = steps[name]
         while True:
             led = od.load_ledger(label, records, frozenset(STEPS))
-            res = resolve_steps(plan, led, records)
+            res = od.resolve_steps(plan, led, records, with_dut_sha256=True)
             gate = gate_stop(_report_from(plan, camp, ref, led, res, orig))
             if gate:
                 stop = (name, gate)
@@ -845,7 +818,7 @@ def execute(plan: dict, camp: dict, ref: dict, label: str, backend: str | None =
             extra = {"dut": ref["dut"], "headroom": hr, "drift": drift}
             submit(req, f"{label}-{name}" + ("" if attempt == 1 else f"-r{attempt}"), backend, extra)
             led = od.load_ledger(label, records, frozenset(STEPS))
-            res = resolve_steps(plan, led, records)
+            res = od.resolve_steps(plan, led, records, with_dut_sha256=True)
             last = res[name]["attempts"][-1]
             log(json.dumps({"step": name, "attempt": attempt, "accepted": last["accepted"],
                             "problems": last["problems"][:3], "job_id": last["provenance"].get("job_id")}))
