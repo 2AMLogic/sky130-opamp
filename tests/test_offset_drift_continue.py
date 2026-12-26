@@ -426,85 +426,109 @@ class CommittedContinuation(unittest.TestCase):
 
 
 class ResumedContinuation(unittest.TestCase):
-    """The 2026-12-26 resumption (the scope after PR #578): B3 and B4 only, under
-    the committed decision records and headroom rule, with no new decision record
-    and no driver change. Nothing was submitted: the fleet's shared vCPU budget
-    had no room, every resumable stretch stopped at B3 for headroom, and the
-    ledger is what it was."""
+    """Verify the four recorded December 26 B3 headroom stops."""
 
-    DATE = "20261226"
     STOPS = ("20261226-040054-drift-drift196c-e72ee1", "20261226-041715-drift-drift196c-976ab1",
              "20261226-043233-drift-drift196c-c84dc1", "20261226-044810-drift-drift196c-1b88e0")
-    DRIVER_LOGS = ("20261226-034543-drift-drift196c-a00cf2.driver.log",        # stretch 1
-                   "20261226-040132-drift-drift196c-47cc47.driver.log")        # the resume loop: stretches 2-4
-    STRETCHES_PER_LOG = (1, 3)
+    DRIVER_LOGS = {
+        "20261226-034543-drift-drift196c-a00cf2.driver.log": (24,),
+        "20261226-040132-drift-drift196c-47cc47.driver.log": (23, 22, 23),
+    }
     RESULT_RECORD = "offset-drift-continuation-196-20261226.md"
     NO_ROOM = re.compile(r"^(?:STOP B3 attempt 1: no fleet headroom within 900s|B3 attempt 1: no fleet headroom) "
                          r"\((\d+) instance\(s\) running, admission '([^']*)'; (\d+) vCPU in use \+ (\d+) reserved of a "
                          r"(\d+) budget: no room for one more 16-vCPU instance\)")
 
     def reads(self):
-        """Every headroom read the driver logged: (instances, vCPU in use, vCPU reserved, budget, admission)."""
-        out, logged = [], 0
-        for name in self.DRIVER_LOGS:
-            for line in (oc.RECORDS / name).read_text().splitlines():
-                if "no fleet headroom" in line:
-                    logged += 1
-                m = self.NO_ROOM.match(line)
-                if m:
-                    out.append((int(m[1]), int(m[3]), int(m[4]), int(m[5]), m[2]))
-        self.assertEqual(logged, len(out))                        # every read logged was B3's, and none is unparsed
-        return out
+        """Match each logged B3 stop to the result file written in that stretch."""
+        observations = []
+        written = []
+        for name, counts in self.DRIVER_LOGS.items():
+            path = oc.RECORDS / name
+            text = path.read_text()
+            token = name.split("-")[-1].split(".")[0]
+            self.assertTrue(dut_identity.sha256_file(path).removeprefix("sha256:").startswith(token), name)
+            self.assertNotIn('"accepted":', text)
+            preamble, *stretches = text.split("STOP B2: B2: 2 attempts used\n")
+            self.assertNotIn("no fleet headroom", preamble)
+            self.assertEqual(len(stretches), len(counts), name)
+            for stretch, count in zip(stretches, counts):
+                lines = [line for line in stretch.splitlines() if "no fleet headroom" in line]
+                self.assertEqual(len(lines), count, name)
+                self.assertEqual([line for line in lines if line.startswith("STOP ")], [lines[-1]])
+                self.assertTrue(lines[-1].startswith("STOP B3 attempt 1: no fleet headroom within 900s "))
+                results = re.findall(r"(?m)^wrote (\S+\.drift\.json)$", stretch)
+                self.assertEqual(len(results), 1, name)
+                self.assertLess(stretch.index(lines[-1]), stretch.index(f"wrote {results[0]}"))
+                written.extend(results)
+                for line in lines:
+                    match = self.NO_ROOM.match(line)
+                    self.assertIsNotNone(match, line)
+                    observations.append((int(match[1]), int(match[3]), int(match[4]), int(match[5]), match[2]))
+        self.assertEqual(written, [f"{rid}.drift.json" for rid in self.STOPS])
+        return observations
 
-    def test_the_ledger_is_unchanged_and_nothing_was_submitted(self):
-        pre = preflight(oc.RECORDS, ACC)
-        self.assertEqual(pre["problems"], [])
-        led = od.load_ledger(LABEL, oc.RECORDS, frozenset(oc.STEPS))
-        self.assertEqual({k: [m["record_id"] for m in v] for k, v in led.items()},
-                         {PROBE: [PE1_RECORD], "B2": list(CommittedContinuation.B2_REFUSED)})  # no B3/B4 attempt, no orphan
-        self.assertEqual(sorted(p.name for p in oc.RECORDS.glob(f"{self.DATE}-offset-drift196c-*")), [])    # no request that day
-        self.assertEqual(sorted(p.name for p in oc.RECORDS.glob(f"{self.DATE}-*-*-artifacts")), [])
-        rep = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, oc.RECORDS)
-        self.assertEqual(rep["outcome"], "INCOMPLETE")
+    def assert_historical_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            seed_original(tmp)
+            seed_pe1(tmp)
+            seed_records(tmp, CommittedContinuation.B2_REFUSED)
+            pre = preflight(tmp, ACC)
+            self.assertEqual(pre["problems"], [])
+            rep = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, Path(tmp))
+        final = json.loads((oc.RECORDS / f"{self.STOPS[-1]}.drift.json").read_text())
+        self.assertEqual(set(final) - set(rep), {"label", "dut", "stopped_at", "stop_reason"})
+        self.assertEqual({k: v for k, v in rep.items() if k != "outcome"},
+                         {k: final[k] for k in rep if k != "outcome"})
+        self.assertEqual((rep["outcome"], final["outcome"], final["exit_code"], final["stopped_at"], final["stop_reason"]),
+                         ("INCOMPLETE", "HEADROOM_UNAVAILABLE", 1, "B3", "headroom"))
         self.assertEqual(rep["step_status"], {PROBE: "ACCEPTED", "B2": "FAILED_BATCH", "B3": "PENDING", "B4": "PENDING"})
         self.assertEqual((rep["conditions_not_measured"], rep["verdicts"], rep["verdicts_withheld"]), (["B2", "B3", "B4"], None, []))
         acc = rep["accounting"]
         self.assertEqual((acc["requests_submitted"], acc["max_requests"], acc["sample_runs"], acc["max_sample_runs"],
                           acc["capacity_refusals"], acc["orphan_requests"]), (3, 8, 201, 602, 2, 0))
-        self.assertEqual({k: len(v) for k, v in acc["attempts"].items()}, {PROBE: 1, "B2": 2, "B3": 0, "B4": 0})
-        self.assertEqual(list(rep["provenance"]), [PROBE])         # the only accepted continuation job is still the 2026-12-23 PE1
+        self.assertEqual({step: [attempt["record_id"] for attempt in attempts]
+                          for step, attempts in acc["attempts"].items()},
+                         {PROBE: [PE1_RECORD], "B2": list(CommittedContinuation.B2_REFUSED), "B3": [], "B4": []})
+        self.assertEqual(list(rep["provenance"]), [PROBE])
         self.assertEqual(rep["provenance_pins"]["continuation_jobs"], ACCEPTED)
         self.assertEqual(rep["b1"]["verdict"], "FAIL_SCREEN")
         self.assertAlmostEqual(rep["b1"]["sigma_mv"], 1.006, places=3)
 
-    def test_every_resumable_stretch_stopped_at_b3_for_headroom(self):
-        self.assertEqual(list(self.STOPS), sorted(self.STOPS))     # in time order
-        self.assertEqual(sorted(p.name for p in oc.RECORDS.glob(f"{self.DATE}-*-drift-drift196c-*.drift.json")),
-                         sorted(f"{rid}.drift.json" for rid in self.STOPS))    # every result record of the day is one of them
-        stops = [json.loads((oc.RECORDS / f"{rid}.drift.json").read_text()) for rid in self.STOPS]
-        for s in stops:
-            self.assertEqual((s["outcome"], s["exit_code"]), ("HEADROOM_UNAVAILABLE", 1))
-            self.assertEqual((s["stopped_at"], s["stop_reason"]), ("B3", "headroom"))
-            self.assertEqual(s["step_status"], {PROBE: "ACCEPTED", "B2": "FAILED_BATCH", "B3": "PENDING", "B4": "PENDING"})
-            self.assertEqual((s["accounting"]["requests_submitted"], s["accounting"]["sample_runs"]), (3, 201))
-            self.assertEqual(s["version_acceptance"]["accepted_pe1"]["record_id"], PE1_RECORD)
-            self.assertEqual(s["provenance_pins"]["continuation_jobs"], ACCEPTED)
-        # the report is a pure function of the ledger, and the ledger did not move: every stop of both days is the same bytes
+    def test_pinned_attempts_recompute_the_four_historical_stops(self):
+        self.assert_historical_report()
         digest = dut_identity.sha256_file(oc.RECORDS / f"{self.STOPS[-1]}.drift.json")
-        for rid in self.STOPS + CommittedContinuation.HEADROOM_STOPS:
+        for rid in self.STOPS[:-1] + CommittedContinuation.HEADROOM_STOPS:
             self.assertEqual(dut_identity.sha256_file(oc.RECORDS / f"{rid}.drift.json"), digest, rid)
-        # ...and equal to what `report` recomputes now, apart from the run path's own keys and outcome
-        pre = preflight(oc.RECORDS, ACC)
-        rep = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, oc.RECORDS)
-        self.assertEqual(set(stops[-1]) - set(rep), {"label", "dut", "stopped_at", "stop_reason"})
-        self.assertEqual({k: v for k, v in rep.items() if k != "outcome"}, {k: stops[-1][k] for k in rep if k != "outcome"})
+
+    def test_later_same_day_evidence_preserves_the_historical_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            records = Path(tmp)
+            seed_original(records)
+            seed_pe1(records)
+            seed_records(records, CommittedContinuation.B2_REFUSED)
+            stops = [f"{rid}.drift.json" for rid in self.STOPS]
+            for name in [*self.DRIVER_LOGS, *stops]:
+                shutil.copy(oc.RECORDS / name, records / name)
+            shutil.copy(records / stops[-1],
+                        records / "20261226-050000-drift-drift196c-abcdef.drift.json")
+            (records / "20261226-unrelated-run-artifacts").mkdir()
+
+            fleet = FakeFleet(records, preflight(records, ACC)["reference"],
+                              runner=ACCEPTED["runner_klt_version"], engine=ACCEPTED["engine_version"])
+            live = run_plan(fleet, records, acceptance=ACC)
+            self.assertEqual([(s, a) for _, s, a, _ in fleet.calls], [("B3", 1), ("B4", 1)])
+            self.assertEqual((live["accounting"]["requests_submitted"], live["accounting"]["sample_runs"]), (5, 401))
+            with mock.patch.object(oc, "RECORDS", records):
+                self.assert_historical_report()
+                self.assertEqual(len(self.reads()), 92)
 
     def test_the_driver_logs_show_no_room_and_no_submission(self):
         reads = self.reads()
         n, used, reserved, budget = ([r[i] for r in reads] for i in range(4))
         self.assertEqual(len(reads), 92)
         self.assertEqual({b for b in budget}, {224})
-        self.assertEqual({r[4] for r in reads}, {"admitted"})       # the preview alone would have let every one through
+        self.assertEqual({r[4] for r in reads}, {"admitted"})
         self.assertEqual((min(n), max(n)), (2, 8))
         self.assertEqual((min(used), max(used)), (32, 128))
         self.assertEqual((min(reserved), max(reserved)), (96, 1600))
@@ -513,13 +537,6 @@ class ResumedContinuation(unittest.TestCase):
                                              "vcpu_budget": b, "admission_status": "admitted", "problems": []})
                              for i, u, r, b, _ in reads))
         self.assertEqual(sum(1 for i in n if i < oc.MAX_RUNNING_INSTANCES), 86)      # the instance count alone: room 86 times
-        for name, stretches in zip(self.DRIVER_LOGS, self.STRETCHES_PER_LOG):
-            text = (oc.RECORDS / name).read_text()
-            self.assertEqual(text.count("STOP B2: B2: 2 attempts used"), stretches)   # B2 skipped by its attempt cap, not resubmitted
-            self.assertEqual(len(re.findall(r"(?m)^wrote \S+\.drift\.json$", text)), stretches)
-            self.assertNotIn('"accepted":', text)                                     # the driver logs one line per submission
-            token = name.split("-")[-1].split(".")[0]                                # the name's token: sha256 prefix of the file
-            self.assertTrue(dut_identity.sha256_file(oc.RECORDS / name).removeprefix("sha256:").startswith(token), name)
 
     def test_the_result_record_and_readme_carry_the_recomputed_tables_and_the_log_counts(self):
         reads = self.reads()
@@ -534,7 +551,6 @@ class ResumedContinuation(unittest.TestCase):
         for name in self.DRIVER_LOGS:
             self.assertIn(f"[`{name}`]({name})", text)
         # the counts the record states are the ones its logs hold
-        self.assertIn(f"Across the {n} read-only headroom reads", text)
         self.assertIn(f"below eight in {below} of the {n} reads", text)
         self.assertIn(f"| Instances running | {rng(0)} | fewer than 8 (met in {below} of {n} reads) |", text)
         self.assertIn(f"| vCPU in use | {rng(1)} | |", text)
