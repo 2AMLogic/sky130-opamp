@@ -879,6 +879,35 @@ class Execute(unittest.TestCase):
         again = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, Path(self.tmp.name))
         self.assertEqual(json.dumps(rep, sort_keys=True), json.dumps(again, sort_keys=True))
 
+    def test_gate_status_and_budget_checks_share_one_ledger_read(self):
+        """The pairing gate, the accepted-step check and the budget check of an
+        iteration judge the same attempts: the driver reads the ledger at the
+        top of the iteration (the gate adds no read of its own) and again
+        after the submission, and once more for the final report. Counted over
+        the four accepted-at-first-attempt steps, with the fleet's, the run's
+        and the replay's preflight (one read of the original ledger each) and
+        the report replay: 17 ledger loads and 43 raw attempt evaluations,
+        where a gate that re-read the ledger took 25 and 59."""
+        loads, evals = [], []
+        load, evaluate = od.load_ledger, od.evaluate_attempt
+
+        def counting(fn, seen):
+            def count(*a, **k):
+                seen.append(1)
+                return fn(*a, **k)
+            return count
+
+        with mock.patch.object(od, "load_ledger", counting(load, loads)), \
+                mock.patch.object(od, "evaluate_attempt", counting(evaluate, evals)):
+            fleet = self.fleet(drift_fn=lambda i, T, V: 5e-5 * math.sin(i) * (T / 100 + (V - 1.8)))
+            rep = run_plan(fleet, self.tmp.name)
+            pre = preflight(self.tmp.name)
+            again = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, Path(self.tmp.name))
+        self.assertEqual([(s, a) for _, s, a, _ in fleet.calls], [(PROBE, 1), ("B2", 1), ("B3", 1), ("B4", 1)])
+        self.assertEqual(rep["outcome"], "VERDICTS_ISSUED")
+        self.assertEqual(json.dumps(rep, sort_keys=True), json.dumps(again, sort_keys=True))
+        self.assertEqual((len(loads), len(evals)), (17, 43))
+
     def test_pe1_replay_mismatch_stops_before_b2(self):
         fleet = self.fleet()
 
