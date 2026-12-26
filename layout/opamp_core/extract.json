@@ -12,7 +12,7 @@
     "scope": "repo"
   },
   "netlist_sha256": "de41915c06d39926b65faed924c35000928f6f54a6a3d80a6e4d656c49c92aae",
-  "netlist_normalized_sha256": "a19dd1c3bd73197bf8ba9c7343eebb1441a6588a892682f83b63d37e34bbedc8",
+  "netlist_normalized_sha256": "d323ca26c0df3a770b861f2a88b19bf68f44e3858b483c07ff04f17575ca1760",
   "status": "extracted",
   "device_count": 35,
   "net_count": 10,
@@ -1416,8 +1416,8 @@
         },
         {
           "text": "vdd",
-          "x_um": 103.75,
-          "y_um": 4.105
+          "x_um": 92.51,
+          "y_um": 10.21
         },
         {
           "text": "vdd",
@@ -1533,7 +1533,7 @@
       "released": true
     },
     "input": {
-      "content_hash": "sha256:d82fe3a57aacb046b1cb42ddb95e12684960af45d4df312775489981f746409b",
+      "content_hash": "sha256:76ee614f36744c4abed96a66de1204ce84431fc55f7f2dac2b311c25c1ee00ee",
       "role": "layout"
     },
     "klayout_version_mismatch": false
@@ -1550,9 +1550,9 @@
   },
   "timing": {
     "stages": {
-      "read_layout": 0.001,
-      "l2n_extract_netlist": 0.018,
-      "device_extraction": 0.029,
+      "read_layout": 0.002,
+      "l2n_extract_netlist": 0.016,
+      "device_extraction": 0.044,
       "diagnostics": 0.0,
       "unsupported_devices": 0.0,
       "unmodeled_marker_diagnostic": 0.0,
@@ -1560,7 +1560,7 @@
       "netlist_hash": 0.0,
       "netlist_normalized_hash": 0.001
     },
-    "total_seconds": 0.069,
-    "unattributed_seconds": 0.02
+    "total_seconds": 0.092,
+    "unattributed_seconds": 0.028
   }
 }

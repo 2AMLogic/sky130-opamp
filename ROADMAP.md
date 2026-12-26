@@ -11,7 +11,7 @@ The deliverable in reach is T1 (sim-validated): all 11 items of the committed
 row to get there ([`CLAUDE.md`](CLAUDE.md)). The tracker is #3.
 
 Status as of 2026-12-23, `main` @ `18555ca5`; the layout rows and items
-2, 3, 4, 7 and 11 as of 2026-12-25 (#569).
+2, 3, 4, 7 and 11 as of 2026-12-25 (#569, #573).
 
 This file orders the work. [`WORK_PLAN.md`](WORK_PLAN.md) is the generated
 view of the tracker's labels;
@@ -26,7 +26,7 @@ The committed `klt signoff` record (klt 0.10.9) grades **7 of 11 T1 items
 met**, tier `null`. It was 9 of 11 until #569: **item 3 (DRC) moved from met
 to unmet** because klt 0.10.9 reports the MiM-cap rules it does not check,
 and **item 7 is unmet (`stale_evidence`)** until `klt pex` is re-run on the
-rebuilt layout.
+re-routed layout (#573).
 
 | T1 item | Status | Evidence |
 |---|---|---|
@@ -35,7 +35,7 @@ rebuilt layout.
 | 3 DRC | **unmet, `partial_coverage`** | `layout/opamp_core/drc.json`: `clean_partial`, 0 violations, 10 `capm` rules unchecked |
 | 5 Corner verification vs the ratified spec | **unmet, `check_failed`** | nine `klt sim` envelopes: eight of campaign `20261113-150556-60489db-8101bf` and the dc-swing envelope of `20261223-184343-56ebede1-329804` |
 | 6 Monte Carlo evidence | **unmet, `no_evidence`** | no `klt yield` report is cited |
-| 7 Post-layout verification | **unmet, `stale_evidence`** | the `klt pex` report of 2026-10-27 describes the previous layout |
+| 7 Post-layout verification | **unmet, `stale_evidence`** | the `klt pex` report of 2026-10-27 describes the layout before the #569 rebuild |
 | 8 Characterization report | met | `sim/opamp-characterization/records/20261009-103006-566b9a5.characterization.json` |
 | 9 Testbenches, 10 Repo hygiene | met | attested inventories, `manifests/envelopes/item{9,10}.attest.json` |
 
@@ -77,13 +77,14 @@ extent (161.5 µm × 60.56 µm = 9780.44 µm², pin stubs included, the conventi
 DR-021 proposes). Both rows stay OPEN.
 
 **Layout caveat.** `opamp_core` passes the PDK's Magic `drc(full)` and netgen
-since its klt 0.10.9 rebuild (#569). It is not foundry-DRC-clean: the PDK's
-KLayout deck, with front-end checks on, reports 3 `capm.10` violations (a met1
-route passes under the MiM capacitor). Neither Magic nor klt checks that rule.
-The previous stream had the same 3
-([`layout/opamp_core/README.md`](layout/opamp_core/README.md)). Item 3 stays
-unmet until klt checks the `capm` family or a decision is made on it; fixing
-`capm.10` needs a re-route.
+since its klt 0.10.9 rebuild (#569). It is not foundry-DRC-clean: klt's deck
+leaves 10 `capm` rules unchecked, so item 3 stays `unmet` /
+`partial_coverage` until klt checks the `capm` family or a decision is made
+on it. The PDK's KLayout decks, with front-end checks on, report no `capm`
+violation since the `vdd` re-route (#573) cleared the 3 `capm.10` violations
+a met1 route under the MiM capacitor had caused. Neither Magic nor klt
+checks that rule, so `layout/bin/capm-drc.py` is the check
+([`layout/opamp_core/README.md`](layout/opamp_core/README.md)).
 
 ## Now
 
@@ -126,11 +127,9 @@ The work in flight is to land these, not to open more.
   PR #447 keeps `README.md` in the item 10 hash inventory, so this does not
   wait on Now 1. It needs its own owner action: the README correction paired
   with an item 10 re-attestation.
-- **Re-run `klt pex` on the rebuilt `opamp_core`** and re-cite item 7 (#569).
-  The 2026-12-25 attempt got no fleet capacity.
-- **Clear the `capm.10` violations in `opamp_core`** by routing met1 clear of
-  the MiM capacitor, then regenerate the layout evidence. No issue is filed
-  for this yet.
+- **Re-run `klt pex` on the re-routed `opamp_core`** and re-cite item 7
+  (#569, #573). Both 2026-12-25 attempts got no fleet capacity
+  (`batch_no_capacity`, 2am#9936).
 
 ## Later
 
