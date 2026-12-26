@@ -233,7 +233,7 @@ def acceptance_problems(acc: dict | None, amd: dict, camp: dict, plan: dict, ref
 
 def as_plan(amd: dict, camp: dict, orig: dict) -> dict:
     """The amendment's runnable steps in the shape offset_drift's plan-driven
-    helpers read (step_table / build_step_request / resolve_steps / budget_ok).
+    helpers read (step_table / build_step_request / resolve_steps / latest_attempt / budget_ok).
     PE1's condition key resolves against the original plan, which defines C1."""
     conds = {**orig["conditions"], **amd["conditions"]}
     seed = amd["sample_ids"]["seed"]
@@ -818,8 +818,7 @@ def execute(plan: dict, camp: dict, ref: dict, label: str, backend: str | None =
             extra = {"dut": ref["dut"], "headroom": hr, "drift": drift}
             submit(req, f"{label}-{name}" + ("" if attempt == 1 else f"-r{attempt}"), backend, extra)
             led = od.load_ledger(label, records, frozenset(STEPS))
-            res = od.resolve_steps(plan, led, records, with_dut_sha256=True)
-            last = res[name]["attempts"][-1]
+            last = od.latest_attempt(plan, led, name, records, with_dut_sha256=True)
             log(json.dumps({"step": name, "attempt": attempt, "accepted": last["accepted"],
                             "problems": last["problems"][:3], "job_id": last["provenance"].get("job_id")}))
         if stop:

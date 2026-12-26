@@ -886,8 +886,10 @@ class Execute(unittest.TestCase):
         after the submission, and once more for the final report. Counted over
         the four accepted-at-first-attempt steps, with the fleet's, the run's
         and the replay's preflight (one read of the original ledger each) and
-        the report replay: 17 ledger loads and 43 raw attempt evaluations,
-        where a gate that re-read the ledger took 25 and 59."""
+        the report replay: 17 ledger loads and 37 attempt evaluations, the
+        read after a submission judging only the attempt just submitted,
+        where a gate that re-read the ledger took 25 and 59 and a full
+        resolution after every submission 43."""
         loads, evals = [], []
         load, evaluate = od.load_ledger, od.evaluate_attempt
 
@@ -906,15 +908,15 @@ class Execute(unittest.TestCase):
         self.assertEqual([(s, a) for _, s, a, _ in fleet.calls], [(PROBE, 1), ("B2", 1), ("B3", 1), ("B4", 1)])
         self.assertEqual(rep["outcome"], "VERDICTS_ISSUED")
         self.assertEqual(json.dumps(rep, sort_keys=True), json.dumps(again, sort_keys=True))
-        self.assertEqual((len(loads), len(evals)), (17, 43))
+        self.assertEqual((len(loads), len(evals)), (17, 37))
 
     def test_each_response_is_read_once_per_resolution(self):
         """The continuation's DUT hash comes from the response the shared
         evaluator already decoded: a resolution reads each raw report once,
         never again for the hash. Counted as above (four steps accepted at
         the first attempt, the fleet's, the run's and the replay's preflight,
-        the report replay): 43 raw response reads for 43 attempt evaluations,
-        where the wrapper that reopened every usable response took 77."""
+        the report replay): 37 raw response reads for 37 attempt evaluations,
+        where the wrapper that reopened every usable response took 77 for 43."""
         reads, evals = [], []
         read_text = Path.read_text
 
@@ -939,7 +941,7 @@ class Execute(unittest.TestCase):
         self.assertEqual(json.dumps(rep, sort_keys=True), json.dumps(again, sort_keys=True))
         self.assertEqual({n: p["dut_sha256"] for n, p in again["provenance"].items()},
                          dict.fromkeys(oc.STEPS, fleet.dut))          # the hash still reaches every accepted job
-        self.assertEqual((len(reads), len(evals)), (43, 43))
+        self.assertEqual((len(reads), len(evals)), (37, 37))
 
     def test_pe1_replay_mismatch_stops_before_b2(self):
         fleet = self.fleet()
