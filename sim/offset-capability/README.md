@@ -278,3 +278,21 @@ against the budget); from 20:27Z to 21:45Z five resumable 900 s waits never foun
 so **B3 and B4 were not submitted** and stay `NOT_MEASURED`. Used: 3 of 8 requests and 201 of 602 sample runs; 5 requests and 401
 sample runs remain for B3 and B4. Measuring B2 needs a ruling that grants it up to two more requests. B1 keeps its conditional
 FAIL_SCREEN (1.006 mV, CI [0.883, 1.169] mV); the 0.275 mV allocation stays proposed; no drift verdict is issued.
+
+### B3 and B4 after PR #578 (#196, 2026-12-26): capacity stop, nothing submitted
+
+The active scope after PR #578 was to resume ledger `drift196c` for B3 and B4 only, under the committed decision records and the committed driver: no
+new ruling, decision record or driver change. Result:
+[`records/offset-drift-continuation-196-20261226.md`](records/offset-drift-continuation-196-20261226.md), machine-readable
+[`records/20261226-044810-drift-drift196c-1b88e0.drift.json`](records/20261226-044810-drift-drift196c-1b88e0.drift.json)
+(outcome `HEADROOM_UNAVAILABLE`, exit 1).
+
+**No condition was measured.** From 03:45Z to 04:48Z the driver ran four resumable stretches of at most 900 s each and submitted nothing: across
+their 92 read-only headroom reads the fleet reported 2–8 instances running, 32–128 vCPU in use and 96–1600 vCPU reserved against the 224 budget,
+so in use plus reserved was never below 224 and there was never room for one more 16-vCPU instance, while `admission` answered `admitted` on every
+read. The instance count alone was below eight in 86 of the 92 reads: the vCPU term of the headroom rule is what held the submissions back. PE1 and
+B2 were not resubmitted and no B3 or B4 request was written; the ledger is unchanged at 3 of 8 requests and 201 of 602 sample runs (5 requests and
+401 sample runs remain), the four new result records are byte-identical to those of 2026-12-25, and B2, B3 and B4 stay `NOT_MEASURED`. No drift
+verdict is issued; B1 keeps its conditional FAIL_SCREEN (1.006 mV, CI [0.883, 1.169] mV); the 0.275 mV allocation stays proposed. The record carries
+the fleet snapshots (waiting launches holding 32 vCPU each against the budget; `request` holds of 2026-12-25 still counted) and the driver logs
+that the counts are re-counted from. B3 and B4 still resume without a ruling once the fleet has vCPU room; B2 needs a ruling.
