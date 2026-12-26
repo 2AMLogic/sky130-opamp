@@ -351,11 +351,16 @@ identified there.
       [`envelopes/item10.attest.json`](envelopes/item10.attest.json).
       Items 9 and 10 have *no* kind restriction at all, so any passing
       envelope would mechanically green them; that is why they are cited
-      only on an envelope the tool derived from a versioned inventory (it
-      pins the inventory's bytes and every inventoried file's hash and runs
-      the declared PDK-free checks), never on a hand-written one. Item 9's
-      cold start is the PDK-free harness unit tests; the full ngspice
-      sweeps stay documented in each bench README. CI re-runs `klt signoff
+      only on a tool-produced envelope derived from a versioned inventory.
+      The tool hashes the inventory and its content-hashed entries, checks
+      presence-only entries, and runs the declared PDK-free checks. Item 9's
+      cold start runs the harness unit tests. The bench READMEs document the
+      full ngspice sweeps and sit outside item 9's hash list (DR-014, issue
+      [#552](https://github.com/2AMLogic/sky130-opamp/issues/552)). The item 10
+      `hygiene` entries check the three README paths for presence. Item 10
+      also runs the unit suite, which checks selected result links and a
+      summary count in the offset README. The sweep commands can still
+      drift without failing either attestation. CI re-runs `klt signoff
       --attest N --inventory ... --check <envelope>` per envelope (exit 3 =
       drift): edit an inventoried file and regenerate the envelope in the
       same PR. The klt pin moved to 0.10.9 (from 0.8.0, where `--attest` first
