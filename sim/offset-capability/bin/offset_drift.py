@@ -407,14 +407,15 @@ def default_submit(req: dict, label: str, backend: str | None, extra: dict) -> N
     op.run_one(req, label, backend, mc=req["monte_carlo"], extra=extra)
 
 
-def budget_ok(plan: dict, led: dict, step: dict) -> tuple[bool, str]:
+def budget_stop(plan: dict, led: dict, step: dict) -> tuple[str, str]:
+    """(stop token, why); both empty when the request may proceed."""
     total = sum(len(v) for v in led.values())
     cap = plan["budget"]["max_attempts_probe" if step["kind"] == "probe" else "max_attempts_per_logical_batch"]
     if total >= plan["budget"]["max_requests"]:
-        return False, f"request budget {plan['budget']['max_requests']} exhausted"
+        return "request_budget", f"request budget {plan['budget']['max_requests']} exhausted"
     if len(led.get(step["step"], [])) >= cap:
-        return False, f"{step['step']}: {cap} attempts used"
-    return True, ""
+        return "attempt_cap", f"{step['step']}: {cap} attempts used"
+    return "", ""
 
 
 def execute(plan: dict, label: str, snap_dir: Path, dut: dict, backend: str | None = None,
@@ -433,8 +434,8 @@ def execute(plan: dict, label: str, snap_dir: Path, dut: dict, backend: str | No
             res = resolve_steps(plan, led, records)
             if res[name]["accepted"]:
                 break
-            ok, why = budget_ok(plan, led, step)
-            if not ok:
+            token, why = budget_stop(plan, led, step)
+            if token:
                 log(f"STOP {name}: {why}")
                 break
             attempt = len(led.get(name, [])) + 1

@@ -232,7 +232,7 @@ def acceptance_problems(acc: dict | None, amd: dict, camp: dict, plan: dict, ref
 
 def as_plan(amd: dict, camp: dict, orig: dict) -> dict:
     """The amendment's runnable steps in the shape offset_drift's plan-driven
-    helpers read (step_table / build_step_request / resolve_steps / latest_attempt / budget_ok).
+    helpers read (step_table / build_step_request / resolve_steps / latest_attempt / budget_stop).
     PE1's condition key resolves against the original plan, which defines C1."""
     conds = {**orig["conditions"], **amd["conditions"]}
     seed = amd["sample_ids"]["seed"]
@@ -364,14 +364,15 @@ def sample_runs(plan: dict, led: dict) -> int:
     return sum(len(v) * steps[k]["n"] for k, v in led.items() if k in steps)
 
 
-def budget_state(plan: dict, led: dict, step: dict) -> tuple[bool, str, str]:
-    """(may submit, stop token, why). A ceiling reached is a stop token."""
-    ok, why = od.budget_ok(plan, led, step)
-    if not ok:
-        return False, ("request_budget" if "request budget" in why else "attempt_cap"), why
+def budget_state(plan: dict, led: dict, step: dict) -> tuple[str, str]:
+    """(stop token, why); both empty when the request may proceed. The shared
+    request and attempt ceilings come before the continuation's sample-run one."""
+    token, why = od.budget_stop(plan, led, step)
+    if token:
+        return token, why
     if sample_runs(plan, led) + step["n"] > plan["max_sample_runs"]:
-        return False, "sample_run_budget", f"sample-run budget {plan['max_sample_runs']} exhausted"
-    return True, "", ""
+        return "sample_run_budget", f"sample-run budget {plan['max_sample_runs']} exhausted"
+    return "", ""
 
 
 def is_capacity_refusal(meta: dict) -> bool:
@@ -793,12 +794,11 @@ def execute(plan: dict, camp: dict, ref: dict, label: str, backend: str | None =
                 break
             if res[name]["accepted"]:
                 break
-            ok, token, why = budget_state(plan, led, step)
-            if not ok:
+            token, why = budget_state(plan, led, step)
+            if token:
                 log(f"STOP {name}: {why}")
                 if token != "attempt_cap":
                     stop = (name, token)
-                    break
                 break
             attempt = len(led.get(name, [])) + 1
             what = f"{name} attempt {attempt}"
