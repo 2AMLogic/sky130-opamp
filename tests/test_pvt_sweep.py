@@ -304,9 +304,9 @@ class KltBenchTests(unittest.TestCase):
         self.assertEqual(req["batch"]["runner_version_check"], "warn")  # the --batch-runner-check default
 
     def test_cmrr_bounds_only_the_two_dr008_spots_at_each_bias(self):
-        self.assertEqual(pvt.SPEC_CMRR_MIN_DB, 50.0)  # DR-008's PROPOSED floor, never a ratified number
+        self.assertEqual(pvt.SPEC_CMRR_MIN_DB, 50.0)  # DR-008's floor, ratified by DR-008's ratification PR (issue #361)
         self.assertEqual(pvt.CMRR_GRADED_SPOTS, ("1hz", "1khz"))
-        self.assertIn("cmrr", pvt.ITEM5_UNGRADED_ROWS)  # grading a proposed bound is not item 5 coverage
+        self.assertIn("cmrr", pvt.ITEM5_UNGRADED_ROWS)  # a campaign's own coverage summary does not count the cmrr envelopes; the manifest cites them on item 5 itself
         for mode in ("paired", "cartesian"):
             for bias in ("mid", "window"):
                 with self.subTest(mode=mode, bias=bias):
@@ -585,20 +585,28 @@ class KltBenchTests(unittest.TestCase):
         self.assertEqual(partial_out["ungraded_rows"], pvt.ITEM5_UNGRADED_ROWS)
         self.assertFalse(partial_out["all_graded_rows_present"])
 
-        # The manifest's nine cited envelopes (two campaigns, one DUT) grade all seven rows
+        # The manifest's eleven cited envelopes (three campaigns, one DUT) grade all seven
+        # rows and, since DR-008's ratification (issue #361), the cmrr row beside them. The
+        # CMRR pair is Cartesian, so the cross-check join has to key on the supply too.
         manifest = json.loads((pvt.REPO_ROOT / "manifests" / "sky130-opamp.json").read_text())
         cited = [(Path(c["file"]).name.split("-", 4)[4][:-len(".klt.json")],
                   json.loads((pvt.REPO_ROOT / c["file"]).read_text())) for c in manifest["evidence"]["5"]]
-        self.assertEqual(len(cited), 9)
-        cited_out = pvt.spec_row_grading(cited, {})
-        self.assertEqual(sorted(cited_out["rows"]), sorted(pvt.ITEM5_GRADED_ROWS))
+        self.assertEqual(len(cited), 11)
+        with self.assertRaisesRegex(pvt.HarnessError, r"duplicate value at normalized point \('tt', -40\.0, 'mid'\)"):
+            pvt.spec_row_grading(cited, {})  # the paired key (corner, temperature) cannot hold three supplies
+        cited_out = pvt.spec_row_grading(cited, {}, supply_mode="cartesian", supplies=[1.62, 1.8, 1.98])
+        self.assertEqual(sorted(cited_out["rows"]), sorted((*pvt.ITEM5_GRADED_ROWS, "cmrr")))
         self.assertEqual(cited_out["ungraded_rows"], pvt.ITEM5_UNGRADED_ROWS)
-        self.assertEqual(len(cited_out["rows"]) + len(cited_out["ungraded_rows"]), 12)
+        self.assertEqual(len(cited_out["rows"]) + len(cited_out["ungraded_rows"]), 13)
         self.assertTrue(cited_out["all_graded_rows_present"])
         self.assertEqual({r: cited_out["rows"][r]["status"] for r in cited_out["rows"]},
                          {"open_loop_dc_gain": "pass", "gbw_cl2pf": "pass", "phase_margin": "pass",
                           "input_common_mode_range": "pass", "slew_rate": "fail", "quiescent_power": "fail",
-                          "output_swing": "fail"})
+                          "output_swing": "fail", "cmrr": "pass"})
+        self.assertEqual(cited_out["rows"]["cmrr"]["binding"],
+                         {"envelope": "cmrr-mid", "measurement": "cmrr_1hz_db", "corner_id": "fs/1.620V/-40C",
+                          "value": 51.3674, "margin": 51.3674 - pvt.SPEC_CMRR_MIN_DB, "unit": "dB"})
+        self.assertEqual(cited_out["rows"]["cmrr"]["graded_measurement_points"], 180)  # 45 tuples x 2 spots x 2 biases
 
     def test_swing_convention_check_measures_steps_between_the_two_rules(self):
         """swing_convention_check joins the runner's native swing to swing_row()'s
@@ -1396,11 +1404,11 @@ class CartesianSupplyTests(unittest.TestCase):
 
     def test_committed_cmrr_envelopes_replay_and_match_the_csv_differences(self):
         """Issue #361: the committed CMRR campaign's two envelopes grade exactly
-        DR-008's two proposed spots at the 45 Cartesian tuples each, every unit
-        is at or above the proposed floor, each `param=` card equals the CSV's
-        Adm - Acm at its point, and recomputing the record's grading block
-        reproduces it. The bound is proposed, so the row stays a declared gap
-        and nothing cites the envelopes on item 5 yet."""
+        DR-008's two spots at the 45 Cartesian tuples each, every unit is at or
+        above the floor, each `param=` card equals the CSV's Adm - Acm at its
+        point, and recomputing the record's grading block reproduces it. DR-008's
+        ratification PR dropped the declared gap and cited both envelopes on
+        item 5, each pinned to the envelope's own provenance input hash."""
         rec_id = "20261223-182940-d9e5d466-9f43a0"
         rec = json.loads((RECORDS / f"{rec_id}.json").read_text())
         self.assertEqual((rec["errors"], rec["matrix"]["supply_mode"], rec["matrix"]["supplies_v"]),
@@ -1433,13 +1441,50 @@ class CartesianSupplyTests(unittest.TestCase):
                          {"cmrr_1hz_db": 90, "cmrr_1khz_db": 90})
         self.assertEqual(out["rows"]["cmrr"]["status"], "pass")
         self.assertEqual(out["rows"]["cmrr"]["binding"]["corner_id"], "fs/1.620V/-40C")
-        self.assertIn("cmrr", out["ungraded_rows"])
-        self.assertFalse(out["all_graded_rows_present"])  # the six ratified rows are not this campaign's
+        self.assertIn("cmrr", out["ungraded_rows"])  # the harness's own coverage summary is not the item 5 grade
+        self.assertFalse(out["all_graded_rows_present"])  # the seven graded rows are not this campaign's
         manifest = json.loads((REPO / "manifests" / "sky130-opamp.json").read_text())
         row = next(r for r in manifest["spec_rows"]["5"] if r["id"] == "cmrr")
-        self.assertEqual((row["ratified"], "gap" in row), (False, True))
-        self.assertIn(rec_id, row["gap"])
-        self.assertFalse(any("cmrr" in c.get("rows", []) for c in manifest["evidence"]["5"]))
+        self.assertEqual((row["id"], "ratified" in row, "gap" in row), ("cmrr", False, False))  # the ratification PR dropped the gap
+        cites = [c for c in manifest["evidence"]["5"] if c.get("rows") == ["cmrr"]]
+        self.assertEqual([c["file"] for c in cites],
+                         [f"manifests/envelopes/{p.name}"
+                          for p in sorted((REPO / "manifests" / "envelopes").glob(f"{prefix}*.klt.json"))])
+        for cite, (_tag, report) in zip(cites, reports):
+            # the envelope's own pin, never the file's sha256: a file hash grades the citation stale_evidence
+            self.assertEqual(cite["content_hash"], report["provenance"]["input"]["content_hash"])
+
+    def test_manifest_and_signoff_record_grade_cmrr_as_ratified_and_met(self):
+        """Issue #361: DR-008's ratification PR cites the two CMRR envelopes on
+        item 5 and drops the declared gap, so the committed record grades the row
+        from the envelopes themselves: pass at 50 dB, binding at the mid-rail
+        FS / -40 C / 1.62 V tuple."""
+        manifest = json.loads((REPO / "manifests" / "sky130-opamp.json").read_text())
+        signoff = json.loads((REPO / "manifests" / "sky130-opamp.signoff.json").read_text())
+        item5 = next(it for it in signoff["items"] if it["id"] == 5)
+        self.assertEqual(item5["detail"]["row_sources"]["cmrr"], "derived")
+        self.assertNotIn("cmrr", [g["id"] for g in item5["detail"]["declared_gaps"]])
+        cites = [c for c in item5["citations_graded"] if c["rows"] == ["cmrr"]]
+        self.assertEqual([(c["citation"].rsplit("-", 1)[-1], c["status"], c["reason"]) for c in cites],
+                         [("mid.klt.json", "met", None), ("window.klt.json", "met", None)])
+        self.assertEqual([c["content_hash"] for c in cites],
+                         [c["content_hash"] for c in manifest["evidence"]["5"] if c.get("rows") == ["cmrr"]])
+        table = next(r for r in signoff["spec_rows"] if r["id"] == "cmrr")
+        self.assertEqual((table["state"], table["gap"], table["verdict"], table["limits"], table["unit"]),
+                         ("graded", None, "pass", {"min": pvt.SPEC_CMRR_MIN_DB}, "dB"))
+        self.assertEqual(table["worst"]["corner_id"], "fs/1.620V/-40C")
+        self.assertAlmostEqual(table["worst"]["value"], 51.3674, places=6)
+        self.assertAlmostEqual(table["worst"]["margin"], 51.3674 - pvt.SPEC_CMRR_MIN_DB, places=6)
+        self.assertEqual(sorted((s["file"].rsplit("/", 1)[-1], s["measurement"]) for s in table["sources"]),
+                         sorted((f"20261223-182940-d9e5d466-9f43a0-cmrr-{bias}.klt.json", f"cmrr_{spot}_db")
+                                for bias in ("mid", "window") for spot in pvt.CMRR_GRADED_SPOTS))
+        # the ratification moves cmrr alone: item 5 stays unmet on the same three failing rows
+        self.assertEqual((item5["status"], item5["detail"]["failed_rows"]),
+                         ("unmet", ["output_swing", "quiescent_power", "slew_rate"]))
+        pinned = next(g for g in item5["detail"]["declared_gaps"] if g["id"] == "item5_pinned_reproduction")
+        self.assertTrue(pinned["gap"].startswith(
+            "open_loop_dc_gain, gbw_cl2pf, phase_margin, slew_rate, input_common_mode_range, "
+            "quiescent_power, output_swing, cmrr: evidence executed on open_pdks f6eeac7d / ngspice 47"))
 
     def test_pm_overshoot_table_distinguishes_supplies(self):
         ac = [{"corner": "tt", "temp_c": "27", "vdd_v": v, "phase_margin_deg": pm}
@@ -3758,7 +3803,7 @@ class OutputSwingEnvelopeTests(unittest.TestCase):
         item5 = next(it for it in signoff["items"] if it["id"] == 5)
         self.assertEqual(item5["detail"]["failed_rows"], ["output_swing", "quiescent_power", "slew_rate"])
         self.assertEqual([g["id"] for g in item5["detail"]["declared_gaps"]],
-                         ["item5_pinned_reproduction", "input_referred_noise", "psrr", "input_referred_offset", "cmrr", "area"])
+                         ["item5_pinned_reproduction", "input_referred_noise", "psrr", "input_referred_offset", "area"])
         self.assertEqual(item5["detail"]["uncovered_rows"], [])
         citation = next(c for c in item5["citations_graded"] if c["citation"] == cite["file"])
         self.assertEqual((citation["rows"], citation["status"], citation["reason"]),
@@ -3770,7 +3815,7 @@ class OutputSwingEnvelopeTests(unittest.TestCase):
         self.assertEqual(table["worst"], {"corner_id": "fs/1.800V/-40C", "value": 0.276276806454689,
                                           "margin": -0.204276806454689,
                                           "relative_margin": -0.204276806454689 / pvt.SPEC_SWING_LOW_MAX_V})
-        self.assertEqual(len(item5["citations_graded"]), 9)
+        self.assertEqual(len(item5["citations_graded"]), 11)  # nine of campaign 20261113 / dc-swing, plus the two CMRR envelopes of issue #361
 
 
 if __name__ == "__main__":

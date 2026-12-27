@@ -83,6 +83,20 @@
         "rows": [
           "output_swing"
         ]
+      },
+      {
+        "file": "manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-mid.klt.json",
+        "content_hash": "sha256:9d69a85fedfb6eb88f97e873a17f98ad7d439bfa28a23895eedce8d9da8fb054",
+        "rows": [
+          "cmrr"
+        ]
+      },
+      {
+        "file": "manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json",
+        "content_hash": "sha256:c74a29aab01e82187847d80755752f7f8a70028c9c2cee998a87fba0aae269ae",
+        "rows": [
+          "cmrr"
+        ]
       }
     ],
     "7": {
@@ -95,7 +109,7 @@
     },
     "9": {
       "file": "manifests/envelopes/item9.attest.json",
-      "content_hash": "sha256:ea0d91b55a73e35b9030f97d4784975437c3562a5a8516827a0ea50899bbc0f8"
+      "content_hash": "sha256:d803909e8194bb072658a8d44cacabfd721c4f75d00c0deead96280e2854c932"
     },
     "10": {
       "file": "manifests/envelopes/item10.attest.json",
@@ -140,7 +154,7 @@
       },
       {
         "id": "item5_pinned_reproduction",
-        "gap": "open_loop_dc_gain, gbw_cl2pf, phase_margin, slew_rate, input_common_mode_range, quiescent_power, output_swing: evidence executed on open_pdks f6eeac7d / ngspice 47 (worker-executed stamp 4ca10280…), not the item 9 pin c6d73a35 / ngspice 42; equivalence of the two toolchains (PDK and simulator) is not demonstrated and the verdict stands only until item 5 is re-run on the pins or a block-specific comparison covering both the PDK and the simulator establishes the grades on the pinned toolchain (DR-021, DR-018). The cited 15-point sweep measured a worst falling slew rate of 11.04 V/µs at SS, −40 °C, 1.62 V against the 20 V/µs target into 2 pF. The operator accepted this measured miss to be carried forward on 2026-12-18 (r3-f9-b). The slew_rate verdict remains unmet."
+        "gap": "open_loop_dc_gain, gbw_cl2pf, phase_margin, slew_rate, input_common_mode_range, quiescent_power, output_swing, cmrr: evidence executed on open_pdks f6eeac7d / ngspice 47 (worker-executed stamp 4ca10280…), not the item 9 pin c6d73a35 / ngspice 42; equivalence of the two toolchains (PDK and simulator) is not demonstrated and the verdict stands only until item 5 is re-run on the pins or a block-specific comparison covering both the PDK and the simulator establishes the grades on the pinned toolchain (DR-021, DR-018). The cited 15-point sweep measured a worst falling slew rate of 11.04 V/µs at SS, −40 °C, 1.62 V against the 20 V/µs target into 2 pF. The operator accepted this measured miss to be carried forward on 2026-12-18 (r3-f9-b). The slew_rate verdict remains unmet."
       },
       {
         "id": "output_swing"
@@ -160,8 +174,7 @@
       },
       {
         "id": "cmrr",
-        "ratified": false,
-        "gap": "target proposed by DR-008, not ratified, so there is no ratified bound to grade; the proposed 50 dB floor at 1 Hz and 1 kHz is graded on the 45-tuple Cartesian grid at both common-mode points by manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-mid.klt.json and 20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json (45 of 45 units at or above 50 dB at each bias; minima 51.37 dB at FS / −40 °C / 1.62 V mid-rail and 62.17 dB at SF / −40 °C / 1.62 V at the 0.956 V window centre; nominal-device, pre-layout). Those envelopes are cited here only by DR-008's ratification PR. Tracker #3"
+        "toolchain_caveat": "evidence executed on open_pdks f6eeac7d / ngspice 47 (worker-executed stamp 4ca10280…), not the item 9 pin c6d73a35 / ngspice 42; equivalence of the two toolchains (PDK and simulator) is not demonstrated and the verdict stands only until item 5 is re-run on the pins or a block-specific comparison covering both the PDK and the simulator establishes the grades on the pinned toolchain (DR-021, DR-018)"
       },
       {
         "id": "area",

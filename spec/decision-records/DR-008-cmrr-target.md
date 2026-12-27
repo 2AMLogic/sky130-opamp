@@ -1,10 +1,28 @@
-# DR-008: Proposed CMRR target
+# DR-008: CMRR target
 
-- **Status**: **proposed**. Drafted by the Builder agent for issue #66. It
-  is not ratified. **Merging the PR that introduces this record (the
-  issue #66 spec-reconciliation PR) does NOT ratify DR-008 or the CMRR
-  target.** This is a deliberate departure from the "Status-line wart"
-  convention of [`DR-003`](DR-003-target-spec-ratification.md),
+- **Status**: **ratified** — by the ratification act the original status text
+  below names: a separate, operator-approved PR whose only purpose is
+  ratification. That is the ratification PR of
+  [#361](https://github.com/2AMLogic/sky130-opamp/issues/361).
+  It flips this line to `ratified`; removes the "OPEN" note on the CMRR row
+  and in §5 of `spec/target-spec.md`; drops the `cmrr` declared gap from
+  `manifests/sky130-opamp.json`; and cites the two envelopes of record
+  `manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-{mid,window}.klt.json`
+  (the evidence PR #557: 45 of 45 Cartesian tuples at or above 50 dB at each
+  common-mode point, on the current DR-013 sizing) on item 5. **Nothing here
+  is binding until that PR merges.** On merge, everything in "Decision"
+  below binds exactly as proposed: the 50 dB floor, the 1 Hz and 1 kHz spots,
+  the 45-point grid at both common-mode points and the grading rule are
+  unchanged. Ratification covers the **nominal-device, pre-layout** floor
+  that "Decision" states. The open items below stay open: no CMRR mismatch
+  campaign has been run, the mismatch-inclusive margin against 50 dB is
+  unknown, and CMRR remains an open T1 item 6 evidence gap.
+- **Original status text (2026-10-09 until the ratification PR merged;
+  retained as history)**: **proposed**. Drafted by the Builder agent for
+  issue #66. It is not ratified. **Merging the PR that introduces this
+  record (the issue #66 spec-reconciliation PR) does NOT ratify DR-008 or
+  the CMRR target.** This is a deliberate departure from the "Status-line
+  wart" convention of [`DR-003`](DR-003-target-spec-ratification.md),
   [`DR-005`](DR-005-io-flavor-not-served.md) and
   [`DR-007`](DR-007-device-resize-gbw-slew-swing.md), under which
   approving the PR that carries a record is its ratification
@@ -26,7 +44,8 @@
   [`DR-013`](DR-013-grid-legal-mos-widths.md) (the measured sizing of
   the 45-point grading record `20261011-200341-046fe81-f7ce78`; DR-007 sized
   the historical 15-point slice of the original issue #53 run), issue #53 (the bench and record), issue #66 (this spec
-  reconciliation)
+  reconciliation), issue #361 (the ratification PR and the graded envelope
+  pair it cites, PR #557)
 
 ## Context
 

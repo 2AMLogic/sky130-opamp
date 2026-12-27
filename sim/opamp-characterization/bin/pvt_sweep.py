@@ -360,14 +360,17 @@ SPEC_IQ_MAX_A = 65e-6
 SPEC_SWING_LOW_MAX_V = 0.072
 SPEC_SWING_HIGH_MIN_V = 1.464
 SPEC_SWING_VPP_MIN_V = 1.392
-#                     cmrr              NOT ratified: DR-008 PROPOSES ">= 50 dB, DC - 1 kHz",
-#                     graded at the spot frequencies 1 Hz and 1 kHz at both DC
-#                     common-mode bias points (mid-supply and the 0.956 V ICMR
-#                     window centre). It is attached so the committed envelope
-#                     records per-corner pass/fail against the proposed floor,
-#                     NOT to grade item 5: `cmrr` stays in ITEM5_UNGRADED_ROWS
-#                     (and `"ratified": false` in the manifest) until DR-008's
-#                     separate ratification act (#361). Never changed here.
+#                     cmrr              RATIFIED by DR-008 (its separate ratification PR,
+#                     #361): ">= 50 dB, DC - 1 kHz", graded at the spot
+#                     frequencies 1 Hz and 1 kHz at both DC common-mode bias
+#                     points (mid-supply and the 0.956 V ICMR window centre).
+#                     The bound was attached while the target was proposed, so
+#                     that every envelope records per-corner pass/fail against
+#                     the floor. The item 5 grade is the two committed
+#                     envelopes of record 20261223-182940-d9e5d466-9f43a0,
+#                     which the block manifest cites directly; a campaign's own
+#                     coverage summary still lists the row in
+#                     ITEM5_UNGRADED_ROWS (see there). Never changed here.
 SPEC_CMRR_MIN_DB = 50.0
 # Radians -> degrees as an ngspice `.meas ... param=` literal (no `pi` in a
 # param expression); 180/pi to 16 significant digits.
@@ -381,15 +384,18 @@ ITEM5_GRADED_ROWS = ("open_loop_dc_gain", "gbw_cl2pf", "phase_margin", "slew_rat
 # coverage. These are item 5's declared gaps; the AUTHORITATIVE text -- with the
 # issue each gap is tracked by -- is the manifest's `spec_rows."5"`, which
 # `klt signoff` quotes into the committed record's `detail.declared_gaps`.
-# Keep the two consistent in the same PR.
+# Keep the two consistent in the same PR. `cmrr` is the one row listed here
+# that the manifest no longer declares a gap: its ratified grade is the two
+# envelopes the manifest cites on item 5, not this per-campaign summary.
 ITEM5_UNGRADED_ROWS = {
     "input_referred_noise": "DR-003 thermal-floor compliance remains open; DR-018 documents the "
                             "sampled-minimum diagnostic and source comparison (#274)",
     "psrr": "[TBD] in spec/target-spec.md, not ratified: no bound to grade",
     "input_referred_offset": "statistical row (T1 item 6, a Monte Carlo campaign, not a corner envelope); "
                              "target proposed by DR-009, not ratified",
-    "cmrr": "target proposed by DR-008, not ratified: the cmrr bench grades the proposed 50 dB floor at "
-            "1 Hz and 1 kHz, and the row stays a declared gap until DR-008 is ratified",
+    "cmrr": "ratified by DR-008 (#361); graded on item 5 by the two envelopes of record "
+            "20261223-182940-d9e5d466-9f43a0, which the manifest cites directly, so this coverage "
+            "summary keeps the row apart from ITEM5_GRADED_ROWS",
     "area": "not a PVT-simulated row (post-layout quantity, [TBD])",
 }
 # Relative tolerance of the klt-card-vs-Python-column cross-check in the record.
@@ -572,7 +578,7 @@ CONSUMER_SENSE_V = 0.73
 # CMRR bench: spot frequencies at which Adm and Acm are read (.meas ... at=)
 CMRR_SPOTS = (("1hz", "1"), ("10hz", "10"), ("100hz", "100"), ("1khz", "1k"),
               ("10khz", "10k"), ("100khz", "100k"), ("1mhz", "1meg"))
-# The two spots DR-008's proposed band (DC - 1 kHz) is graded at; the rest are
+# The two spots DR-008's band (DC - 1 kHz) is graded at; the rest are
 # reported ungraded.
 CMRR_GRADED_SPOTS = ("1hz", "1khz")
 # DC common-mode bias points the CMRR bench is run at: mid-supply (the same
@@ -617,7 +623,7 @@ def cmrr_measurements() -> list[dict]:
     """`.meas ac` cards of the CMRR request: Adm and Acm at every spot frequency
     and the GBW, plus -- after the component cards they read, as ngspice
     requires -- CMRR = Adm - Acm at DR-008's two graded spots as `param=` cards
-    carrying the PROPOSED floor (`SPEC_CMRR_MIN_DB`) and a `spec_row` tag. Only
+    carrying the ratified floor (`SPEC_CMRR_MIN_DB`) and a `spec_row` tag. Only
     those two cards are graded; the component gains and the other spots carry
     no limit (issue #361)."""
     ms = []
