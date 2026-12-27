@@ -9,8 +9,31 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-27
+
+- **PR #592**: refactor(offset): return budget stop tokens from the shared check (#591)
+- **Issue #591** (closed): Return offset-drift budget stop reasons directly from the shared check
+
+### 2026-12-26
+
+- **PR #590**: refactor(offset): share the per-condition drift seed comparison (#589)
+- **PR #588**: chore(loom): resync installed Loom to v0.20.187
+- **PR #587**: refactor(offset): judge only the submitted attempt after a drift submission (#586)
+- **PR #585**: refactor(offset): read each drift response once per resolution (#584)
+- **PR #581**: chore(loom): resync installed Loom to v0.20.186
+- **PR #580**: refactor(offset): judge each continuation gate from the resolved ledger (#579)
+- **PR #582**: feat(offset): record the December 26 B3 headroom stops for #196
+- **Issue #589** (closed): Share the per-condition offset drift seed comparison
+- **Issue #586** (closed): Evaluate only the latest attempt after an offset-drift submission
+- **Issue #584** (closed): Read each offset-drift response once per resolution
+- **Issue #579** (closed): Reuse the evaluated ledger for offset-drift continuation decisions
+
 ### 2026-12-25
 
+- **PR #578**: feat(offset): accept klt 0.10.0 / ngspice 47 for the #196 drift continuation; B2 refused twice by the fleet, B3 and B4 not submitted
+- **PR #577**: layout: route vdd clear of the MiM capacitor; capm.10 cleared (#573)
+- **PR #576**: chore(loom): resync installed Loom to v0.20.184
+- **Issue #573** (closed): opamp_core: met1 route under the MiM capacitor violates capm.10
 - **PR #574**: layout: rebuild opamp_comp/opamp_core on klt 0.10.9 (Magic-clean resistor heads) (#569)
 - **Issue #569** (closed): Adopt the Magic-clean resistor heads: rebuild opamp_comp and opamp_core and regenerate the layout evidence
 - **PR #499**: docs: regrade DR-008 CMRR and clarify post-layout evidence
@@ -320,11 +343,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **PR #257**: refactor: remove unused identity-unchecked latest_ac_csv
 - **Issue #256** (closed): Remove dead pvt_sweep.latest_ac_csv (superseded by select_ac_reference)
 - **Issue #54** (closed): Add PSRR and input-referred noise benches to the PVT characterization
-
-### 2026-10-27
-
-- **PR #254**: refactor: share Magic DRC pipeline between layout scripts
-- **Issue #251** (closed): Consolidate duplicated Magic DRC pipeline across layout scripts
-- **PR #248**: feat(sim): cite klt pex run on the opamp_core layout for T1 item 7
-- **Issue #247** (closed): T1 item 7 (post-layout verification): klt pex of opamp_core against the ratified rows
 
