@@ -17,7 +17,7 @@
   },
   "spec_status": {
     "state": "RATIFIED (partial)",
-    "detail": "13 of 17 rows ratified per DR-003 (2026-09-21); input-referred offset, CMRR, PSRR, and area rows OPEN",
+    "detail": "14 of 17 rows are ratified under DR-003 and DR-008. Input-referred offset, PSRR, and area remain OPEN.",
     "source": "spec/target-spec.md"
   },
   "consumers": [

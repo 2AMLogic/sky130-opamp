@@ -15,9 +15,11 @@
   below binds exactly as proposed: the 50 dB floor, the 1 Hz and 1 kHz spots,
   the 45-point grid at both common-mode points and the grading rule are
   unchanged. Ratification covers the **nominal-device, pre-layout** floor
-  that "Decision" states. The open items below stay open: no CMRR mismatch
-  campaign has been run, the mismatch-inclusive margin against 50 dB is
-  unknown, and CMRR remains an open T1 item 6 evidence gap.
+  that "Decision" states. Both item 5 envelopes pass on fleet open_pdks
+  `f6eeac7d` with ngspice 47. Compliance on the shipped item 9 pins
+  (open_pdks `c6d73a35`, ngspice 42) remains open under
+  `item5_pinned_reproduction`. The mismatch-inclusive margin against 50 dB
+  is unknown and remains an open T1 item 6 evidence gap.
 - **Original status text (2026-10-09 until the ratification PR merged;
   retained as history)**: **proposed**. Drafted by the Builder agent for
   issue #66. It is not ratified. **Merging the PR that introduces this
@@ -97,6 +99,14 @@ record has no `XM5` operating-point data to confirm the hypothesis.
 case on the full grid is 51.37 dB, leaving 1.37 dB of schematic margin
 over the proposed 50 dB floor.
 
+- The [AC bench](../../sim/opamp-characterization/testbench/opamp_cmrr.spice.tmpl)
+  drives one input by 1 V AC and holds the other at AC ground for the
+  differential measurement. This applies 1 V differential and 0.5 V
+  common mode, so the measured gain is `Ad + Acm/2` in linear units.
+  For a measured ratio `R = |Ad/Acm + 1/2|`, the balanced-drive ratio
+  `|Ad/Acm|` lies between `R − 0.5` and `R + 0.5`. At the fleet minimum
+  of 51.3674 dB this bounds the error below 0.012 dB, within the 1.37 dB
+  nominal margin.
 - Subtracting each point's 1 Hz value from its other columns over all 90
   rows of the 45-point CSV gives a maximum absolute change of 0.0001 dB
   at 1 kHz, 0.0019 dB at 10 kHz and 0.18 dB at 100 kHz (largest
@@ -214,13 +224,13 @@ the 50 dB sensitivity band already covers the target window at every point.
   the weaker mid-rail behaviour, and mid-rail is the bias point most users
   assume. Grading at both points is the conservative choice.
 
-## Spec lines affected
+## Spec lines affected by the original proposal (2026-10-09)
 
 - `spec/target-spec.md` §2, **CMRR** row: Target, Stretch, Binding corner
   and Status cells. `[TBD]` / `not started` becomes
   `≥ 50 dB at 1 Hz and 1 kHz [P]` / `measured; target proposed (DR-008), not ratified`.
-- `spec/target-spec.md` §5, OPEN bullet: notes the bench and this proposal.
-  CMRR stays OPEN.
+- At that pass §5 recorded the new bench and kept CMRR OPEN pending
+  ratification. The current disposition is in §5's DR-008 entry.
 - No other row changes. In particular, no ratified target is relaxed.
 
 ## Consequences
@@ -232,9 +242,12 @@ the 50 dB sensitivity band already covers the target window at every point.
   edge is 0.7408 V. rjwalters accepted carrying this miss forward on
   2026-12-18 in [the operator ruling](https://github.com/2AMLogic/sky130-opamp/pull/499#issuecomment-7855101829)
   (round `decide-20261218T201909Z`, question `r3-f9`).
-- Once this record is ratified, the CMRR row binds. The current DR-013
-  sizing meets it at every grid point. That claim rests on schematic-level
-  simulation only (R+C typical, pre-layout).
+- On ratification the CMRR row binds. The fleet envelopes show that the
+  DR-013 schematic (nominal devices, R+C typical, pre-layout) meets it at
+  every required point. Establishing compliance on the shipped toolchain
+  requires either a rerun of both biases and spots on the full grid using
+  the item 9 pins, or a block-specific comparison covering both the PDK
+  and the simulator. See [DR-021](DR-021-item5-evidence-toolchain-provenance.md).
 - A future resize, or a topology change through a DR superseding DR-001,
   must re-run the issue #53 CMRR bench on the full 45-point grid at both
   CM points and keep the worst case ≥ 50 dB at the two spot frequencies.
@@ -252,10 +265,10 @@ the 50 dB sensitivity band already covers the target window at every point.
   seeded-mismatch and offset probe in
   [#52](https://github.com/2AMLogic/sky130-opamp/issues/52) establishes
   prerequisites. Record the CMRR result or explicit operator acceptance of
-  a schematic-only floor in
+  the schematic-only floor measured on the fleet toolchain in
   [#361](https://github.com/2AMLogic/sky130-opamp/issues/361) and its
-  ratification PR. Acceptance of a schematic floor leaves T1 item 6 open
-  for CMRR.
+  ratification PR. Acceptance leaves compliance on the shipped item 9 pins
+  open under item 5 and mismatch evidence open under item 6.
 - **Post-layout CMRR** is not measured. A layout does exist
   (`layout/opamp_core/`), but the committed device-only PEX comparison
   [`20261030-pex-opamp_core-device-only.pex.json`](../../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)
