@@ -14,12 +14,14 @@ PMOS mirror, the bias/tail mirror, the output stage, and the routed Rz/Cc
 compensation network), assembled into the full core
 [`opamp_core`](layout/opamp_core/README.md) (161.5 µm × 60.56 µm,
 9780.44 µm²). The PDK's Magic `drc(full)`, netgen, klt extraction and LVS
-pass on it. It is **not** a foundry-DRC-clean claim: klt DRC is
-`clean_partial` (0 violations, 10 `capm` rules unchecked), the PDK's KLayout
-decks report no `capm` violation, and their `licon.7` and `m3.3ab` findings
-are not adjudicated. No post-layout simulation has been run, so T1 items 3
-(DRC clean) and 7 (post-layout verification) are `unmet` in the
-[signoff record](manifests/sky130-opamp.signoff.json).
+pass on it. The PDK's KLayout decks report no `capm` violations, and their
+`licon.7` and `m3.3ab` findings await adjudication.
+
+In the [signoff record](manifests/sky130-opamp.signoff.json), T1 item 3 (DRC)
+remains unmet because klt DRC reports `clean_partial` with zero violations
+but 10 `capm` rules unchecked. Item 7 (post-layout verification) remains
+unmet because the cited post-layout simulations used the GDS from before
+the reroute.
 Performance gaps remain, including falling slew rate; the
 [target specification](spec/target-spec.md) is partially ratified.
 The 3.3 V I/O flavor is not served
