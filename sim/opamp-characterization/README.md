@@ -429,9 +429,10 @@ made it the **ratified** target and cited the two envelopes of record
 `20261223-182940-d9e5d466-9f43a0` on item 5 with `rows: ["cmrr"]`, each
 pinned to the envelope's own `provenance.input.content_hash`, and dropped the
 `cmrr` declared gap in the same change (a citation naming a `gap` row grades
-`invalid_evidence`). `cmrr` remains in `ITEM5_UNGRADED_ROWS`: that table is a
-campaign's own coverage summary, and the row's item 5 grade comes from the
-manifest's citations, not from it. `spec_row_grading` cross-checks both cards
+`invalid_evidence`). `cmrr` is in `ITEM5_GRADED_ROWS`, so a campaign that
+skips the `cmrr` bench reports `all_graded_rows_present: false`; records written
+before the ratification keep the coverage they reported when they ran. The
+item 5 grade comes from the manifest's citations. `spec_row_grading` cross-checks both cards
 against the CSV's Python `Adm - Acm` per (process, temperature, supply,
 common-mode bias).
 
@@ -452,14 +453,14 @@ toolchain's engine and models under a newer runner, not the item 9 pin
 [`…-cmrr-window.klt.json`](../../manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json)
 (job `klt-sim-7875c16b43e0`).
 
-| CM point | Minimum at 1 Hz | Minimum at 1 kHz | Units ≥ 50 dB | Units ≥ 60 dB (stretch) |
+| CM point | Envelope minimum, 1 Hz and 1 kHz (tie) | CSV `Adm − Acm`, 1 Hz / 1 kHz | Units ≥ 50 dB | Units ≥ 60 dB (stretch) |
 |---|---|---|---|---|
-| 0.5·VDD | 51.3675 dB @ FS / −40 °C / 1.62 V | **51.3674 dB @ FS / −40 °C / 1.62 V** | 45 / 45 | 39 / 45 |
-| 0.956 V | 62.1666 dB @ SF / −40 °C / 1.62 V | **62.1665 dB @ SF / −40 °C / 1.62 V** | 45 / 45 | 45 / 45 |
+| 0.5·VDD | **51.3674 dB @ FS / −40 °C / 1.62 V** | 51.3675 / 51.3674 dB | 45 / 45 | 39 / 45 |
+| 0.956 V | **62.1665 dB @ SF / −40 °C / 1.62 V** | 62.1666 / 62.1665 dB | 45 / 45 | 45 / 45 |
 
 - **Every graded value is at or above the proposed floor**, at both spots and
   both biases: 180 values (45 tuples × 2 biases × 2 spots), smallest margin
-  **+1.3674 dB** at mid-rail FS / −40 °C / 1.62 V, 1 kHz. Each tuple carries
+  **+1.3674 dB** at mid-rail FS / −40 °C / 1.62 V, at both spots. Each tuple carries
   exactly one result per spot; the envelope's `param=` values equal the CSV's
   `Adm − Acm` to within 1e-4 dB (the 6-significant-figure print floor), and the
   record's own `klt_vs_python` check agrees at 90 points per spot (worst 1.9e-6
@@ -470,7 +471,9 @@ toolchain's engine and models under a newer runner, not the item 9 pin
   window-centre point is at or above 60 dB (best 97.79 dB; mid-rail best
   77.47 dB).
 - **CMRR is flat across DR-008's band**: |1 Hz − 1 kHz| ≤ 0.0001 dB at all
-  90 bias-tuples, so the 1 kHz minimum is the lower one by a print digit.
+  90 bias-tuples. The envelopes' two cards tie at each minimum; the one
+  print-digit difference in the CSV column comes from subtracting the
+  separately printed gains.
 - **The values are those of the ungraded Cartesian record**: at both spots the
   90 bias-tuples equal `20261011-200341-046fe81-f7ce78` to every printed digit
   (that record ran the fleet's ngspice-46 under runner klt 0.5.0). The graded

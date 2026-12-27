@@ -368,9 +368,9 @@ SPEC_SWING_VPP_MIN_V = 1.392
 #                     that every envelope records per-corner pass/fail against
 #                     the floor. The item 5 grade is the two committed
 #                     envelopes of record 20261223-182940-d9e5d466-9f43a0,
-#                     which the block manifest cites directly; a campaign's own
-#                     coverage summary still lists the row in
-#                     ITEM5_UNGRADED_ROWS (see there). Never changed here.
+#                     which the block manifest cites. The row is in
+#                     ITEM5_GRADED_ROWS, so a campaign that skips the cmrr
+#                     bench reports incomplete coverage. Never changed here.
 SPEC_CMRR_MIN_DB = 50.0
 # Radians -> degrees as an ngspice `.meas ... param=` literal (no `pi` in a
 # param expression); 180/pi to 16 significant digits.
@@ -378,24 +378,19 @@ RAD_TO_DEG = "57.29577951308232"
 # Spec-row ids used in `measurements[].spec_row` and in the block manifest's
 # `spec_rows."5"`. One id per `spec/target-spec.md` Sec 2 row.
 ITEM5_GRADED_ROWS = ("open_loop_dc_gain", "gbw_cl2pf", "phase_margin", "slew_rate",
-                     "input_common_mode_range", "quiescent_power", "output_swing")
+                     "input_common_mode_range", "quiescent_power", "output_swing", "cmrr")
 # Sec 2 rows this harness cannot grade against a ratified bound, and the short reason,
 # echoed into every record's `spec_row_grading` so a campaign states its own
 # coverage. These are item 5's declared gaps; the AUTHORITATIVE text -- with the
 # issue each gap is tracked by -- is the manifest's `spec_rows."5"`, which
 # `klt signoff` quotes into the committed record's `detail.declared_gaps`.
-# Keep the two consistent in the same PR. `cmrr` is the one row listed here
-# that the manifest no longer declares a gap: its ratified grade is the two
-# envelopes the manifest cites on item 5, not this per-campaign summary.
+# Keep the two consistent in the same PR.
 ITEM5_UNGRADED_ROWS = {
     "input_referred_noise": "DR-003 thermal-floor compliance remains open; DR-018 documents the "
                             "sampled-minimum diagnostic and source comparison (#274)",
     "psrr": "[TBD] in spec/target-spec.md, not ratified: no bound to grade",
     "input_referred_offset": "statistical row (T1 item 6, a Monte Carlo campaign, not a corner envelope); "
                              "target proposed by DR-009, not ratified",
-    "cmrr": "ratified by DR-008 (#361); graded on item 5 by the two envelopes of record "
-            "20261223-182940-d9e5d466-9f43a0, which the manifest cites directly, so this coverage "
-            "summary keeps the row apart from ITEM5_GRADED_ROWS",
     "area": "not a PVT-simulated row (post-layout quantity, [TBD])",
 }
 # Relative tolerance of the klt-card-vs-Python-column cross-check in the record.

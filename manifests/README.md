@@ -316,8 +316,9 @@ identified there.
         [#361](https://github.com/2AMLogic/sky130-opamp/issues/361). The row
         is nominal-device and pre-layout: no CMRR mismatch campaign has been
         run, so CMRR stays an open item 6 evidence gap.
-      - **Four declared gaps keep the item unmet independently of the three
-        failures**, each with its reason and issue in `spec_rows."5"` and quoted
+      - **Four spec-row gaps keep the item unmet independently of the three
+        failures** (the record's fifth declared gap,
+        `item5_pinned_reproduction`, is the toolchain one, not a spec row), each with its reason and issue in `spec_rows."5"` and quoted
         in the record's `detail.declared_gaps`: **input-referred noise** (thermal-floor compliance remains open.
         The November sampled-minimum diagnostic measured 4 of 15 within
         30 nV/√Hz, with the worst at 47.25 nV/√Hz. Source decomposition
@@ -327,7 +328,7 @@ identified there.
         **input-referred offset** (its target is *proposed* by `DR-009`, not
         ratified, so there is no ratified bound to grade, and its evidence is
         a Monte Carlo campaign, which is item 6, not a corner envelope).
-        **CMRR was the fifth declared gap** until DR-008's ratification PR
+        **CMRR was the fifth spec-row gap** until DR-008's ratification PR
         ([#361](https://github.com/2AMLogic/sky130-opamp/issues/361)) dropped
         it and cited the envelope pair in the same change: a citation naming a
         `gap` row grades `invalid_evidence`, so the gap and the citations
@@ -582,7 +583,8 @@ is inside [`sky130-opamp.signoff.json`](sky130-opamp.signoff.json):
 - **Item 5 (corner verification) — `unmet` / `check_failed`**, cited on eleven
   `klt sim` envelopes that grade the ratified rows themselves.
   `detail.failed_rows` names `output_swing`, `quiescent_power` and
-  `slew_rate`, and four further rows are declared gaps. For **slew rate** and
+  `slew_rate`, four further spec rows are declared gaps, and
+  `item5_pinned_reproduction` declares the toolchain gap. For **slew rate** and
   for **output swing** (0.943 Vpp against 1.392 Vpp at SS / −40 °C / 1.62 V)
   the reason is a **design** gap, not an evidence one. For **quiescent power**
   it is neither: the row fails only
@@ -602,13 +604,15 @@ full-core signoff or ratification):
   closed — the campaign of record
   [`20261113-150556-60489db-8101bf`](../sim/opamp-characterization/records/20261113-150556-60489db-8101bf.json)
   (issue [#246](https://github.com/2AMLogic/sky130-opamp/issues/246)) emits
-  `klt sim` envelopes that carry each ratified row's own bound, so all eight
-  ratified §2 rows are now graded by the tool at every corner (output swing since issue
+  `klt sim` envelopes that carry each graded row's own bound, so eight of the
+  nine ratified §2 rows are now graded by the tool at every corner (output swing since issue
   [#358](https://github.com/2AMLogic/sky130-opamp/issues/358), whose dc-swing
   envelope of campaign `20261223-184343-56ebede1-329804` is the ninth
   citation; CMRR since DR-008's ratification, issue
   [#361](https://github.com/2AMLogic/sky130-opamp/issues/361), whose
-  `…-cmrr-mid` and `…-cmrr-window` envelopes are the tenth and eleventh). Two gates remain, and they are different in kind: **(a)** three
+  `…-cmrr-mid` and `…-cmrr-window` envelopes are the tenth and eleventh). The
+  ninth ratified target, input-referred noise, is not graded: its grading
+  convention is still open (`spec/target-spec.md` §5). Two gates remain, and they are different in kind: **(a)** three
   graded rows *fail* at their binding corners (fall slew 11.04 V/µs vs
   20 V/µs at SS / −40 °C, output swing 0.943 Vpp vs 1.392 Vpp at SS / −40 °C,
   and Iq 66.63 µA vs 65.0 µA at FF / 125 °C / 1.98 V). For **slew rate** and
@@ -617,7 +621,8 @@ full-core signoff or ratification):
   reading of an `≈` row that `spec/target-spec.md` itself records as
   "confirmed" at +2.5%, so what has to be settled first is that spec question
   ([#277](https://github.com/2AMLogic/sky130-opamp/issues/277)), not the
-  design; **(b)** four rows are declared gaps — noise needs a validated
+  design; **(b)** four spec rows are declared gaps (besides
+  `item5_pinned_reproduction`) — noise needs a validated
   thermal-floor measurement
   ([#274](https://github.com/2AMLogic/sky130-opamp/issues/274)), and PSRR,
   area and offset stay `[TBD]`, OPEN or proposed in

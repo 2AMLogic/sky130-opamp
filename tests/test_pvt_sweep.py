@@ -306,7 +306,7 @@ class KltBenchTests(unittest.TestCase):
     def test_cmrr_bounds_only_the_two_dr008_spots_at_each_bias(self):
         self.assertEqual(pvt.SPEC_CMRR_MIN_DB, 50.0)  # DR-008's floor, ratified by DR-008's ratification PR (issue #361)
         self.assertEqual(pvt.CMRR_GRADED_SPOTS, ("1hz", "1khz"))
-        self.assertIn("cmrr", pvt.ITEM5_UNGRADED_ROWS)  # a campaign's own coverage summary does not count the cmrr envelopes; the manifest cites them on item 5 itself
+        self.assertIn("cmrr", pvt.ITEM5_GRADED_ROWS)  # ratified: a campaign must grade it to claim full coverage
         for mode in ("paired", "cartesian"):
             for bias in ("mid", "window"):
                 with self.subTest(mode=mode, bias=bias):
@@ -380,12 +380,13 @@ class KltBenchTests(unittest.TestCase):
         tagged = {}
         for ms in (pvt.ac_measurements(), pvt.ac_iq_measurements(),
                    pvt.tran_sr_measurements(), pvt.icmr_measurements(1.8),
-                   pvt.swing_slope_band_measurements()):
+                   pvt.swing_slope_band_measurements(), pvt.cmrr_measurements()):
             for m in ms:
                 if "spec_row" in m:
                     tagged.setdefault(m["spec_row"], []).append(m["name"])
                     self.assertIn("limits", m, m["name"])  # a tag without limits covers nothing
         self.assertEqual(sorted(tagged), sorted(pvt.ITEM5_GRADED_ROWS))
+        self.assertEqual(tagged["cmrr"], ["cmrr_1hz_db", "cmrr_1khz_db"])
         self.assertEqual(tagged["slew_rate"], ["sr_rise_v_per_us", "sr_fall_v_per_us"])
         self.assertEqual(tagged["input_common_mode_range"], ["lo_40db", "hi_40db"])
         self.assertEqual(tagged["output_swing"], ["swing_lo_v", "swing_hi_v", "swing_vpp_v"])
@@ -402,12 +403,13 @@ class KltBenchTests(unittest.TestCase):
         self.assertIn("output_swing", pvt.ITEM5_GRADED_ROWS)  # graded by the dc-swing request (issue #358)
         self.assertNotIn("output_swing", pvt.ITEM5_UNGRADED_ROWS)
 
-    def test_proposed_cmrr_does_not_displace_ratified_rows_in_campaign_coverage(self):
-        measurements = [{"name": row, "spec_row": row, "status": "pass"}
-                        for row in (*pvt.ITEM5_GRADED_ROWS, "cmrr")]
-        summary = pvt.spec_row_grading([("example", {"measurements": measurements})], {})
-        self.assertTrue(summary["all_graded_rows_present"])
-        self.assertIn("cmrr", summary["ungraded_rows"])
+    def test_campaign_coverage_requires_the_ratified_cmrr_row(self):
+        for rows, complete in ((pvt.ITEM5_GRADED_ROWS, True),
+                               ([r for r in pvt.ITEM5_GRADED_ROWS if r != "cmrr"], False)):
+            measurements = [{"name": r, "spec_row": r, "status": "pass"} for r in rows]
+            summary = pvt.spec_row_grading([("example", {"measurements": measurements})], {})
+            self.assertIs(summary["all_graded_rows_present"], complete)
+            self.assertEqual(set(summary["rows"]) & set(summary["ungraded_rows"]), set())
 
     def test_icmr_bound_is_containment_of_the_target_window(self):
         by = {m["name"]: m for m in pvt.icmr_measurements(1.8)}
@@ -533,8 +535,9 @@ class KltBenchTests(unittest.TestCase):
         self.assertNotIn("output_swing", old_out["rows"])
         self.assertNotIn("output_swing", old_out["ungraded_rows"])
         self.assertEqual(set(old_out["rows"]) & set(old_out["ungraded_rows"]), set())
-        # 11, not 12: the row is neither graded nor a declared gap -- it is missing
-        self.assertEqual(len(old_out["rows"]) + len(old_out["ungraded_rows"]), 11)
+        # 10, not 12: output_swing and cmrr (no cmrr envelope in this campaign) are
+        # neither graded nor declared gaps -- they are missing
+        self.assertEqual(len(old_out["rows"]) + len(old_out["ungraded_rows"]), 10)
         self.assertFalse(old_out["all_graded_rows_present"])
         self.assertNotIn("swing_convention", old_out)
 
@@ -559,9 +562,9 @@ class KltBenchTests(unittest.TestCase):
         self.assertIn("output_swing", out["rows"])
         self.assertNotIn("output_swing", out["ungraded_rows"])
         self.assertEqual(set(out["rows"]) & set(out["ungraded_rows"]), set())
-        self.assertEqual(len(out["rows"]) + len(out["ungraded_rows"]), 12)
-        self.assertEqual(sorted(out["rows"]), sorted(pvt.ITEM5_GRADED_ROWS))
-        self.assertTrue(out["all_graded_rows_present"])
+        self.assertEqual(len(out["rows"]) + len(out["ungraded_rows"]), 11)
+        self.assertEqual(sorted(out["rows"]), sorted(set(pvt.ITEM5_GRADED_ROWS) - {"cmrr"}))
+        self.assertFalse(out["all_graded_rows_present"])
         swing = out["rows"]["output_swing"]
         self.assertEqual(swing["status"], "fail")  # one failing bound fails the row
         self.assertEqual(sorted(m["name"] for m in swing["measurements"]),
@@ -579,14 +582,14 @@ class KltBenchTests(unittest.TestCase):
         self.assertEqual(joined["points"], 1)
         self.assertTrue(joined["agrees"])
 
-        # Partial campaign (dc-swing only): the row is graded, the other six are absent
+        # Partial campaign (dc-swing only): the row is graded, the other seven are absent
         partial_out = pvt.spec_row_grading([("dc-swing", sim_swing_report)], {})
         self.assertEqual(sorted(partial_out["rows"]), ["output_swing"])
         self.assertEqual(partial_out["ungraded_rows"], pvt.ITEM5_UNGRADED_ROWS)
         self.assertFalse(partial_out["all_graded_rows_present"])
 
-        # The manifest's eleven cited envelopes (three campaigns, one DUT) grade all seven
-        # rows and, since DR-008's ratification (issue #361), the cmrr row beside them. The
+        # The manifest's eleven cited envelopes (three campaigns, one DUT) grade all eight
+        # rows, the cmrr row included since DR-008's ratification (issue #361). The
         # CMRR pair is Cartesian, so the cross-check join has to key on the supply too.
         manifest = json.loads((pvt.REPO_ROOT / "manifests" / "sky130-opamp.json").read_text())
         cited = [(Path(c["file"]).name.split("-", 4)[4][:-len(".klt.json")],
@@ -595,9 +598,9 @@ class KltBenchTests(unittest.TestCase):
         with self.assertRaisesRegex(pvt.HarnessError, r"duplicate value at normalized point \('tt', -40\.0, 'mid'\)"):
             pvt.spec_row_grading(cited, {})  # the paired key (corner, temperature) cannot hold three supplies
         cited_out = pvt.spec_row_grading(cited, {}, supply_mode="cartesian", supplies=[1.62, 1.8, 1.98])
-        self.assertEqual(sorted(cited_out["rows"]), sorted((*pvt.ITEM5_GRADED_ROWS, "cmrr")))
+        self.assertEqual(sorted(cited_out["rows"]), sorted(pvt.ITEM5_GRADED_ROWS))
         self.assertEqual(cited_out["ungraded_rows"], pvt.ITEM5_UNGRADED_ROWS)
-        self.assertEqual(len(cited_out["rows"]) + len(cited_out["ungraded_rows"]), 13)
+        self.assertEqual(len(cited_out["rows"]) + len(cited_out["ungraded_rows"]), 12)
         self.assertTrue(cited_out["all_graded_rows_present"])
         self.assertEqual({r: cited_out["rows"][r]["status"] for r in cited_out["rows"]},
                          {"open_loop_dc_gain": "pass", "gbw_cl2pf": "pass", "phase_margin": "pass",
@@ -1441,8 +1444,8 @@ class CartesianSupplyTests(unittest.TestCase):
                          {"cmrr_1hz_db": 90, "cmrr_1khz_db": 90})
         self.assertEqual(out["rows"]["cmrr"]["status"], "pass")
         self.assertEqual(out["rows"]["cmrr"]["binding"]["corner_id"], "fs/1.620V/-40C")
-        self.assertIn("cmrr", out["ungraded_rows"])  # the harness's own coverage summary is not the item 5 grade
-        self.assertFalse(out["all_graded_rows_present"])  # the seven graded rows are not this campaign's
+        self.assertNotIn("cmrr", out["ungraded_rows"])
+        self.assertFalse(out["all_graded_rows_present"])  # the other seven graded rows are not this campaign's
         manifest = json.loads((REPO / "manifests" / "sky130-opamp.json").read_text())
         row = next(r for r in manifest["spec_rows"]["5"] if r["id"] == "cmrr")
         self.assertEqual((row["id"], "ratified" in row, "gap" in row), ("cmrr", False, False))  # the ratification PR dropped the gap
@@ -3773,7 +3776,8 @@ class OutputSwingEnvelopeTests(unittest.TestCase):
         self.assertEqual(sorted(grading["rows"]), ["output_swing"])  # a dc_swing-only campaign
         self.assertFalse(grading["all_graded_rows_present"])
         # the gap reasons are the harness's free text at the record's revision; the row set is what counts
-        self.assertEqual(sorted(grading["ungraded_rows"]), sorted(pvt.ITEM5_UNGRADED_ROWS))
+        # this record predates DR-008's ratification, so it lists cmrr as ungraded too
+        self.assertEqual(sorted(grading["ungraded_rows"]), sorted((*pvt.ITEM5_UNGRADED_ROWS, "cmrr")))
         row = grading["rows"]["output_swing"]
         self.assertEqual((row["status"], row["graded_measurement_points"]), ("fail", 45))
         self.assertEqual(row["binding"],
