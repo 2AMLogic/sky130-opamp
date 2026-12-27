@@ -95,8 +95,7 @@ The work in flight is to land these, not to open more.
    #447). The operator ruled on 2026-12-02: drop `.gitignore` and `CLAUDE.md`
    from the content-hash inventory, amend DR-014, re-attest once. PR #447 is
    red and needs the owner's re-attestation. It frees those two files for
-   ordinary edits. `README.md` stays in the inventory, so #307 (under Next)
-   does not ride on it.
+   ordinary edits. `README.md` stays in the inventory.
 2. **State the toolchain each cited item 5 envelope was produced with** (#488,
    PR #515). Item 9 pins open_pdks `c6d73a35` and ngspice 42; the eight
    item 5 envelopes record `f6eeac7d` and ngspice 47. The operator's
@@ -123,10 +122,6 @@ The work in flight is to land these, not to open more.
   campaign and its ceilings on 2026-12-06; B2 to B4 are still `NOT_MEASURED`.
 - **Offset Monte Carlo on the current netlist, as a `klt yield` report** cited
   on item 6. No issue is filed for this yet; it needs a ratified offset target.
-- **Root `README.md` still says the full-core layout is pending** (#307).
-  PR #447 keeps `README.md` in the item 10 hash inventory, so this does not
-  wait on Now 1. It needs its own owner action: the README correction paired
-  with an item 10 re-attestation.
 - **Re-run `klt pex` on the re-routed `opamp_core`** and re-cite item 7
   (#569, #573). Both 2026-12-25 attempts got no fleet capacity
   (`batch_no_capacity`, 2am#9936).
@@ -152,7 +147,6 @@ The work in flight is to land these, not to open more.
 | Issue | Waiting on |
 |---|---|
 | #268 | the owner's item 10 re-attestation in PR #447 |
-| #307 | its own owner action: the `README.md` correction paired with an item 10 re-attestation. PR #447 keeps `README.md` in the inventory, so merging it does not release this |
 | #497 | #488. PR #504 is parked on it for the PDK and simulator equivalence that EE finding F2 asks for, and F3 is the EE reviewer's to confirm. `loom:blocked` and `loom:operator` stay on PR #504 |
 | #488 | the operator's separate hold on PR #515 (ruling of 2026-12-19) |
 | #361, #360 | the recorded hold on [2AMLogic/2am#9353](https://github.com/2AMLogic/2am/issues/9353): rollout verification of the `batch-runner-submit` profile and artifact-broker access. Passing simulation jobs are recorded, and checks of crew worker and role-session coverage remain open |
@@ -185,6 +179,6 @@ The work in flight is to land these, not to open more.
    before DR-009's target is put up for ratification, or after an offset
    technique (DR-011) is chosen?
 5. Should root `README.md` stay in the item 10 content-hash inventory, where
-   every edit needs an owner re-attestation (#307), or be taken out so an
-   ordinary PR can edit it? This is a scope decision separate from #268:
-   PR #447 removes only `.gitignore` and `CLAUDE.md`.
+   every edit needs an item 10 re-attestation in the same PR (#307), or be
+   taken out so an ordinary PR can edit it? This is a scope decision separate
+   from #268: PR #447 removes only `.gitignore` and `CLAUDE.md`.

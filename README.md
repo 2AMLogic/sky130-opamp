@@ -5,15 +5,21 @@ A two-stage Miller-compensated operational amplifier on SkyWater sky130 on
 [klayout-tools](https://github.com/2AMLogic/klayout-tools) and the
 open-source xschem + ngspice flow.
 
-**Status: schematic and PVT evidence committed; partial layout started.** The
-[gm/ID study](sim/gm-id-characterization/README.md) informs the
-[op-amp schematic](design/README.md), whose resized design has
+**Status: schematic, PVT evidence and an assembled full-core layout
+committed.** The [gm/ID study](sim/gm-id-characterization/README.md) informs
+the [op-amp schematic](design/README.md), whose resized design has
 [PVT characterization records](sim/opamp-characterization/README.md).
-The [layout flow](layout/README.md) includes four sub-blocks: the input pair
-and PMOS mirror, the bias/tail mirror, the output stage, and the routed Rz/Cc
-compensation network. All have committed klt DRC/LVS evidence; the compensation
-block's Magic DRC check fails on resistor-head violations
-([details](layout/opamp_comp/README.md)). The full-core layout remains pending.
+The [layout flow](layout/README.md) has four sub-blocks (the input pair and
+PMOS mirror, the bias/tail mirror, the output stage, and the routed Rz/Cc
+compensation network), assembled into the full core
+[`opamp_core`](layout/opamp_core/README.md) (161.5 µm × 60.56 µm,
+9780.44 µm²). The PDK's Magic `drc(full)`, netgen, klt extraction and LVS
+pass on it. It is **not** a foundry-DRC-clean claim: klt DRC is
+`clean_partial` (0 violations, 10 `capm` rules unchecked), the PDK's KLayout
+decks report no `capm` violation, and their `licon.7` and `m3.3ab` findings
+are not adjudicated. No post-layout simulation has been run, so T1 items 3
+(DRC clean) and 7 (post-layout verification) are `unmet` in the
+[signoff record](manifests/sky130-opamp.signoff.json).
 Performance gaps remain, including falling slew rate; the
 [target specification](spec/target-spec.md) is partially ratified.
 The 3.3 V I/O flavor is not served
@@ -57,11 +63,11 @@ design/bin/integrator_check.py validate` (run in CI) checks its derived
 fields (maturity from the signoff record, top cell and ordered ports from the
 netlist, artifact paths) and `refresh` rewrites only those. `consumers`,
 `spec_status` and the `evaluated_at` stamp are authored and not compared; the
-manifest never embeds its own commit SHA. `gds` stays null until a qualified
-full-core layout exists. Non-null artifact paths are resolved against the
-repo root and must stay inside it; `gds` must be a regular file, and
-`layout/opamp_stage1` (partial) is rejected however it is spelled (`..`
-segments, symlinks).
+manifest never embeds its own commit SHA. `gds` points at the assembled
+full-core layout, `layout/opamp_core/opamp_core.gds`. Non-null artifact
+paths are resolved against the repo root and must stay inside it; `gds` must
+be a regular file, and `layout/opamp_stage1` (partial) is rejected however
+it is spelled (`..` segments, symlinks).
 
 ## Tests
 
