@@ -1061,6 +1061,28 @@ class Execute(unittest.TestCase):
         self.assertEqual(oc.sample_runs(plan, {k: v[:1] for k, v in led.items()}), 301)
         self.assertEqual(plan["max_sample_runs"], 602)
 
+    def test_the_request_stop_token_survives_a_reworded_diagnostic(self):
+        plan = preflight(self.tmp.name)["plan"]
+        step, led = od.step_table(plan)["B2"], {PROBE: [{}], "B2": [{}], "B3": [{}]}
+        plan["budget"]["max_requests"] = 3
+        self.assertEqual(od.budget_stop(plan, led, step), ("request_budget", "request budget 3 exhausted"))
+        reworded = ("request_budget", "3 requests submitted; the campaign approves no more")
+        with mock.patch.object(od, "budget_stop", return_value=reworded):
+            self.assertEqual(oc.budget_state(plan, led, step), reworded)
+
+    def test_shared_ceilings_stop_before_the_sample_run_ceiling(self):
+        plan = preflight(self.tmp.name)["plan"]
+        b2, b3 = od.step_table(plan)["B2"], od.step_table(plan)["B3"]
+        partial, full = {PROBE: [{}], "B2": [{}]}, {PROBE: [{}], "B2": [{}, {}]}
+        plan["max_sample_runs"] = 200
+        self.assertEqual(oc.budget_state(plan, partial, b3),
+                         ("sample_run_budget", "sample-run budget 200 exhausted"))
+        self.assertEqual(oc.budget_state(plan, full, b2), ("attempt_cap", "B2: 2 attempts used"))
+        plan["budget"]["max_requests"] = 3
+        self.assertEqual(oc.budget_state(plan, full, b2), ("request_budget", "request budget 3 exhausted"))
+        plan["budget"]["max_requests"], plan["max_sample_runs"] = 8, 602
+        self.assertEqual(oc.budget_state(plan, full, b3), ("", ""))
+
     def test_decorrelated_realizations_fail_the_statistical_gate(self):
         fleet = self.fleet(drift_fn=lambda i, T, V: _indepsample(i, T, V))
         rep = run_plan(fleet, self.tmp.name)

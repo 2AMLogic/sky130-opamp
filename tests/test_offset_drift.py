@@ -700,9 +700,12 @@ class Execute(unittest.TestCase):
         plan = copy.deepcopy(PLAN)
         plan["budget"]["max_requests"] = 2
         fleet = FakeFleet(self.tmp.name)
+        lines = []
         od.execute(plan, "t", Path(self.tmp.name) / "d", {"sha256": "x"}, None, submit=fleet,
-                   records=Path(self.tmp.name), log=lambda *_: None)
+                   records=Path(self.tmp.name), log=lines.append)
         self.assertEqual(len(fleet.calls), 2)
+        self.assertEqual([l for l in lines if l.startswith("STOP ")],
+                         [f"STOP {s}: request budget 2 exhausted" for s in ("B1", "B2", "B3", "B4")])
 
 
 if __name__ == "__main__":
