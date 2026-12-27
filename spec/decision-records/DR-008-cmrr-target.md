@@ -3,7 +3,8 @@
 - **Status**: **ratified** — by the ratification act the original status text
   below names: a separate, operator-approved PR whose only purpose is
   ratification. That is the ratification PR of
-  [#361](https://github.com/2AMLogic/sky130-opamp/issues/361).
+  [#361](https://github.com/2AMLogic/sky130-opamp/issues/361),
+  [#596](https://github.com/2AMLogic/sky130-opamp/pull/596).
   It flips this line to `ratified`; removes the "OPEN" note on the CMRR row
   and in §5 of `spec/target-spec.md`; drops the `cmrr` declared gap from
   `manifests/sky130-opamp.json`; and cites the two envelopes of record
