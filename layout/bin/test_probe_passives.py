@@ -114,16 +114,27 @@ class MainCheck(unittest.TestCase):
                       "probes": self.summaries}
         (out_root / "index.json").write_text(json.dumps(self.index))
         self.out_root = out_root
+        self.scratch = []
 
-    def _run(self, built):
+    def _fake_build(self, built, fail_id=None):
         by_id = {p["id"]: s for p, s in zip(pp.PROBES, built)}
+
+        def build(probe, out, *a, **k):
+            self.scratch.append(Path(out))
+            Path(out).mkdir(parents=True)
+            if probe["id"] == fail_id:
+                raise pp.BuildError(f"klt gen failed for {probe['id']}")
+            return by_id[probe["id"]]
+
+        return build
+
+    def _run(self, build):
         pdk = {"variant": "sky130A", "assets": {"magic": "/x/libs.tech/magic"}}
         patches = [
             mock.patch.object(pp, "OUT_ROOT", self.out_root),
             mock.patch.object(pp, "klt_cmd", return_value=["klt"]),
             mock.patch.object(pp, "check_toolchain", return_value=({**self.tools}, pdk)),
-            mock.patch.object(pp, "build_probe",
-                              side_effect=lambda probe, *a, **k: by_id[probe["id"]]),
+            mock.patch.object(pp, "build_probe", side_effect=build),
         ]
         err = io.StringIO()
         with contextlib.ExitStack() as st:
@@ -133,16 +144,30 @@ class MainCheck(unittest.TestCase):
             st.enter_context(contextlib.redirect_stderr(err))
             return pp.main(["--check"]), err.getvalue()
 
+    def assert_scratch_removed(self):
+        self.assertTrue(self.scratch, "the mocked build never ran")
+        for out in self.scratch:
+            self.assertFalse(out.exists(), f"scratch left behind: {out}")
+
     def test_identical_index_returns_zero(self):
-        rc, _ = self._run(copy.deepcopy(self.summaries))
+        rc, _ = self._run(self._fake_build(copy.deepcopy(self.summaries)))
         self.assertEqual(rc, 0)
+        self.assert_scratch_removed()
 
     def test_changed_verdict_returns_one(self):
         built = copy.deepcopy(self.summaries)
         built[0]["klt_drc"]["status"] = "fail"
-        rc, err = self._run(built)
+        rc, err = self._run(self._fake_build(built))
         self.assertEqual(rc, 1)
         self.assertIn("differs", err)
+        self.assert_scratch_removed()
+
+    def test_build_error_removes_scratch(self):
+        fail_id = pp.PROBES[-1]["id"]
+        with self.assertRaises(pp.BuildError):
+            self._run(self._fake_build(self.summaries, fail_id=fail_id))
+        self.assertEqual(len(self.scratch), len(pp.PROBES))
+        self.assert_scratch_removed()
 
 
 if __name__ == "__main__":
