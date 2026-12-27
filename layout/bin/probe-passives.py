@@ -140,6 +140,22 @@ def build_probe(probe: dict, out: Path, klt: list[str], env: dict, tech: Path) -
     return summary
 
 
+def build_index(root: Path, klt: list[str], env: dict, tech: Path, tool: dict) -> dict:
+    summaries = [build_probe(p, root / p["id"], klt, env, tech) for p in PROBES]
+    return {"schema": "sky130-opamp/passive-probes/1", "tools": tool, "probes": summaries}
+
+
+def check(klt: list[str], env: dict, tech: Path, tool: dict) -> int:
+    with tempfile.TemporaryDirectory(prefix="probe-passives-") as tmp:
+        index = build_index(Path(tmp), klt, env, tech, tool)
+    committed = json.loads((OUT_ROOT / "index.json").read_text())
+    if committed != index:
+        print("passive probe evidence differs from the committed layout/passive_probes/index.json", file=sys.stderr)
+        return 1
+    print("passive probes: committed evidence reproduced")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="rebuild into a temp dir and compare the verdict fields")
@@ -151,18 +167,11 @@ def main(argv: list[str] | None = None) -> int:
         tech = Path(pdk["assets"]["magic"]) / f"{pdk['variant']}.tech"
     except (KeyError, TypeError) as exc:
         raise BuildError(f"klt pdk find response lacks assets.magic/variant: {exc}") from exc
-    root = Path(tempfile.mkdtemp(prefix="probe-passives-")) if args.check else OUT_ROOT
-    summaries = [build_probe(p, root / p["id"], klt, env, tech) for p in PROBES]
-    index = {"schema": "sky130-opamp/passive-probes/1", "tools": tool, "probes": summaries}
     if args.check:
-        committed = json.loads((OUT_ROOT / "index.json").read_text())
-        if committed != index:
-            print("passive probe evidence differs from the committed layout/passive_probes/index.json", file=sys.stderr)
-            return 1
-        print("passive probes: committed evidence reproduced")
-        return 0
+        return check(klt, env, tech, tool)
+    index = build_index(OUT_ROOT, klt, env, tech, tool)
     write_json(OUT_ROOT / "index.json", index)
-    for s in summaries:
+    for s in index["probes"]:
         print(f"{s['id']}: klt drc {s['klt_drc']['status']}, magic drc(full) {s['magic_drc_full']['total']}"
               f"{' (VACUOUS)' if s['magic_drc_full']['vacuous'] else ''}, "
               f"extracted L={s['extract_device']['params'].get('l_um')}")
