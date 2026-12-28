@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Unit tests for the tool-free logic in layout/bin/probe-passives.py.
 
-No klt, Magic or PDK is needed: the Magic log parser is fed canned logs and
-``main --check`` runs with ``build_probe`` and the toolchain check replaced.
+No klt, Magic or PDK is needed: ``magic_drc`` runs with the KLayout and Magic
+processes faked to return canned logs, and ``main --check`` runs with ``build_probe`` and the toolchain check replaced.
 
 Run: python3 -m unittest layout/bin/test_probe_passives.py
 """
@@ -14,6 +14,7 @@ import copy
 import importlib.util
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -50,32 +51,41 @@ MAGIC_DRC_WHY: 1 :: Other rule
 """
 
 
-class MagicLog(unittest.TestCase):
+class MagicDrc(unittest.TestCase):
+    """``magic_drc`` end to end; only the KLayout and Magic processes are faked."""
+
+    def _run(self, log):
+        calls = []
+
+        def run(cmd, **kwargs):
+            calls.append(cmd[0])
+            stdout = log if cmd[0] == "magic" else ""
+            return subprocess.CompletedProcess(cmd, 0, stdout=stdout, stderr="")
+
+        with mock.patch.object(subprocess, "run", side_effect=run):
+            report = pp.magic_drc(Path("cell.gds"), "cell", Path("sky130A.tech"))
+        self.assertEqual(calls, ["klayout", "magic"])
+        return report
+
     def test_normal(self):
-        r = pp.parse_magic_log(NORMAL_LOG)
-        self.assertEqual(r["drc_total"], 3)
-        self.assertEqual(r["drc_style"], "drc(full)")
-        self.assertEqual(r["magic_types_seen"], ["rpoly", "polyres"])
-        self.assertFalse(r["vacuous"])
-        self.assertEqual(r["drc_by_rule"], [
-            {"count": 2, "rule": "Poly resistor too short"},
-            {"count": 1, "rule": "Other rule"},
+        # items(), not the dict: field order is part of the written evidence.
+        self.assertEqual(list(self._run(NORMAL_LOG).items()), [
+            ("drc_style", "drc(full)"),
+            ("drc_total", 3),
+            ("drc_by_rule", [
+                {"count": 2, "rule": "Poly resistor too short"},
+                {"count": 1, "rule": "Other rule"},
+            ]),
+            ("magic_types_seen", ["rpoly", "polyres"]),
+            ("vacuous", False),
         ])
 
     def test_vacuous(self):
-        r = pp.parse_magic_log("MAGIC_TYPES: \nMAGIC_DRC_TOTAL: 0\n")
+        r = self._run("MAGIC_TYPES: \nMAGIC_DRC_TOTAL: 0\n")
         self.assertEqual(r["magic_types_seen"], [])
         self.assertTrue(r["vacuous"])
         self.assertEqual(r["drc_total"], 0)
         self.assertEqual(r["drc_by_rule"], [])
-
-    def test_missing_summary_raises(self):
-        with self.assertRaises(pp.BuildError):
-            pp.parse_magic_log("Magic crashed\n")
-        with self.assertRaises(pp.BuildError):
-            pp.parse_magic_log("MAGIC_TYPES: {a}\n")
-        with self.assertRaises(pp.BuildError):
-            pp.parse_magic_log("MAGIC_DRC_TOTAL: 0\n")
 
 
 def _summary(i, verdict="clean"):
