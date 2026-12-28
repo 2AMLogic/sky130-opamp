@@ -84,13 +84,7 @@ REFERENCE_KEYS = {"B0_ref_accepted": "B0_ref", "P0_replay_accepted": "P0_replay"
 MAX_RUNNING_INSTANCES = 8          # amendment: fewer than eight instances running at submission time
 FLEET_PROFILE = "batch-runner-submit"
 HEADROOM_POLL_S = 15.0
-VERDICT_OUTCOMES = ("VERDICTS_ISSUED", "VERDICTS_PARTIAL")
 CAPACITY_MARKERS = ("already running", "no capacity", "capacity_refused", "inventory_unavailable", "exceeds")
-
-
-def exit_code(outcome: str) -> int:
-    """0 only for a complete run; 2 for a partial one; 1 for everything else."""
-    return {"VERDICTS_ISSUED": 0, "VERDICTS_PARTIAL": 2}.get(outcome, 1)
 
 
 def _sha(path: Path) -> str:
@@ -567,7 +561,7 @@ def _report_from(plan: dict, camp: dict, ref: dict, led: dict, res: dict, orig: 
             "operator_ruling": camp["operator_ruling"], "g0": camp["g0"], "ceilings": camp["ceilings"],
             "version_acceptance": acceptance_summary(ref),
             "provenance_pins": {"reference_records": ref["pinned"], "continuation_jobs": ref["continuation_pinned"]},
-            "outcome": outcome, "exit_code": exit_code(outcome),
+            "outcome": outcome, "exit_code": od.exit_code(outcome),
             "conditions_measured": measured,
             "conditions_not_measured": [n for n in BATCHES if n not in measured],
             "step_status": steps_done, "pe1": pe1,
@@ -776,16 +770,12 @@ def wait_for_headroom(headroom, wait_s: float, poll_s: float, sleep, clock, log,
 
 # ------------------------------------------------------------------ driver --
 
-def default_submit(req: dict, label: str, backend: str | None, extra: dict) -> None:
-    op.run_one(req, label, backend, mc=req["monte_carlo"], extra=extra)
-
-
 def dry_run(plan: dict, ref: dict) -> dict:
     """The four requests, built exactly as they would be submitted; nothing is written."""
     return {s["step"]: od.build_step_request(plan, s, ref["netlist"]) for s in plan["sequence"]}
 
 
-def execute(plan: dict, camp: dict, ref: dict, label: str, backend: str | None = None, submit=default_submit,
+def execute(plan: dict, camp: dict, ref: dict, label: str, backend: str | None = None, submit=od.default_submit,
             records: Path | None = None, log=lambda m: print(m, flush=True), headroom=None,
             headroom_wait_s: float | None = None, poll_s: float = HEADROOM_POLL_S, sleep=time.sleep,
             clock=time.monotonic, orig: dict | None = None) -> dict:
@@ -842,7 +832,7 @@ def execute(plan: dict, camp: dict, ref: dict, label: str, backend: str | None =
     if stop:
         rep["stopped_at"], rep["stop_reason"] = stop
         if stop[1] == "headroom":
-            rep.update(outcome="HEADROOM_UNAVAILABLE", exit_code=exit_code("HEADROOM_UNAVAILABLE"))
+            rep.update(outcome="HEADROOM_UNAVAILABLE", exit_code=od.exit_code("HEADROOM_UNAVAILABLE"))
     return rep
 
 
@@ -901,7 +891,7 @@ def main(argv=None) -> int:
                       "stop_reason": rep.get("stop_reason")}, indent=2))
     if getattr(a, "tables", False):
         print(render_tables(rep))
-    return exit_code(rep["outcome"])
+    return od.exit_code(rep["outcome"])
 
 
 if __name__ == "__main__":
