@@ -157,10 +157,8 @@ decks under `netlist-snapshots/` stay replayable with a plain single
 (`exclude` encodes the paired supply table; cartesian mode has none), except
 `ac`, which is two: `ac` (gain / GBW / phase `.meas` cards) and an `ac-iq`
 companion (`dc Vinp 0 1m 1m`, `.meas dc i_vdd_a find i(vdd) at=0`) for
-Iq/Pq. A submit refused for fleet capacity — the shared instance cap
-(`BATCH_MAX_CONCURRENT_INSTANCES`) or the Spot vCPU budget behind klt's
-`batch_no_capacity` — is retried after a wait up to the retry budget and then
-reported as errors; there is no local fallback.
+Iq/Pq. A submit that fails (including `BATCH_MAX_CONCURRENT_INSTANCES`
+after the retry budget) is reported as errors; there is no local fallback.
 
 Definitions are unchanged (same CSV columns) from the local `ngspice -b`
 executor these requests replaced in issue #278, re-expressed where the fleet
@@ -1942,10 +1940,25 @@ supply) reproduces the CSV rows bit for bit, and an independent 20–80 %
 transit of the same samples agrees to within 0.03 %. A first attempt at both
 campaigns (2026-12-07 21:13 UTC) lost 2 of 6 first-phase submits per grid to
 `batch_no_capacity` on a fleet running over its vCPU budget and was aborted
-before any record was written: `_timed_klt_submit` did not recognise that
-refusal as retryable, so the committed campaigns ran on the fixed runner, most
-`tran_sr_icmr` submits using klt's 600 s capacity wait plus one or two outer
-retries.
+before any record was written: `_timed_klt_submit` did not then recognise that
+refusal as retryable. The committed campaigns were run after a retry change on
+the campaign branch, most `tran_sr_icmr` submits using klt's 600 s capacity wait
+plus one or two outer retries. `main` has since gained its own retry for this
+refusal, and the branch's version is not part of the driver now.
+
+**Code identity.** Neither record stores a content hash of the driver, the
+extractor or any module they import, and `68b38da5` resolves to no commit, so
+**the code bytes that produced these CSVs cannot be identified**. For reference
+only, the two files as committed together with the records (commit `a438e651`)
+hash to:
+
+| File (under `bin/`) | sha256 at `a438e651` |
+|---|---|
+| `pvt_sweep.py` (driver) | `28c993a17ad0faba1f7298b492bcd1a0948b7c75409269d38b8f71aada38eb9b` |
+| `_pvt_tran_sr_icmr.py` (extractor) | `0edee9f2f034792397f2b21527fadaa06813d7e4ee9d1f30d33a3a0684947efd` |
+
+These are not evidence of what executed. The working tree at campaign time was
+not recorded.
 
 ## Output-swing attribution (issue #181)
 

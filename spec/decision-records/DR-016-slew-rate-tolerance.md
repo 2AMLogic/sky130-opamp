@@ -159,7 +159,10 @@ two records or ngspice 42, and it claims no equivalence.
 The `68b38da5` revision embedded in both record ids and in both records'
 `git.sha` resolves to no commit object (`git cat-file -t 68b38da5` fails); the
 DUT snapshot hash `sha256:e954d17d…`, which matches
-`design/netlist/opamp_core.spice`, is the surviving tie to the tree. Both ids
+`design/netlist/opamp_core.spice`, is the surviving tie to the tree. It ties
+the DUT only: neither record stores a driver or extractor hash, so the code
+bytes behind the CSVs cannot be identified (see "Code identity" in the bench
+README's regrade section). Both ids
 are marked under
 [Commit anchor of a record id](../../sim/opamp-characterization/README.md#commit-anchor-of-a-record-id-issue-510)
 (#510).
@@ -254,6 +257,12 @@ siblings use a fixed amplitude about VCM; Sky130's per-point variable span is
 the divergence. A fixed 0.30 V step centred in each point's ICMR window fits
 all 60 entries (narrowest window 0.4228 V less the 0.10 V guard) and is one
 candidate for that choice; no such run is part of this PR.
+
+A stricter method than either sibling's is also open to ratification: require
+both ends of the step to lie inside the input range, and give each edge its own
+floor. Sky130 diverges from it on both counts. Its graded standard step leaves
+the measured range at 59 of 60 grid entries, and the §2 row holds rise and fall
+to one shared target. This record does not adopt that method.
 
 `spec/target-spec.md` §2 slew-rate row now reports both steps side by side
 (in-ICMR worst cases, point counts and record ids; every standard figure kept
