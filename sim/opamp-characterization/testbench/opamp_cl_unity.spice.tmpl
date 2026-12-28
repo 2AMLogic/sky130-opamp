@@ -1,0 +1,47 @@
+* opamp_core unity-feedback loop gain under direct capacitive load, `klt sim` circuit BODY (issue #613)
+*
+* The amplifier is closed as a real unity-gain buffer (DC: `out` tied to the
+* inverting input through 0 V sources only), with CL from `out` to ground and
+* the non-inverting input held at VDD/2 (AC ground). The loop gain is found by
+* double injection (Middlebrook / Tian), which needs no loop-breaking element
+* and keeps the loading by the DUT's own inverting-input pin:
+*
+*   copy "v": AC voltage source in series in the feedback path
+*             Tv = -v(out)/v(inn)
+*   copy "i": AC current source into the feedback node
+*             Ti = (current toward `out`) / (current toward `inn`)
+*   T = (Tv*Ti - 1) / (Tv + Ti + 2)
+*
+* The current ratio is read on two nodes through CCVS elements. One pair of
+* copies per load shares this deck (linear AC, no coupling between copies);
+* bin/cl_sweep.py writes the instance lines and evaluates T.
+* klt supplies the .lib/.temp/alter-vdd cards and the .control block.
+
+.option scale=1u
+
+.subckt opamp_dut vdd vss inn inp out ibias
+.include "{OPAMP_NETLIST}"
+.ends opamp_dut
+
+.subckt loop_v vdd vss cm out inn cl=1p
+Iref vdd ibias dc {IBIAS_A}
+Xdut vdd vss inn cm out ibias opamp_dut
+Vinj inn out dc 0 ac 1
+Cload out 0 'cl'
+.ends loop_v
+
+.subckt loop_i vdd vss cm ix iy cl=1p
+Iref vdd ibias dc {IBIAS_A}
+Xdut vdd vss inn cm out ibias opamp_dut
+Vx m out dc 0
+Vy m inn dc 0
+Iinj 0 m dc 0 ac 1
+Hx ix 0 Vx 1
+Hy iy 0 Vy 1
+Cload out 0 'cl'
+.ends loop_i
+
+Vdd vdd 0 dc {VDD_NOM}
+Vss vss 0 dc 0
+Bcm cm 0 V = 0.5*v(vdd)
+{INSTANCES}

@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+"""opamp_core capacitive-load stability sweep in unity feedback (issue #613).
+
+    python3 sim/opamp-characterization/bin/cl_sweep.py
+
+Characterization only: the ratified 2 pF signoff bench (pvt_sweep.py `ac`) is
+unchanged. It submits one `klt sim` request (5 MOS corners x
+-40/27/125 C x 1.62/1.80/1.98 V, batch fleet) of
+../testbench/opamp_cl_unity.spice.tmpl, which holds every load at once, plus one
+control request that is pvt_sweep's own `ac` request at 2 pF over the same grid. Writes an append-only
+record under ../records/<id>.clload.json with <id>-clload*.csv; raw responses
+and complex AC vectors go to the fleet artifact store.
+
+Loop gain: double (voltage + current) injection in the closed unity-gain loop,
+see the testbench header. Crossover: |T| = 1, located by linear
+interpolation of 20 log10|T| against log10(f). Phase margin: 180 deg + the
+phase of T at crossover, unwrapped continuously from the lowest frequency. A
+point with no crossing, several crossings or an invalid low-frequency loop gain
+is flagged and never counts as meeting the benchmark.
+"""
+
+from __future__ import annotations
+
+import cmath
+import csv
+import json
+import math
+import shutil
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+
+BIN_DIR = Path(__file__).resolve().parent
+if str(BIN_DIR) not in sys.path:
+    sys.path.insert(0, str(BIN_DIR))
+import pvt_sweep as p  # noqa: E402  -- also puts sim/lib on sys.path
+from corners import DEFAULT_CORNERS, DEFAULT_TEMPS_C  # noqa: E402
+
+LOADS = ("2p", "2.1p", "2.2p", "2.3p", "2.4p", "2.5p", "2.6p", "2.8p", "3p", "4p", "5p",
+         "10p", "20p", "50p", "100p", "200p", "500p")
+CORNERS = list(DEFAULT_CORNERS)
+TEMPS = list(DEFAULT_TEMPS_C)
+SUPPLIES = list(p.CARTESIAN_SUPPLIES_V)
+UNITY_AC_ARGS = "dec 50 1 1g"
+PM_BENCHMARK_DEG = 60.0
+CONTROL_REFERENCE = "20261011-194651-046fe81-86146b"
+FIELDS = ["cl", "cl_f", "corner", "temp_c", "vdd_v", "status", "n_crossings", "crossover_hz",
+          "phase_margin_deg", "loop_gain_1hz_db", "meets_60deg"]
+
+
+def load_farads(cl: str) -> float:
+    return float(cl[:-1]) * {"p": 1e-12, "n": 1e-9}[cl[-1]]
+
+
+def analyze_loop_gain(freq: list[float], loop: list[complex]) -> dict:
+    """Crossover and phase margin of the loop gain T(f); see the module docstring."""
+    out = {"status": "ok", "n_crossings": 0, "crossover_hz": None, "phase_margin_deg": None,
+           "loop_gain_1hz_db": None}
+    if len(freq) < 2 or len(freq) != len(loop) or not all(cmath.isfinite(t) and abs(t) > 0 for t in loop):
+        return {**out, "status": "invalid_data"}
+    db = [20 * math.log10(abs(t)) for t in loop]
+    phase = [math.degrees(cmath.phase(loop[0]))]
+    for t in loop[1:]:
+        raw = math.degrees(cmath.phase(t))
+        phase.append(raw - 360 * round((raw - phase[-1]) / 360))
+    out["loop_gain_1hz_db"] = db[0]
+    crossings = [k for k in range(len(db) - 1) if (db[k] >= 0) != (db[k + 1] >= 0)]
+    out["n_crossings"] = len(crossings)
+    if db[0] <= 0 or abs(phase[0]) > 10:
+        return {**out, "status": "invalid_low_frequency_loop"}
+    if not crossings:
+        return {**out, "status": "no_crossing"}
+    k = crossings[0]
+    w = db[k] / (db[k] - db[k + 1])
+    out["crossover_hz"] = freq[k] * (freq[k + 1] / freq[k]) ** w
+    out["phase_margin_deg"] = 180 + phase[k] + w * (phase[k + 1] - phase[k])
+    if len(crossings) > 1:
+        out["status"] = "multiple_crossings"
+    return out
+
+
+def meets(row: dict) -> bool:
+    return row["status"] == "ok" and row["phase_margin_deg"] >= PM_BENCHMARK_DEG
+
+
+def summarize(rows: list[dict], loads: list[str], n_points: int) -> dict:
+    """Per-load worst corner, the pass/fail bracket and nonmonotonic points."""
+    per_load = []
+    for cl in loads:
+        sub = [r for r in rows if r["cl"] == cl]
+        valid = [r for r in sub if r["phase_margin_deg"] is not None]
+        worst = min(valid, key=lambda r: r["phase_margin_deg"]) if valid else None
+        flagged = [r for r in sub if r["status"] != "ok"]
+        complete = len(sub) == n_points and not flagged
+        per_load.append({
+            "cl": cl, "points": len(sub), "expected_points": n_points, "flagged": len(flagged),
+            "meeting": sum(meets(r) for r in sub),
+            "all_meet": complete and all(meets(r) for r in sub),
+            "worst": None if worst is None else {
+                k: worst[k] for k in ("corner", "temp_c", "vdd_v", "crossover_hz", "phase_margin_deg", "status")},
+            "pm_max_deg": max((r["phase_margin_deg"] for r in valid), default=None),
+        })
+    passing = []
+    for entry in per_load:
+        if not entry["all_meet"]:
+            break
+        passing.append(entry["cl"])
+    first_fail = next((e["cl"] for e in per_load if not e["all_meet"]), None)
+    later_pass = [e["cl"] for e in per_load[len(passing):] if e["all_meet"]]
+    nonmonotonic = []
+    by_point: dict[tuple, list[dict]] = {}
+    for r in rows:
+        by_point.setdefault((r["corner"], r["temp_c"], r["vdd_v"]), []).append(r)
+    for point, series in by_point.items():
+        series.sort(key=lambda r: r["cl_f"])
+        for a, b in zip(series, series[1:]):
+            if None not in (a["phase_margin_deg"], b["phase_margin_deg"]) \
+                    and b["phase_margin_deg"] > a["phase_margin_deg"]:
+                nonmonotonic.append({"corner": point[0], "temp_c": point[1], "vdd_v": point[2],
+                                     "from": a["cl"], "to": b["cl"],
+                                     "rise_deg": b["phase_margin_deg"] - a["phase_margin_deg"]})
+    return {"benchmark_deg": PM_BENCHMARK_DEG, "per_load": per_load,
+            "largest_all_corner_pass": passing[-1] if passing else None,
+            "first_load_not_all_passing": first_fail, "passes_above_first_fail": later_pass,
+            "nonmonotonic": nonmonotonic}
+
+
+def tag_of(cl: str) -> str:
+    return cl.replace(".", "d")
+
+
+def instance_lines(loads: tuple[str, ...]) -> str:
+    return "\n".join(f"Xv{t} vdd vss cm out{t} inn{t} loop_v cl={cl}\n"
+                     f"Xi{t} vdd vss cm ix{t} iy{t} loop_i cl={cl}"
+                     for cl, t in ((cl, tag_of(cl)) for cl in loads))
+
+
+def tian_loop_gain(out: complex, inn: complex, ix: complex, iy: complex) -> complex:
+    """Return ratio from the two injections (template header); a degenerate
+    sample gives a non-finite T, which analyze_loop_gain flags."""
+    try:
+        tv, ti = -out / inn, ix / iy
+        return (tv * ti - 1) / (tv + ti + 2)
+    except ZeroDivisionError:
+        return complex("inf")
+
+
+def unity_request(pdk, req_dir: Path, config, loads: tuple[str, ...] = LOADS) -> tuple[Path, str]:
+    tag = "cl-unity"
+    body = req_dir / f"{tag}-body.spice"
+    body.write_text(p.render(p.TESTBENCH_DIR / "opamp_cl_unity.spice.tmpl", {
+        "OPAMP_NETLIST": p.dut_identity.SNAPSHOT_NAME, "VDD_NOM": SUPPLIES[1], "IBIAS_A": p.IBIAS_A,
+        "INSTANCES": instance_lines(loads)}))
+    vectors = [f"v({n}{tag_of(cl)})" for cl in loads for n in ("out", "inn", "ix", "iy")]
+    first = tag_of(loads[0])
+    req = {
+        "netlist": body.name, "engine": "ngspice", "backend": "batch",
+        "models": {"pdk": pdk.variant, "lib": p.SKY130_LIB},
+        "corners": {"process": CORNERS, "supply_v": {"vdd": SUPPLIES}, "temperature_c": TEMPS},
+        "analysis": {"kind": "ac", "args": UNITY_AC_ARGS},
+        "measurements": [{"name": "vinj_out_1hz_db", "unit": "dB",
+                          "spice": f".meas ac vinj_out_1hz_db find vdb(out{first}) at=1"}],
+        "options": {"timeout_s": config.timeout_s, "keep_artifacts": True,
+                    "complex_vectors": vectors, "save_vectors": vectors},
+        "batch": {"runner_version_check": "warn", "capacity_wait_s": p.BATCH_CAPACITY_WAIT_S},
+    }
+    path = req_dir / f"{tag}-request.json"
+    path.write_text(json.dumps(req, indent=2) + "\n")
+    return path, tag
+
+
+def unity_rows(report: dict, errors: list[str], loads: tuple[str, ...] = LOADS) -> list[dict]:
+    units = p._corner_values(report, by_supply=True)
+    rows = {cl: [] for cl in loads}
+    for corner, temp, vdd in p.supply_points(CORNERS, TEMPS, "cartesian", SUPPLIES):
+        info = units.get(p._report_key(corner, temp, vdd, by_supply=True))
+        sidecar = (info or {}).get("artifacts", {}).get("complex_vectors")
+        data = None
+        if info is not None and info["status"] == "pass" and sidecar:
+            data = json.loads(Path(sidecar).read_text())
+            vec = {n: [complex(a, b) for a, b in zip(v["real"], v["imag"])] for n, v in data["data"].items()}
+        for cl in loads:
+            row = dict.fromkeys(FIELDS)
+            row.update(cl=cl, cl_f=load_farads(cl), corner=corner, temp_c=temp, vdd_v=vdd)
+            if data is None:
+                row.update(status="sim_error", n_crossings=0)
+            else:
+                t = tag_of(cl)
+                loop = [tian_loop_gain(*q) for q in
+                        zip(*(vec[f"v({n}{t})"] for n in ("out", "inn", "ix", "iy")))]
+                row.update(analyze_loop_gain(data["frequency_hz"], loop))
+            row["meets_60deg"] = meets(row)
+            if row["status"] != "ok":
+                errors.append(f"{cl} {corner}/{temp:g}C/{vdd:g}V: {row['status']}")
+            rows[cl].append(row)
+    return [r for cl in loads for r in rows[cl]]
+
+
+def control_rows(report: dict, errors: list[str]) -> list[dict]:
+    """pvt_sweep's 2 pF DC-servo `ac` request, compared per point with the cited record."""
+    ref_path = p.RECORDS_DIR / f"{CONTROL_REFERENCE}-ac.csv"
+    with ref_path.open() as f:
+        ref = {p._report_key(r["corner"], float(r["temp_c"]), float(r["vdd_v"]), by_supply=True): r
+               for r in csv.DictReader(f)}
+    units = p._corner_values(report, by_supply=True)
+    rows = []
+    for corner, temp, vdd in p.supply_points(CORNERS, TEMPS, "cartesian", SUPPLIES):
+        key = p._report_key(corner, temp, vdd, by_supply=True)
+        v = units.get(key, {}).get("values", {})
+        if v.get("gbw_hz") is None or v.get("phase_margin_deg") is None or key not in ref:
+            errors.append(f"control {corner}/{temp:g}C/{vdd:g}V: missing value or reference")
+            continue
+        rows.append({"corner": corner, "temp_c": temp, "vdd_v": vdd,
+                     "gbw_hz": v["gbw_hz"], "phase_margin_deg": v["phase_margin_deg"],
+                     "ref_gbw_hz": float(ref[key]["gbw_hz"]),
+                     "ref_phase_margin_deg": float(ref[key]["phase_margin_deg"])})
+    return rows
+
+
+def write_csv(path: Path, rows: list[dict], fields: list[str]) -> None:
+    with path.open("x", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=fields, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def main() -> int:
+    pdk = p.resolve_pdk()
+    if not pdk.matches_pin:
+        print(f"ERROR: installed PDK {pdk.installed_commit} is not the pdk.json pin; set PDK_ROOT", file=sys.stderr)
+        return 1
+    try:
+        klt_store = p.artifact_store.preflight()
+    except p.artifact_store.ArtifactError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    record_id = p.allocate_record_id(p.RECORDS_DIR, p.git_sha(p.REPO_ROOT), extra_dirs=[p.SNAPSHOT_DIR])
+    stage = p.artifact_store.stage_dir(p.ARTIFACT_BENCH, record_id)
+    snap = p.SNAPSHOT_DIR / record_id
+    p.make_new_dir(snap)
+    dut = p.dut_identity.capture_dut(p.DESIGN_NETLIST, snap, p.REPO_ROOT)
+    config = p.CampaignConfig(dut_path=p.REPO_ROOT / dut["snapshot_path"])
+
+    errors: list[str] = []
+    jobs: list[dict] = []
+    with tempfile.TemporaryDirectory(prefix="opamp-cl-") as tmp:
+        req_dir = Path(tmp)
+        requests = [p.build_klt_request("ac", None, None, pdk, CORNERS, TEMPS, req_dir, "batch",
+                                        "cartesian", SUPPLIES, config=config),
+                    unity_request(pdk, req_dir, config)]
+        for f in sorted(req_dir.iterdir()):
+            if f.name != p.dut_identity.SNAPSHOT_NAME:
+                shutil.copyfile(f, snap / f.name)
+        with ThreadPoolExecutor(max_workers=p.KLT_MAX_PARALLEL_SUBMITS) as pool:
+            done = list(pool.map(lambda r: (r, p._timed_klt_submit(r[0], r[1], stage, "batch")), requests))
+        reports = {}
+        for (req_path, tag), (report, wall, exc) in done:
+            if exc is None and "corners" not in report:
+                exc = report.get("error")
+            if exc is not None:
+                errors.append(f"{tag}: {exc}")
+                continue
+            env = p._record_klt_job(stage, tag, report, wall, "batch", snap, req_path, jobs, config=config)
+            jobs[-1]["environment"] = {k: v for k, v in env.items() if k != "remote"}
+            reports[tag] = report
+
+        control = control_rows(reports["ac"], errors) if "ac" in reports else []
+        rows = unity_rows(reports.get("cl-unity", {}), errors)
+
+    try:
+        p.artifact_store.store(p.ARTIFACT_BENCH, record_id, stage, klt_store)
+    except p.artifact_store.ArtifactError as exc:
+        print(f"ERROR: raw outputs not stored; no record written: {exc}", file=sys.stderr)
+        return 1
+
+    n_points = len(CORNERS) * len(TEMPS) * len(SUPPLIES)
+    write_csv(p.RECORDS_DIR / f"{record_id}-clload.csv", rows, FIELDS)
+    if control:
+        write_csv(p.RECORDS_DIR / f"{record_id}-clload-control.csv", control, list(control[0]))
+    record = {
+        "record_id": record_id,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "git": {"sha": p.git_sha(p.REPO_ROOT)},
+        "dut": dut,
+        "experiment": "unity-feedback capacitive-load stability (issue #613); characterization, not signoff",
+        "grid": {"loads": list(LOADS), "corners": CORNERS, "temps_c": TEMPS, "supplies_v": SUPPLIES,
+                 "ibias_a": p.IBIAS_A, "vcm": "VDD/2", "rc_corner": "typical", "ac_args": UNITY_AC_ARGS,
+                 "control_ac_args": p.AC_ARGS, "solver_settings": p.SOLVER_SETTINGS,
+                 "crossover_method": "|T|=1, T by Middlebrook/Tian double injection; dB linear in log10(f); "
+                                     "PM=180+continuously unwrapped phase of T"},
+        "pdk": {"variant": pdk.variant, "client_commit": pdk.installed_commit,
+                "pinned_commit": pdk.pin["open_pdks_commit"]},
+        "tools": {"klt_client": p.klt_version(), "python": sys.version.split()[0]},
+        "klt_jobs": jobs,
+        "control": {
+            "reference_record": CONTROL_REFERENCE, "points": len(control),
+            "max_abs_pm_diff_deg": max((abs(r["phase_margin_deg"] - r["ref_phase_margin_deg"])
+                                        for r in control), default=None),
+            "max_rel_gbw_diff": max((abs(r["gbw_hz"] / r["ref_gbw_hz"] - 1) for r in control), default=None),
+        },
+        "summary": summarize(rows, list(LOADS), n_points),
+        "errors": errors,
+    }
+    out = p.RECORDS_DIR / f"{record_id}.clload.json"
+    with out.open("x") as f:
+        f.write(json.dumps(record, indent=2) + "\n")
+    print(f"Wrote {out} ({len(errors)} flagged/failed)")
+    return 0 if len(reports) == len(requests) and len(control) == n_points else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
