@@ -12,6 +12,7 @@ import contextlib
 import csv
 import io
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -160,21 +161,31 @@ class NegativeControl(unittest.TestCase):
         self.assertIsNone(pcts[("tt/1.800V/-40C", "gbw_hz")])
 
     def test_cli_prints_the_same_document_for_the_same_netlist(self):
-        """End to end through main(): campaign stubbed, same netlist on both sides."""
+        """End to end through main(): subprocess stubbed, same netlist on both sides."""
         write_record(self.root, "ref")
         netlist = self.root / "dut.spice"
         netlist.write_text(".subckt opamp_core a b\nR1 a b 1k\n.ends\n")
-        docs = []
+        docs, cmds = [], []
+
+        def fake_run(cmd, **_kwargs):
+            cmds.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout="Wrote record ref: stub\n")
+
         for side in ("schematic", "extracted"):
             out = io.StringIO()
             env = {"KLT_PEX_SIDE": side, "KLT_PEX_ARTIFACTS_DIR": str(self.root)}
             with mock.patch.dict("os.environ", env), \
                     mock.patch.object(pm, "RECORDS_DIR", self.root), \
-                    mock.patch.object(pm, "run_campaign", lambda *a: "ref"), \
+                    mock.patch.object(pm.subprocess, "run", fake_run), \
                     contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(pm.main([str(netlist), f"--corners={','.join(CORNERS)}",
                                           f"--temps={','.join(f'{t:g}' for t in TEMPS)}"]), 0)
             docs.append(json.loads(out.getvalue()))
+        self.assertEqual(len(cmds), 2)
+        for cmd in cmds:
+            self.assertEqual(cmd[cmd.index("--analyses") + 1], "ac,tran_sr,dc_swing,icmr")
+            self.assertEqual(cmd[cmd.index("--backend") + 1], "batch")
+            self.assertIn("--fleet", cmd)
         self.assertEqual(docs[0], docs[1])
         self.assertTrue(all(pct == 0.0 for _, _, pct in delta_rows(docs[0], docs[1])))
 
