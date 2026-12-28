@@ -42,8 +42,7 @@ from _klt_common import (  # noqa: E402
     run_klt,
     write_json,
 )
-import _magic_common  # noqa: E402
-from _magic_common import flatten_gds, run_magic  # noqa: E402
+from _magic_common import flatten_gds, parse_magic_log, run_magic  # noqa: E402
 
 OUT_ROOT = REPO_ROOT / "layout" / "passive_probes"
 GRID_UM = 0.005  # sky130 manufacturing grid used by this repo (README, DR-010)
@@ -94,11 +93,7 @@ def magic_drc(gds: Path, cell: str, tech: Path) -> dict:
         t = Path(tmp)
         flatten_gds(gds, t)
         log = run_magic(cell, tech, t)
-    return parse_magic_log(log)
-
-
-def parse_magic_log(log: str) -> dict:
-    parsed = _magic_common.parse_magic_log(log)
+    parsed = parse_magic_log(log)
     seen = parsed["magic_types_seen"]
     return {"drc_style": "drc(full)", "drc_total": parsed["drc_total"],
             "drc_by_rule": parsed["drc_by_rule"], "magic_types_seen": seen,
