@@ -384,10 +384,11 @@ def failure_kind(evaluated: dict, meta: dict) -> str:
     return "no_report" if not evaluated["samples"] else "unaccepted_response"
 
 
-def pe1_evidence(plan: dict, res: dict, ref: dict) -> dict:
+def pe1_evidence(plan: dict, res: dict, ref: dict, prov_problems: dict) -> dict:
     """Amendment pairing evidence (2): PE1 reproduces accepted B1 sample 0 with
     equal seeds and |dVos| <= 40 uV, at the provenance the continuation jobs
-    must echo (the amendment's pins, or the versions the ruling accepted)."""
+    must echo (the amendment's pins, or the versions the ruling accepted).
+    ``prov_problems`` is provenance_evidence's step-keyed comparison."""
     sid = od.sample_id(od.step_table(plan)[PROBE]["seed"], 0)
     pe1 = res[PROBE]["accepted"]
     out = {"sample_id": sid, "tolerance_uv": od.SAMPLE_REPLAY_TOL_V * 1e6, "compared_to": "accepted B1 sample"}
@@ -401,7 +402,7 @@ def pe1_evidence(plan: dict, res: dict, ref: dict) -> dict:
         out.update(ok=False, detail="PE1 or the accepted B1 sample has no finite Vos")
         return out
     seeds_equal = all(b.get(k) is not None and a.get(k) == b.get(k) for k in od.SEED_KEYS)
-    pp = provenance_problems(pe1["provenance"], ref["continuation_pinned"])
+    pp = prov_problems.get(PROBE, [])
     diff_v = b["vos_v"] - a["vos_v"]
     out.update(seed_equal=seeds_equal, seeds={k: {"b1": a.get(k), "pe1": b.get(k)} for k in od.SEED_KEYS},
                accepted_b1_vos_v=a["vos_v"], pe1_vos_v=b["vos_v"], vos_diff_uv=diff_v * 1e6,
@@ -420,10 +421,11 @@ def provenance_evidence(res: dict, pinned: dict) -> dict:
     return {"ok": (not bad) if used else None, "steps_checked": used, "problems": bad or None}
 
 
-def condition_entries(plan: dict, res: dict, ref: dict, orig: dict) -> dict:
+def condition_entries(plan: dict, res: dict, ref: dict, orig: dict, prov_problems: dict) -> dict:
     """Per condition: paired statistics against the original REF, and the
     amendment's per-condition pairing evidence (1) echoed seeds and (4) the
-    statistical sanity gate."""
+    statistical sanity gate. Each job's provenance problems are read from
+    ``prov_problems``, provenance_evidence's step-keyed comparison."""
     steps = od.step_table(plan)
     ref_acc = ref["accepted"].get("B0_ref")
     st_cfg, screen = orig["statistics"], orig["screen"]["sigma_screen_mv"]
@@ -444,7 +446,7 @@ def condition_entries(plan: dict, res: dict, ref: dict, orig: dict) -> dict:
                             "instance_type": prov.get("instance_type"),
                             "runner_klt_version": prov.get("runner_klt_version"),
                             "engine_version": prov.get("engine_version"),
-                            "provenance_problems": provenance_problems(prov, ref["continuation_pinned"])}
+                            "provenance_problems": prov_problems.get(name, [])}
             entry["evidence"] = {
                 "echoed_seeds_equal": not bad and not missing, "differing_ids": bad,
                 "ids_without_echoed_seed": missing,
@@ -485,9 +487,10 @@ def pairing_evidence(plan: dict, res: dict, ref: dict, orig: dict) -> dict:
     and evidence) and ``measured`` are what the items were aggregated from.
     Reads no records itself, so the submission gate and the report judge the
     same attempts."""
-    pe1 = pe1_evidence(plan, res, ref)
     prov = provenance_evidence(res, ref["continuation_pinned"])
-    conds = condition_entries(plan, res, ref, orig)
+    bad = prov["problems"] or {}
+    pe1 = pe1_evidence(plan, res, ref, bad)
+    conds = condition_entries(plan, res, ref, orig, bad)
     measured = [n for n in BATCHES if conds[n]["evidence"]]
 
     def per_item(key):
