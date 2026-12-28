@@ -1148,14 +1148,33 @@ class Execute(unittest.TestCase):
                                Path(self.tmp.name), with_dut_sha256=True)
         stub = mock.Mock(return_value=(["x/1"], ["x/2"]))
         with mock.patch.object(od, "seed_comparison", stub):
-            conds = oc.condition_entries(pre["plan"], res, pre["reference"], ORIG)
-            pe1 = oc.pe1_evidence(pre["plan"], res, pre["reference"])
+            pairing = oc.pairing_evidence(pre["plan"], res, pre["reference"], ORIG)
+        conds, pe1 = pairing["conditions"], pairing["pe1"]
         self.assertEqual({n: (c["evidence"]["differing_ids"], c["evidence"]["ids_without_echoed_seed"],
                               c["evidence"]["echoed_seeds_equal"]) for n, c in conds.items()},
                          {n: (["x/1"], ["x/2"], False) for n in oc.BATCHES})
         ref = pre["reference"]["accepted"]["B0_ref"]["samples"]
         self.assertEqual(stub.call_args_list, [mock.call(ref, res[n]["accepted"]["samples"]) for n in oc.BATCHES])
         self.assertTrue(pe1["ok"])
+
+    def test_each_accepted_job_is_compared_with_the_pins_once(self):
+        """One pairing evaluation compares each accepted job's provenance once
+        (issue #612); a PE1 with no usable replay sample still counts in the
+        aggregate item while its replay entry reports no provenance."""
+        fleet = self.fleet()
+        run_plan(fleet, self.tmp.name)
+        pre = preflight(self.tmp.name)
+        res = od.resolve_steps(pre["plan"], od.load_ledger(LABEL, Path(self.tmp.name), frozenset(oc.STEPS)),
+                               Path(self.tmp.name), with_dut_sha256=True)
+        with mock.patch.object(oc, "provenance_problems", wraps=oc.provenance_problems) as compare:
+            oc.pairing_evidence(pre["plan"], res, pre["reference"], ORIG)
+        self.assertEqual(compare.call_count, len(oc.STEPS))
+        res[PROBE]["accepted"] = {**res[PROBE]["accepted"], "samples": {},
+                                  "provenance": {**res[PROBE]["accepted"]["provenance"], "engine_version": "0"}}
+        pairing = oc.pairing_evidence(pre["plan"], res, pre["reference"], ORIG)
+        self.assertNotIn("provenance_problems", pairing["pe1"])
+        self.assertEqual(list(pairing["items"]["provenance_pinned"]["problems"]), [PROBE])
+        self.assertEqual(oc.gate_stop(pairing), "pe1_replay")
 
     def test_no_headroom_submits_nothing_and_consumes_no_attempt(self):
         fleet = self.fleet()
