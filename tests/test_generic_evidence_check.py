@@ -417,6 +417,18 @@ class CliTests(Fixture):
 
 
 class CommittedEvidenceTests(unittest.TestCase):
+    def test_hashed_readme_links_to_current_verification_results(self):
+        readme = (_paths.REPO / "README.md").read_text()
+        inventory = json.loads((_paths.REPO / "manifests/inventory/item10.json").read_text())
+        paths = [entry if isinstance(entry, str) else entry["path"]
+                 for entry in inventory["hygiene"]]
+        self.assertIn("README.md", inventory["hygiene"])
+        for report in ("layout/opamp_core/README.md", "manifests/sky130-opamp.signoff.json"):
+            with self.subTest(report=report):
+                self.assertIn(f"]({report})", readme)
+                self.assertTrue((_paths.REPO / report).is_file())
+                self.assertNotIn(report, paths)
+
     def test_signoff_workflow_calls_checker_without_inline_hashing(self):
         text = (_paths.REPO / ".github/workflows/signoff.yml").read_text()
         self.assertIn("design/bin/generic_evidence_check.py", text)
