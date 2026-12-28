@@ -9,8 +9,25 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #608**: refactor(offset): reuse the drift submit adapter and exit-code mapping in the continuation
+- **PR #605**: chore(loom): resync installed Loom to v0.20.196
+- **PR #571**: Drop the bench READMEs from the T1 item 9 hash inventory
+- **PR #603**: refactor(offset): judge the drift submission gate on the pairing evidence
+- **Issue #607** (closed): Reuse the offset-drift submit adapter and exit-code mapping in the continuation
+- **Issue #552** (closed): Drop the bench READMEs from the T1 item 9 hash inventory: prose edits alone caused 12 of 48 re-attestations
+- **Issue #602** (closed): Use pairing evidence directly in the offset-drift submission gate
+
 ### 2026-12-27
 
+- **PR #600**: fix(layout): scope the passive probe --check rebuild to a TemporaryDirectory
+- **PR #598**: refactor: make the append-only guard globs explicit in GUARDED
+- **PR #595**: docs(readme): correct the layout status and re-attest item 10
+- **PR #594**: chore(loom): resync installed Loom to v0.20.192
+- **Issue #599** (closed): Clean up temporary rebuilds from passive probe checks
+- **Issue #597** (closed): Make append-only guard globs explicit in GUARDED
+- **Issue #307** (closed): README.md still says the full-core layout is pending and `gds` stays null (fix with item-10 re-attestation)
 - **PR #592**: refactor(offset): return budget stop tokens from the shared check (#591)
 - **Issue #591** (closed): Return offset-drift budget stop reasons directly from the shared check
 
