@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 13/13 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 16/16 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventory/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 13,
-    "passed_count": 13,
+    "check_count": 16,
+    "passed_count": 16,
     "checks": [
       {
         "check": "present",
@@ -45,7 +45,28 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:b1acb4bff7c3aa908bcd267609894de9c471f92d3be88066e9e98278d7e8b267"
+        "content_hash": "sha256:52c36a6991732001d8994a588bf03566b8fb7b73184d0702e90c53236041e0c0"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "sim/gm-id-characterization/README.md",
+        "passed": true,
+        "attest": "presence"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "sim/offset-capability/README.md",
+        "passed": true,
+        "attest": "presence"
+      },
+      {
+        "check": "present",
+        "role": "hygiene",
+        "path": "sim/opamp-characterization/README.md",
+        "passed": true,
+        "attest": "presence"
       },
       {
         "check": "command",
@@ -159,7 +180,7 @@
         "passed": true
       }
     ],
-    "description": "T1 item 10 (Repo hygiene) for sky130-opamp: README, LICENSE, the three CI workflows, and the simulator-free CI gates those workflows run. Only commands that pass without the PDK or xschem are listed, because a --check re-run happens on a runner that has neither (see spec/decision-records/DR-014-t1-attestation-inventories.md)."
+    "description": "T1 item 10 (Repo hygiene) for sky130-opamp: README, LICENSE, the three CI workflows, the three bench READMEs (presence only), and the simulator-free CI gates those workflows run. Only commands that pass without the PDK or xschem are listed, because a --check re-run happens on a runner that has neither (see spec/decision-records/DR-014-t1-attestation-inventories.md)."
   },
   "provenance": {
     "klt_version": "0.10.9",
@@ -173,7 +194,7 @@
         "path": "manifests/inventory/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:4d92719327cc958b0a6daf4d06eba78c0708cd5bcc8768d9bb545ce331be0380"
+      "content_hash": "sha256:f9c05fb080af193837f017f4cf8d1755a15a85e161ba6eef5fc541595e3cf765"
     }
   }
 }

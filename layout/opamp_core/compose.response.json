@@ -665,23 +665,6 @@
         {
           "pins": [
             {
-              "block": "stage1",
-              "port": "vdd"
-            },
-            {
-              "block": "pin_vdd",
-              "port": "CONN"
-            }
-          ],
-          "routed": true,
-          "route_length_um": 84.71000000000001,
-          "reason": null,
-          "channel_track": 0,
-          "landed_on_block": true
-        },
-        {
-          "pins": [
-            {
               "block": "out",
               "port": "vdd"
             },
@@ -692,6 +675,23 @@
           ],
           "routed": true,
           "route_length_um": 94.98,
+          "reason": null,
+          "channel_track": 0,
+          "landed_on_block": true
+        },
+        {
+          "pins": [
+            {
+              "block": "stage1",
+              "port": "vdd"
+            },
+            {
+              "block": "pin_vdd",
+              "port": "CONN"
+            }
+          ],
+          "routed": true,
+          "route_length_um": 84.71000000000001,
           "reason": null,
           "channel_track": 0,
           "landed_on_block": true

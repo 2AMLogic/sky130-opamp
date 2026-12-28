@@ -33,6 +33,7 @@ def default_checks(py=None):
         ("canonical MOS+passive grid legality", [py, "design/bin/grid_check.py"]),
         ("generic evidence artifact hashes (signoff.yml)",
          [py, "design/bin/generic_evidence_check.py"]),
+        ("committed generic evidence test", [py, "design/bin/test_committed_evidence.py"]),
         ("native layout evidence input_verified (signoff.yml)",
          [py, "design/bin/signoff_input_check.py"]),
         ("artifact manifests (issue #240)", [py, "sim/lib/check_artifact_manifests.py"]),

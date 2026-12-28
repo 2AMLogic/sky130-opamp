@@ -1,6 +1,6 @@
 {
   "cell": "opamp_core",
-  "gds_sha256": "d82fe3a57aacb046b1cb42ddb95e12684960af45d4df312775489981f746409b",
+  "gds_sha256": "76ee614f36744c4abed96a66de1204ce84431fc55f7f2dac2b311c25c1ee00ee",
   "pdk": "open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b",
   "klayout": "KLayout 0.30.12",
   "decks": [
@@ -38,17 +38,13 @@
         "capm.7",
         "capm.8"
       ],
-      "capm_violations": {
-        "capm.10": 3
-      },
+      "capm_violations": {},
       "other_violations": {
         "licon.7": 2,
         "m3.3ab": 1
       }
     }
   ],
-  "capm_violated_rules": [
-    "capm.10"
-  ],
-  "capm_status": "violations"
+  "capm_violated_rules": [],
+  "capm_status": "clean"
 }

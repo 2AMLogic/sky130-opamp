@@ -417,43 +417,20 @@ class CliTests(Fixture):
 
 
 class CommittedEvidenceTests(unittest.TestCase):
-    # The committed artifacts are re-hashed by the standalone gate
-    # (generic_evidence_check.py), not here: this suite is an item-10
-    # attestation command, so a live re-hash would make the attestation depend
-    # on its own envelope (DR-014). Only assert there is something to gate.
-    def test_committed_manifest_cites_generic_evidence(self):
-        manifest = json.loads((_paths.REPO / gec.DEFAULT_MANIFEST).read_text())
-        self.assert_cites_item10(manifest)
-
-    def test_coverage_assertion_accepts_every_legal_entry_form(self):
-        manifest = json.loads((_paths.REPO / gec.DEFAULT_MANIFEST).read_text())
-        manifest["evidence"]["string-form"] = "manifests/envelopes/item10.attest.json"
-        manifest["evidence"]["command-form"] = {"command": ["true"]}
-        self.assert_cites_item10(manifest)
-
-    def assert_cites_item10(self, manifest):
-        cited = []
-        for value in manifest["evidence"].values():
-            for entry in value if isinstance(value, list) else [value]:
-                # The checker's own classifier: bare-string and {"command"}
-                # entries are legal and must not break this suite.
-                kind, path = gec._classify_entry(entry)
-                if kind != "file":
-                    continue
-                doc = json.loads((_paths.REPO / path).read_text())
-                if doc.get("kind") == "generic":
-                    cited.append(path)
-        self.assertIn("manifests/envelopes/item10.attest.json", cited)
-
     def test_signoff_workflow_calls_checker_without_inline_hashing(self):
         text = (_paths.REPO / ".github/workflows/signoff.yml").read_text()
         self.assertIn("design/bin/generic_evidence_check.py", text)
         self.assertNotIn("hashlib", text)
 
-    def test_local_runner_calls_checker(self):
+    def test_ci_runs_live_checks_outside_item10_attestation(self):
         ci = _paths.load_module("check_ci_g", _paths.REPO / "design/bin/check_ci.py")
-        self.assertTrue(any("generic_evidence_check.py" in " ".join(c)
-                            for _, c in ci.default_checks()))
+        inventory = json.loads((_paths.REPO / "manifests/inventory/item10.json").read_text())
+        ci_commands = [argv for _, argv in ci.default_checks("python3")]
+        attested_commands = [check["argv"] for check in inventory["checks"]]
+        for script in ("design/bin/generic_evidence_check.py", "design/bin/test_committed_evidence.py"):
+            with self.subTest(script=script):
+                self.assertIn(["python3", script], ci_commands)
+                self.assertNotIn(["python3", script], attested_commands)
 
 
 if __name__ == "__main__":

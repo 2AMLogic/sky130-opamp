@@ -662,6 +662,28 @@
           "block": "pin_vdd",
           "port": "CONN"
         }
+      ],
+      "legs": [
+        {
+          "from_pin": {
+            "block": "out",
+            "port": "vdd"
+          },
+          "to_pin": {
+            "block": "pin_vdd",
+            "port": "CONN"
+          },
+          "waypoints_um": [
+            [
+              84.5,
+              -27.27
+            ],
+            [
+              84.5,
+              10.21
+            ]
+          ]
+        }
       ]
     },
     {

@@ -6,6 +6,7 @@ import random
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import _paths
 import dut_identity
@@ -284,6 +285,125 @@ class ValidateResponse(unittest.TestCase):
         self.assertEqual(by_id, {})
 
 
+class EvaluateAttempt(unittest.TestCase):
+    """The evaluator's `with_dut_sha256` opt-in (issue #584): the DUT hash a
+    report's netlist closure names is taken from the response the evaluator
+    already decoded, so no caller reads that response a second time."""
+
+    DUT = "d" * 64
+    BENCH_ENTRY = {"path": "sim/offset-capability/records/dut-x/offset_dc.spice", "sha256": "b" * 64}
+    DUT_ENTRY = {"path": f"sim/offset-capability/records/dut-x/{dut_identity.SNAPSHOT_NAME}", "sha256": DUT}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.records = Path(self.tmp.name)
+        self.step = od.step_table(PLAN)["B1"]
+        self.cond = PLAN["conditions"]["C1"]
+        self.req = od.build_step_request(PLAN, self.step, "x")
+        self.meta = {"record_id": "r", "exit_code": 0, "stderr": "", "drift": {"attempt": 1}}
+
+    def response(self, closure):
+        p = FakeFleet(self.records).payload(self.req)
+        if closure is not None:
+            p["environment"]["netlist_closure"] = list(closure)
+        return p
+
+    def evaluate(self, payload, **kw):
+        """Judge `payload` as the attempt's committed report (None: a refused submission)."""
+        (self.records / "r.klt.json").write_text(json.dumps(payload) + "\n")
+        return od.evaluate_attempt(self.meta, self.step, self.cond, self.records, **kw)
+
+    def test_the_original_resolution_never_names_the_dut(self):
+        self.evaluate(self.response([self.DUT_ENTRY]))
+        plain = od.resolve_steps(PLAN, {"B1": [self.meta]}, self.records)["B1"]["accepted"]
+        self.assertTrue(plain["accepted"])
+        self.assertNotIn("dut_sha256", plain["provenance"])
+
+    def test_opt_in_adds_the_dut_hash_and_nothing_else(self):
+        self.evaluate(self.response([self.BENCH_ENTRY, self.DUT_ENTRY]))
+        plain = od.evaluate_attempt(self.meta, self.step, self.cond, self.records)
+        opted = od.resolve_steps(PLAN, {"B1": [self.meta]}, self.records, with_dut_sha256=True)["B1"]["accepted"]
+        self.assertEqual(opted["provenance"], {**plain["provenance"], "dut_sha256": self.DUT})
+        self.assertEqual({k: v for k, v in opted.items() if k != "provenance"},
+                         {k: v for k, v in plain.items() if k != "provenance"})
+
+    def test_opt_in_names_no_dut_without_a_report_a_sample_or_a_closure_entry(self):
+        refused = self.evaluate(None, with_dut_sha256=True)          # a refused submission reports null
+        self.assertEqual((refused["accepted"], refused["samples"], refused["provenance"]), (False, {}, {}))
+        (self.records / "r.klt.json").unlink()                       # an interrupted one reports nothing
+        self.assertEqual(od.evaluate_attempt(self.meta, self.step, self.cond, self.records, with_dut_sha256=True),
+                         refused)
+        bare = self.evaluate({"status": "pass", "environment": {"netlist_closure": [self.DUT_ENTRY]}},
+                             with_dut_sha256=True)                   # a report no sample was recovered from
+        self.assertEqual((bare["accepted"], bare["samples"]), (False, {}))
+        self.assertNotIn("dut_sha256", bare["provenance"])
+        for closure in (None, [self.BENCH_ENTRY]):                   # samples, but the closure names no DUT
+            ev = self.evaluate(self.response(closure), with_dut_sha256=True)
+            self.assertTrue(ev["accepted"])
+            self.assertIsNone(ev["provenance"]["dut_sha256"], closure)
+
+
+class SeedComparison(unittest.TestCase):
+    """The one per-batch seed comparison (issue #589) behind the original
+    report's `echoed_seeds_equal` and the continuation's condition evidence:
+    the same two ordered lists for the same REF and batch, whichever driver
+    reads them."""
+
+    REF = {f"{SEED}/{i}": {"seed": rndseed(SEED, i), "process_seed": 1, "mismatch_seed": rndseed(SEED, i) + 1}
+           for i in range(4)}
+
+    @staticmethod
+    def batch(rows):
+        return {i: {"ok": True, "vos_v": 0.0, **s} for i, s in rows}
+
+    def test_equal_seeds_are_in_neither_list_failed_sample_or_not(self):
+        samples = self.batch([(i, dict(s, ok=(i != f"{SEED}/1"))) for i, s in self.REF.items()])
+        self.assertEqual(od.seed_comparison(self.REF, samples), ([], []))
+
+    def test_a_process_seed_mismatch_is_only_differing(self):
+        i = f"{SEED}/2"
+        self.assertEqual(od.seed_comparison(self.REF, self.batch([(i, dict(self.REF[i], process_seed=2))])), ([i], []))
+
+    def test_a_missing_random_or_mismatch_seed_is_in_both_lists(self):
+        a, b = f"{SEED}/0", f"{SEED}/1"
+        samples = self.batch([(a, dict(self.REF[a], seed=None)), (b, dict(self.REF[b], mismatch_seed=None))])
+        self.assertEqual(od.seed_comparison(self.REF, samples), ([a, b], [a, b]))
+
+    def test_a_missing_process_seed_alone_is_not_without_an_echoed_seed(self):
+        i = f"{SEED}/3"
+        samples = self.batch([(i, dict(self.REF[i], process_seed=None))])
+        self.assertEqual(od.seed_comparison(self.REF, samples), ([i], []))
+        ref = {k: dict(s, process_seed=None) for k, s in self.REF.items()}
+        self.assertEqual(od.seed_comparison(ref, samples), ([], []))
+
+    def test_an_id_absent_from_ref_cannot_differ_but_is_still_checked_for_a_seed(self):
+        gone = f"{SEED}/9"
+        echoed = self.batch([(gone, {"seed": 99, "process_seed": 7, "mismatch_seed": 98})])
+        self.assertEqual(od.seed_comparison(self.REF, echoed), ([], []))
+        silent = self.batch([(gone, {"seed": 99, "process_seed": 7, "mismatch_seed": None})])
+        self.assertEqual(od.seed_comparison(self.REF, silent), ([], [gone]))
+
+    def test_absent_null_and_zero_seed_fields(self):
+        ref = {"r/0": {"seed": 0, "process_seed": 0, "mismatch_seed": 0},
+               "r/1": {"seed": None, "process_seed": None, "mismatch_seed": None}}
+        self.assertEqual(od.seed_comparison(ref, dict(ref)), ([], ["r/1"]))
+        self.assertEqual(od.seed_comparison(ref, {"r/0": dict(ref["r/0"])}), ([], []))
+        self.assertEqual(od.seed_comparison(ref, {"r/0": {}}), (["r/0"], ["r/0"]))
+        self.assertEqual(od.seed_comparison(ref, {"r/1": {}}), ([], ["r/1"]))
+
+    def test_each_list_keeps_the_batch_sample_order(self):
+        a, b, c = f"{SEED}/0", f"{SEED}/1", f"{SEED}/2"
+
+        def batch(order):
+            return self.batch([(i, dict(self.REF[i], process_seed=2) if i == a        # differing only
+                                else dict(self.REF[i], mismatch_seed=None) if i == b  # differing and missing
+                                else dict(self.REF[i])) for i in order])              # equal: neither list
+        for order in ([a, b, c], [c, b, a], [b, c, a]):
+            self.assertEqual(od.seed_comparison(self.REF, batch(order)),
+                             ([i for i in order if i != c], [i for i in order if i == b]))
+
+
 # ----------------------------------------------------------------- driver ----
 
 class Execute(unittest.TestCase):
@@ -387,6 +507,63 @@ class Execute(unittest.TestCase):
         self.assertEqual(rep["conditions"]["B1"]["stats"]["n_requested"], 100)   # N not inflated
         self.assertEqual(rep["outcome"], "VERDICTS_ISSUED")
 
+    def test_latest_attempt_is_the_resolvers_newest_attempt_of_a_step(self):
+        """`latest_attempt` judges a step's newest ledger entry exactly as
+        `resolve_steps` judges it (verdict, samples, provenance; with and
+        without the DUT opt-in) in one evaluation, whatever else the ledger holds."""
+        fleet = FakeFleet(self.tmp.name)
+        fleet.fail_calls = {3}                                   # B1 is retried: two attempts
+        run_plan(fleet, self.tmp.name)
+        led = od.load_ledger("t", Path(self.tmp.name))
+        self.assertEqual([len(v) for v in led.values()], [1, 1, 2, 1, 1, 1])
+
+        def counting(fn, seen):
+            def count(*a, **k):
+                seen.append(1)
+                return fn(*a, **k)
+            return count
+
+        for with_dut in (False, True):
+            resolved = od.resolve_steps(PLAN, led, Path(self.tmp.name), with_dut_sha256=with_dut)
+            for name in led:
+                evals = []
+                with mock.patch.object(od, "evaluate_attempt", counting(od.evaluate_attempt, evals)):
+                    last = od.latest_attempt(PLAN, led, name, Path(self.tmp.name), with_dut_sha256=with_dut)
+                self.assertEqual(last, resolved[name]["attempts"][-1], name)
+                self.assertEqual(len(evals), 1)
+
+    def test_the_read_after_a_submission_judges_only_that_attempt(self):
+        """After a submission the driver reads the ledger afresh but judges only
+        the attempt it just submitted, to log it and to leave the retry loop; the
+        per-step and final reports still resolve the whole ledger. Counted over
+        the six accepted-at-first-attempt steps with the report replay: 20 ledger
+        loads, 54 attempt evaluations and 54 raw response reads, where the driver
+        that resolved every step after each submission took 69."""
+        loads, evals, reads = [], [], []
+        read_text = Path.read_text
+
+        def counting_read(self, *a, **k):
+            if self.name.endswith(".klt.json"):
+                reads.append(self.name)
+            return read_text(self, *a, **k)
+
+        def counting(fn, seen):
+            def count(*a, **k):
+                seen.append(1)
+                return fn(*a, **k)
+            return count
+
+        with mock.patch.object(od, "load_ledger", counting(od.load_ledger, loads)), \
+                mock.patch.object(od, "evaluate_attempt", counting(od.evaluate_attempt, evals)), \
+                mock.patch.object(Path, "read_text", counting_read):
+            fleet = FakeFleet(self.tmp.name, drift_fn=lambda i, T, V: 5e-5 * math.sin(i) * (T / 100 + (V - 1.8)))
+            rep = run_plan(fleet, self.tmp.name)
+            again = od.drift_report(PLAN, od.load_ledger("t", Path(self.tmp.name)), Path(self.tmp.name))
+        self.assertEqual(rep["outcome"], "VERDICTS_ISSUED")
+        self.assertEqual([s for _, s, _ in fleet.calls], ["B0_ref", "P0_replay", "B1", "B2", "B3", "B4"])
+        self.assertEqual(json.dumps(rep, sort_keys=True), json.dumps(again, sort_keys=True))
+        self.assertEqual((len(loads), len(evals), len(reads)), (20, 54, 54))
+
     def test_orphan_request_counts_against_the_cap(self):
         rec = Path(self.tmp.name)
         (rec / "20261011-000000-offset-t-B0_ref-aaaaaa.request.json").write_text("{}")     # interrupted, no summary
@@ -441,6 +618,38 @@ class Execute(unittest.TestCase):
         self.assertIn("echoed_seeds_equal", rep["pairing_evidence"]["failed_items"])
         self.assertEqual([s for _, s, _ in fleet.calls], ["B0_ref", "P0_replay", "B1"])   # stopped at once
 
+    def test_seed_not_echoed_is_capability_gap_without_verdict(self):
+        fleet = FakeFleet(self.tmp.name)
+
+        def silence(payload, req, n):
+            if (req["corners"]["temperature_c"][0], req["corners"]["supply_v"]["vdd"][0]) == (125.0, 1.62):
+                for c in payload["corners"][3:]:
+                    c["monte_carlo"].pop("mismatch_seed")
+            return payload
+        fleet.mutators.append(silence)
+        rep = run_plan(fleet, self.tmp.name)
+        self.assertEqual(rep["outcome"], "CAPABILITY_GAP_NO_VERDICT")
+        self.assertIsNone(rep["verdicts"])
+        self.assertEqual(rep["pairing_evidence"]["items"]["echoed_seeds_equal"]["detail"],
+                         {"B3": {"differing_ids": IDS[3:], "ids_without_echoed_seed": IDS[3:]}})
+        self.assertEqual([s for _, s, _ in fleet.calls], ["B0_ref", "P0_replay", "B1", "B2", "B3"])   # stopped at once
+
+    def test_report_seed_lists_are_the_shared_comparisons(self):
+        """The two lists `echoed_seeds_equal` names per condition are what the
+        one shared comparison (issue #589) returns for REF and that batch."""
+        fleet = FakeFleet(self.tmp.name)
+        run_plan(fleet, self.tmp.name)
+        res = od.resolve_steps(PLAN, od.load_ledger("t", Path(self.tmp.name)), Path(self.tmp.name))
+        stub = mock.Mock(return_value=(["x/1"], ["x/2"]))
+        with mock.patch.object(od, "seed_comparison", stub):
+            item = od.pairing_evidence(PLAN, res)["items"]["echoed_seeds_equal"]
+        self.assertEqual((item["ok"], item["detail"]),
+                         (False, {n: {"differing_ids": ["x/1"], "ids_without_echoed_seed": ["x/2"]}
+                                  for n in ("B1", "B2", "B3", "B4")}))
+        ref = res["B0_ref"]["accepted"]["samples"]
+        self.assertEqual(stub.call_args_list,
+                         [mock.call(ref, res[n]["accepted"]["samples"]) for n in ("B1", "B2", "B3", "B4")])
+
     def test_replay_probe_mismatch_stops_before_condition_batches(self):
         fleet = FakeFleet(self.tmp.name)
 
@@ -491,9 +700,12 @@ class Execute(unittest.TestCase):
         plan = copy.deepcopy(PLAN)
         plan["budget"]["max_requests"] = 2
         fleet = FakeFleet(self.tmp.name)
+        lines = []
         od.execute(plan, "t", Path(self.tmp.name) / "d", {"sha256": "x"}, None, submit=fleet,
-                   records=Path(self.tmp.name), log=lambda *_: None)
+                   records=Path(self.tmp.name), log=lines.append)
         self.assertEqual(len(fleet.calls), 2)
+        self.assertEqual([l for l in lines if l.startswith("STOP ")],
+                         [f"STOP {s}: request budget 2 exhausted" for s in ("B1", "B2", "B3", "B4")])
 
 
 if __name__ == "__main__":

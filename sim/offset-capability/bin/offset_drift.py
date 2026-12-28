@@ -61,6 +61,7 @@ import dut_identity  # noqa: E402
 from spice_harness import allocate_record_id, write_new  # noqa: E402
 
 PLAN_PATH = RECORDS / "offset-drift-plan-196.json"
+SEED_KEYS = ("seed", "process_seed", "mismatch_seed")
 SAMPLE_REPLAY_TOL_V = op.CONTROL_TOL_V   # 40 uV, plan: pairing_evidence
 # Pairing-evidence items that can only be evaluated on a measured condition.
 CONDITION_DEPENDENT_ITEMS = frozenset({"echoed_seeds_equal", "statistical_sanity_gate"})
@@ -147,6 +148,16 @@ def provenance(payload: dict) -> dict:
             "models_lib_sha256": env.get("models_lib_sha256"), "netlist_sha256": env.get("netlist_sha256")}
 
 
+def closure_dut_sha256(payload) -> str | None:
+    """The DUT hash a report's ``netlist_closure`` names for the snapshot file,
+    or None when it names none."""
+    env = payload.get("environment") if isinstance(payload, dict) else None
+    for item in (env or {}).get("netlist_closure") or []:
+        if isinstance(item, dict) and Path(str(item.get("path", ""))).name == dut_identity.SNAPSHOT_NAME:
+            return item.get("sha256")
+    return None
+
+
 # ------------------------------------------------------------- the ledger ----
 
 LEDGER_STEPS = frozenset({"B0_ref", "P0_replay", "B1", "B2", "B3", "B4"})
@@ -187,9 +198,13 @@ def load_ledger(label: str, records: Path | None = None, steps: frozenset = LEDG
     return led
 
 
-def evaluate_attempt(meta: dict, step: dict, cond: dict, records: Path | None = None) -> dict:
+def evaluate_attempt(meta: dict, step: dict, cond: dict, records: Path | None = None,
+                     with_dut_sha256: bool = False) -> dict:
     """Re-read an attempt's raw klt report and judge it. Pure function of the
-    committed records, so execution and `report` agree."""
+    committed records, so execution and `report` agree. `with_dut_sha256` adds
+    to the provenance of an attempt with recovered samples the DUT hash its
+    report's netlist closure names: a driver that pins the DUT opts in, and
+    the response is still read once."""
     records = Path(records) if records else RECORDS
     path = records / f"{meta['record_id']}.klt.json"
     payload = None
@@ -203,23 +218,55 @@ def evaluate_attempt(meta: dict, step: dict, cond: dict, records: Path | None = 
                 "problems": [f"no usable klt report (exit {meta.get('exit_code')}; "
                              f"{(meta.get('stderr') or '').strip()[-200:]})"], "samples": {}, "provenance": {}}
     probs, by_id = validate_response(payload, step, cond)
+    prov = provenance(payload)
+    if with_dut_sha256 and by_id:
+        prov["dut_sha256"] = closure_dut_sha256(payload)
     return {"record_id": meta["record_id"], "attempt": meta["drift"]["attempt"], "accepted": not probs,
-            "problems": probs, "samples": by_id, "provenance": provenance(payload)}
+            "problems": probs, "samples": by_id, "provenance": prov}
 
 
-def resolve_steps(plan: dict, led: dict, records: Path | None = None) -> dict:
+def resolve_steps(plan: dict, led: dict, records: Path | None = None, with_dut_sha256: bool = False) -> dict:
     """step -> {"attempts": [evaluated...], "accepted": evaluated|None, "status"}."""
     steps = step_table(plan)
     out = {}
     for name, step in steps.items():
         cond = plan["conditions"][step["condition"]]
-        ev = [evaluate_attempt(m, step, cond, records) for m in led.get(name, [])]
+        ev = [evaluate_attempt(m, step, cond, records, with_dut_sha256) for m in led.get(name, [])]
         acc = next((e for e in ev if e["accepted"]), None)
         cap = plan["budget"]["max_attempts_probe" if step["kind"] == "probe" else "max_attempts_per_logical_batch"]
         status = ("ACCEPTED" if acc else "FAILED_BATCH" if len(ev) >= cap else
                   "PENDING" if not ev else "RETRYING")
         out[name] = {"attempts": ev, "accepted": acc, "status": status}
     return out
+
+
+def latest_attempt(plan: dict, led: dict, name: str, records: Path | None = None,
+                   with_dut_sha256: bool = False) -> dict:
+    """The newest attempt of step `name`, judged exactly as `resolve_steps`
+    judges it: the last entry of the step's ledger (ordered by record id)
+    through the same evaluator, condition and DUT provenance option, i.e.
+    `resolve_steps(plan, led, records, with_dut_sha256)[name]["attempts"][-1]`
+    without evaluating the attempts of every other step. For a caller that
+    has just read the ledger to learn how one submission fared; a submission
+    decision, a gate or a report still resolves the whole ledger."""
+    step = step_table(plan)[name]
+    return evaluate_attempt(led.get(name, [])[-1], step, plan["conditions"][step["condition"]], records, with_dut_sha256)
+
+
+def seed_comparison(ref_samples: dict, samples: dict) -> tuple[list[str], list[str]]:
+    """One batch's echoed seeds against the accepted reference's:
+    (differing_ids, ids_without_echoed_seed), each in the batch's own sample
+    order. An ID differs when it is in both batches and any of SEED_KEYS is
+    not equal; an ID is without an echoed seed when its random or mismatch
+    seed is None (a missing process seed alone is not). Only an ID REF
+    holds too can differ; the echoed-seed check covers every ID of the
+    batch. The one comparison behind the original report's
+    ``echoed_seeds_equal`` and the continuation's condition evidence, so a
+    correction to the fields or the missing-value rule lands in both."""
+    differing = [i for i, s in samples.items()
+                 if i in ref_samples and any(s.get(k) != ref_samples[i].get(k) for k in SEED_KEYS)]
+    missing = [i for i, s in samples.items() if s.get("seed") is None or s.get("mismatch_seed") is None]
+    return differing, missing
 
 
 def pairing_evidence(plan: dict, res: dict) -> dict:
@@ -240,12 +287,7 @@ def pairing_evidence(plan: dict, res: dict) -> dict:
     else:
         seed_bad = {}
         for n in accepted_conds:
-            acc = res[n]["accepted"]
-            bad = [i for i, s in acc["samples"].items()
-                   if i in ref["samples"] and any(s.get(k) != ref["samples"][i].get(k)
-                                                  for k in ("seed", "process_seed", "mismatch_seed"))]
-            missing = [i for i, s in acc["samples"].items()
-                       if s.get("seed") is None or s.get("mismatch_seed") is None]
+            bad, missing = seed_comparison(ref["samples"], res[n]["accepted"]["samples"])
             if bad or missing:
                 seed_bad[n] = {"differing_ids": bad, "ids_without_echoed_seed": missing}
         items["echoed_seeds_equal"] = {"ok": (not seed_bad) if accepted_conds else None,
@@ -365,14 +407,15 @@ def default_submit(req: dict, label: str, backend: str | None, extra: dict) -> N
     op.run_one(req, label, backend, mc=req["monte_carlo"], extra=extra)
 
 
-def budget_ok(plan: dict, led: dict, step: dict) -> tuple[bool, str]:
+def budget_stop(plan: dict, led: dict, step: dict) -> tuple[str, str]:
+    """(stop token, why); both empty when the request may proceed."""
     total = sum(len(v) for v in led.values())
     cap = plan["budget"]["max_attempts_probe" if step["kind"] == "probe" else "max_attempts_per_logical_batch"]
     if total >= plan["budget"]["max_requests"]:
-        return False, f"request budget {plan['budget']['max_requests']} exhausted"
+        return "request_budget", f"request budget {plan['budget']['max_requests']} exhausted"
     if len(led.get(step["step"], [])) >= cap:
-        return False, f"{step['step']}: {cap} attempts used"
-    return True, ""
+        return "attempt_cap", f"{step['step']}: {cap} attempts used"
+    return "", ""
 
 
 def execute(plan: dict, label: str, snap_dir: Path, dut: dict, backend: str | None = None,
@@ -391,8 +434,8 @@ def execute(plan: dict, label: str, snap_dir: Path, dut: dict, backend: str | No
             res = resolve_steps(plan, led, records)
             if res[name]["accepted"]:
                 break
-            ok, why = budget_ok(plan, led, step)
-            if not ok:
+            token, why = budget_stop(plan, led, step)
+            if token:
                 log(f"STOP {name}: {why}")
                 break
             attempt = len(led.get(name, [])) + 1
@@ -404,8 +447,7 @@ def execute(plan: dict, label: str, snap_dir: Path, dut: dict, backend: str | No
                                           "condition": step["condition"], "plan": PLAN_PATH.name}}
             submit(req, f"{label}-{name}" + ("" if attempt == 1 else f"-r{attempt}"), backend, extra)
             led = load_ledger(label, records)
-            res = resolve_steps(plan, led, records)
-            last = res[name]["attempts"][-1]
+            last = latest_attempt(plan, led, name, records)
             log(json.dumps({"step": name, "attempt": attempt, "accepted": last["accepted"],
                             "problems": last["problems"][:3], "job_id": last["provenance"].get("job_id")}))
             if last["accepted"]:

@@ -1,0 +1,50 @@
+STOP B2: B2: 2 attempts used
+B3 attempt 1: no fleet headroom (8 instance(s) running, admission 'admitted'; 128 vCPU in use + 128 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (8 instance(s) running, admission 'admitted'; 128 vCPU in use + 96 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (8 instance(s) running, admission 'admitted'; 128 vCPU in use + 128 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (8 instance(s) running, admission 'admitted'; 128 vCPU in use + 96 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (8 instance(s) running, admission 'admitted'; 128 vCPU in use + 96 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (7 instance(s) running, admission 'admitted'; 112 vCPU in use + 288 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (7 instance(s) running, admission 'admitted'; 112 vCPU in use + 160 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (7 instance(s) running, admission 'admitted'; 112 vCPU in use + 192 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (6 instance(s) running, admission 'admitted'; 96 vCPU in use + 160 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (6 instance(s) running, admission 'admitted'; 96 vCPU in use + 160 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (5 instance(s) running, admission 'admitted'; 80 vCPU in use + 448 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (4 instance(s) running, admission 'admitted'; 64 vCPU in use + 192 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (5 instance(s) running, admission 'admitted'; 80 vCPU in use + 160 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (6 instance(s) running, admission 'admitted'; 96 vCPU in use + 160 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (6 instance(s) running, admission 'admitted'; 96 vCPU in use + 288 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (6 instance(s) running, admission 'admitted'; 96 vCPU in use + 160 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (6 instance(s) running, admission 'admitted'; 96 vCPU in use + 192 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (5 instance(s) running, admission 'admitted'; 80 vCPU in use + 192 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (6 instance(s) running, admission 'admitted'; 96 vCPU in use + 224 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (7 instance(s) running, admission 'admitted'; 112 vCPU in use + 320 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (8 instance(s) running, admission 'admitted'; 128 vCPU in use + 224 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (7 instance(s) running, admission 'admitted'; 112 vCPU in use + 128 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+B3 attempt 1: no fleet headroom (6 instance(s) running, admission 'admitted'; 96 vCPU in use + 384 reserved of a 224 budget: no room for one more 16-vCPU instance); re-checking in 15s
+STOP B3 attempt 1: no fleet headroom within 900s (7 instance(s) running, admission 'admitted'; 112 vCPU in use + 192 reserved of a 224 budget: no room for one more 16-vCPU instance)
+wrote 20261226-040054-drift-drift196c-e72ee1.drift.json
+{
+  "outcome": "HEADROOM_UNAVAILABLE",
+  "verdicts": null,
+  "conditions_not_measured": [
+    "B2",
+    "B3",
+    "B4"
+  ],
+  "failed_pairing_items": [],
+  "required_provenance": {
+    "runner_klt_version": "0.10.0",
+    "engine_version": "47",
+    "models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+    "netlist_sha256": "0bafe511031853990cbaefa9cb8267ad474be76315b07e7e8dc4f7817ec0d41d",
+    "dut_sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+  },
+  "accounting": {
+    "requests_submitted": 3,
+    "sample_runs": 201,
+    "capacity_refusals": 2,
+    "orphan_requests": 0
+  },
+  "stop_reason": "headroom"
+}
