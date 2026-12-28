@@ -132,7 +132,7 @@ only path in issue #278.
 
 ```bash
 python3 sim/opamp-characterization/bin/pvt_sweep.py --check-env   # tool/PDK/backend report, no simulation
-python3 sim/opamp-characterization/bin/pvt_sweep.py --corners ss --temps -40,125 --analyses ac
+python3 sim/opamp-characterization/bin/pvt_sweep.py --corners ss --temps=-40,125 --analyses ac
 ```
 
 ### `klt sim` execution of ac / tran_sr / dc_swing, selectable netlist (issues #77, #278)

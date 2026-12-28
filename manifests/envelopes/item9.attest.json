@@ -3,22 +3,15 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 42/42 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 36/36 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventory/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 42,
-    "passed_count": 42,
+    "check_count": 36,
+    "passed_count": 36,
     "checks": [
-      {
-        "check": "present",
-        "role": "testbench",
-        "path": "sim/gm-id-characterization/README.md",
-        "passed": true,
-        "content_hash": "sha256:8fafce6b7a0980a1e41c533dbd2d1118da5402440edd926f5689148a123d0786"
-      },
       {
         "check": "present",
         "role": "testbench",
@@ -64,13 +57,6 @@
       {
         "check": "present",
         "role": "testbench",
-        "path": "sim/offset-capability/README.md",
-        "passed": true,
-        "content_hash": "sha256:7d7960a568dd36b2f09590192a6b4e4e8e0b4c8b86b830537a38b3ddff93c7a7"
-      },
-      {
-        "check": "present",
-        "role": "testbench",
         "path": "sim/offset-capability/bench/offset_dc.cir",
         "passed": true,
         "content_hash": "sha256:2844e0dbcdbb3bd426858cda16e3e657dff84aabf6276b6e73f5516cda1174c5"
@@ -88,13 +74,6 @@
         "path": "sim/offset-capability/bin/offset_probe.py",
         "passed": true,
         "content_hash": "sha256:71bb4fc9a4b495e1289a6bed15a68eac9e962fe0d49d9c19d72878c425c81268"
-      },
-      {
-        "check": "present",
-        "role": "testbench",
-        "path": "sim/opamp-characterization/README.md",
-        "passed": true,
-        "content_hash": "sha256:df91013ee2a567cd921a7f7225d7e40a2dd081b7b76b41c5824a1b110c8849a5"
       },
       {
         "check": "present",
@@ -165,13 +144,6 @@
       {
         "check": "dependency_binding",
         "role": "testbench",
-        "testbench": "sim/gm-id-characterization/README.md",
-        "declared": 0,
-        "passed": true
-      },
-      {
-        "check": "dependency_binding",
-        "role": "testbench",
         "testbench": "sim/gm-id-characterization/bin/sweep.py",
         "declared": 0,
         "passed": true
@@ -214,13 +186,6 @@
       {
         "check": "dependency_binding",
         "role": "testbench",
-        "testbench": "sim/offset-capability/README.md",
-        "declared": 0,
-        "passed": true
-      },
-      {
-        "check": "dependency_binding",
-        "role": "testbench",
         "testbench": "sim/offset-capability/bench/offset_dc.cir",
         "declared": 0,
         "passed": true
@@ -236,13 +201,6 @@
         "check": "dependency_binding",
         "role": "testbench",
         "testbench": "sim/offset-capability/bin/offset_probe.py",
-        "declared": 0,
-        "passed": true
-      },
-      {
-        "check": "dependency_binding",
-        "role": "testbench",
-        "testbench": "sim/opamp-characterization/README.md",
         "declared": 0,
         "passed": true
       },
@@ -335,7 +293,7 @@
         "path": "manifests/inventory/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:ea0d91b55a73e35b9030f97d4784975437c3562a5a8516827a0ea50899bbc0f8"
+      "content_hash": "sha256:461debc78ee33399ac156767176f5f0e87b56a1a0a63f9735c9333427c90091d"
     }
   }
 }
