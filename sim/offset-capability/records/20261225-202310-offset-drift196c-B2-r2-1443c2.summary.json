@@ -1,0 +1,60 @@
+{
+  "record_id": "20261225-202310-offset-drift196c-B2-r2-1443c2",
+  "bench": "offset",
+  "dut": {
+    "source_path": "design/netlist/opamp_core.spice",
+    "snapshot_path": "sim/offset-capability/records/dut-drift196//opamp_core.spice",
+    "sha256": "sha256:e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+  },
+  "headroom": {
+    "source": "infra/aws/batch-fleet-provision.sh status --json; admission --image-profile sim --instances 1",
+    "profile": "batch-runner-submit",
+    "problems": [],
+    "observed_at": "2026-12-25T20:23:06Z",
+    "instance_count": 7,
+    "instance_cap": 50,
+    "vcpus_in_use": 112,
+    "vcpus_reserved": 256,
+    "vcpu_budget": 224,
+    "admission_status": "admitted",
+    "admission_reason": null,
+    "admission_observed_at": "2026-12-25T20:23:10Z",
+    "admission_instance_types": [
+      "c7i.4xlarge",
+      "c7i.8xlarge",
+      "c6i.4xlarge",
+      "c6i.8xlarge",
+      "m7i.4xlarge",
+      "m6i.4xlarge"
+    ]
+  },
+  "drift": {
+    "label": "drift196c",
+    "step": "B2",
+    "attempt": 2,
+    "condition": "C2",
+    "plan": "offset-drift-plan-196-amendment.json",
+    "reference_label": "drift196",
+    "reference_record_id": "20261011-223043-offset-drift196-B0_ref-r3-92ab00",
+    "version_acceptance": "offset-drift-version-acceptance-196.json"
+  },
+  "command": [
+    "uvx",
+    "--from",
+    "klayout-tools==0.7.0",
+    "klt",
+    "sim",
+    "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-196/sim/offset-capability/records/20261225-202310-offset-drift196c-B2-r2-1443c2.request.json",
+    "-o",
+    "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-196/sim/offset-capability/records/20261225-202310-offset-drift196c-B2-r2-1443c2-artifacts",
+    "--backend",
+    "batch",
+    "--format",
+    "json"
+  ],
+  "exit_code": 1,
+  "stderr": "{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"sim\",\n    \"message\": \"batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 128 vCPU already running + 192 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 32 vCPU of it under 1 durable request(s) of finished job(s) \\u2014 diagnostic only, still counted (2am#10251) + 128 vCPU held by 4 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -96 vCPU left (floor 2) \\u2014 the spot quota is shared with ci-spot (batch-fleet.md \\u00a7vCPU budget)\"\n  }\n}\n",
+  "env_KLT_SIM_BACKEND": "batch",
+  "client_klt_version": "klt 0.7.0",
+  "git_sha": "6b1540efe1e559d1231291ad83d864e2cb4b5466"
+}

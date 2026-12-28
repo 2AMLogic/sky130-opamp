@@ -256,3 +256,45 @@ KLT_CMD='uvx --from klayout-tools==0.7.0 klt' python3 sim/offset-capability/bin/
 Before every submission the driver reads the fleet's headroom (`$KLT_BATCH_PROVISION_SCRIPT status --json` and
 `admission --image-profile sim --instances 1`, both `--profile batch-runner-submit`, read-only) and submits
 nothing without an admitting answer; a refused or interrupted submission consumes one attempt.
+
+### B2–B4 under the accepted version change (#196, 2026-12-25)
+
+On 2026-12-25 the operator accepted the exact PE1 replay on klt 0.10.0 and ngspice 47 and let the campaign continue within
+8 requests and 602 sample runs. The ruling is transcribed in
+[`records/offset-drift-version-acceptance-196.json`](records/offset-drift-version-acceptance-196.json), committed before any
+submission and checked by the driver. Under it `bin/offset_drift_continue.py` accepts the recorded PE1 without resubmitting, still
+checks the original REF/P0/B1 records against runner 0.5.0 / ngspice 46, and accepts B2–B4 jobs only at runner 0.10.0 / ngspice 47
+with the pinned models library, bench and DUT hashes (any other or missing value stops the campaign and withholds that
+condition's verdict); without the record the amendment's pins apply and the recorded PE1 still stops it. Result:
+[`records/offset-drift-continuation-196-20261225.md`](records/offset-drift-continuation-196-20261225.md), machine-readable
+[`records/20261225-214523-drift-drift196c-7076d2.drift.json`](records/20261225-214523-drift-drift196c-7076d2.drift.json)
+(outcome `HEADROOM_UNAVAILABLE`, exit 1).
+
+**No condition was measured.** B2's two requests (20:22–20:23Z) passed the headroom check of the time (7 instances running,
+`admission` = `admitted`) and were both refused before launch by the fleet's shared vCPU budget (112 vCPU in use with 480 and
+256 reserved against 224); by the campaign's accounting each refusal consumed one of B2's two attempts, so B2 is `FAILED_BATCH`
+and stays `NOT_MEASURED`. The headroom rule now also requires vCPU room for one more 16-vCPU instance (in use plus reserved
+against the budget); from 20:27Z to 21:45Z five resumable 900 s waits never found room (64–144 vCPU in use, 128–1344 reserved),
+so **B3 and B4 were not submitted** and stay `NOT_MEASURED`. Used: 3 of 8 requests and 201 of 602 sample runs; 5 requests and 401
+sample runs remain for B3 and B4. Measuring B2 needs a ruling that grants it up to two more requests. B1 keeps its conditional
+FAIL_SCREEN (1.006 mV, CI [0.883, 1.169] mV); the 0.275 mV allocation stays proposed; no drift verdict is issued.
+
+### B3 and B4 after PR #578 (#196, 2026-12-26): capacity stop, nothing submitted
+
+The active scope after PR #578 was to resume ledger `drift196c` for B3 and B4 only, under the committed decision records and the committed driver: no
+new ruling, decision record or driver change. Result:
+[`records/offset-drift-continuation-196-20261226.md`](records/offset-drift-continuation-196-20261226.md), machine-readable
+[`records/20261226-044810-drift-drift196c-1b88e0.drift.json`](records/20261226-044810-drift-drift196c-1b88e0.drift.json)
+(outcome `HEADROOM_UNAVAILABLE`, exit 1).
+
+**No condition was measured.** From 03:45Z to 04:48Z the driver ran four resumable invocations lasting 911, 943, 918 and 937 s. The configured
+900 s threshold is checked after an unsuccessful observation. The logs give no separate polling durations. All 92 observations failed the
+driver's aggregate vCPU check. The fleet reported 2–8 instances running, 32–128 vCPU in use and 96–1600 vCPU reserved against a 224-vCPU budget.
+The driver needed at most 208 vCPU in use plus reserved to allow one more instance. The count was below eight in 86 of the 92 reads,
+and `admission` answered `admitted` every time. The driver's aggregate included waiting reservations reported by `status`. The December 25
+B2 retry refusal excluded other waiting launches from its calculation. Launch acceptance at any of the December 26 observations is unverified.
+
+PE1 and B2 were not resubmitted and no B3 or B4 request was written. At the end of these stretches the ledger still showed 3 of 8 requests and
+201 of 602 sample runs (5 requests and 401 sample runs available). The four stop records are byte-identical to those of December 25, and B2, B3
+and B4 stay `NOT_MEASURED` in the December 26 result. B1 keeps its conditional FAIL_SCREEN (1.006 mV, CI [0.883, 1.169] mV) and the 0.275 mV
+allocation stays proposed. B3 and B4 can resume under the existing ruling when the driver's headroom check passes. B2 needs a ruling.
