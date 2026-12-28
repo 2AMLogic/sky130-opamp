@@ -758,7 +758,7 @@ class VersionAcceptance(unittest.TestCase):
                 "(PE1 is not resubmitted)"])
             with mock.patch.object(oc, "RECORDS", Path(t2)), \
                     mock.patch.object(oc.sh, "klt_version", lambda: "klt 0.7.0+gfc35718e4add"), \
-                    mock.patch.object(oc, "default_submit") as submit, \
+                    mock.patch.object(oc.op, "run_one") as submit, \
                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
                 self.assertEqual(oc.main(["run", "--backend", "batch"]), 1)
             submit.assert_not_called()                                  # nothing submitted, not even PE1
@@ -1264,7 +1264,7 @@ class Execute(unittest.TestCase):
         for o, want in (("VERDICTS_ISSUED", 0), ("VERDICTS_PARTIAL", 2), ("CAPABILITY_GAP_NO_VERDICT", 1),
                         ("NO_CONDITION_MEASURED", 1), ("HEADROOM_UNAVAILABLE", 1), ("INCOMPLETE", 1),
                         ("NOT_RUN", 1)):
-            self.assertEqual(oc.exit_code(o), want)
+            self.assertEqual(od.exit_code(o), want)
 
     def test_run_cli_refuses_a_foreign_client_before_any_submission(self):
         pre = self.tmp.name
@@ -1273,7 +1273,7 @@ class Execute(unittest.TestCase):
             with mock.patch.object(oc, "RECORDS", Path(pre)), \
                     mock.patch.object(oc, "load_acceptance", lambda path=None: None), \
                     mock.patch.object(oc.sh, "klt_version", lambda v=version: v), \
-                    mock.patch.object(oc, "default_submit") as submit, \
+                    mock.patch.object(oc.op, "run_one") as submit, \
                     mock.patch.object(oc, "fleet_headroom", headroom or oc.fleet_headroom), \
                     contextlib.redirect_stdout(io.StringIO()) as out, \
                     contextlib.redirect_stderr(io.StringIO()) as err:
