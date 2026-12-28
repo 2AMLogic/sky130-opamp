@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Fail a PR that edits, deletes or renames committed sim evidence.
 
-CLAUDE.md: "`sim/` results are append-only evidence". Guarded paths:
-  sim/*/records/   sim/*/corners/   sim/*/netlist-snapshots/
-  manifests/artifacts/*.manifest.json   manifests/artifacts/*.summary.md
+CLAUDE.md: "`sim/` results are append-only evidence". Guarded paths, as
+fnmatch globs (the trailing * matches any remainder, so a manifest named
+x.manifest.json.bak is guarded too):
+  sim/*/records/*   sim/*/corners/*   sim/*/netlist-snapshots/*
+  manifests/artifacts/*.manifest.json*   manifests/artifacts/*.summary.md*
 (README.md prose under sim/*/ is deliberately NOT guarded.)
 
 Only git status `A` (added) is permitted. M, D, T and R*/C* are violations;
@@ -35,13 +37,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-GUARDED = ("sim/*/records/", "sim/*/corners/", "sim/*/netlist-snapshots/", "manifests/artifacts/*.manifest.json",
-           "manifests/artifacts/*.summary.md")
+GUARDED = ("sim/*/records/*", "sim/*/corners/*", "sim/*/netlist-snapshots/*",
+           "manifests/artifacts/*.manifest.json*",
+           "manifests/artifacts/*.summary.md*")
 DEFAULT_ALLOWLIST = "sim/append-only-allowlist.txt"
 
 
 def is_guarded(path: str) -> bool:
-    return any(fnmatch.fnmatchcase(path, g + "*") for g in GUARDED)
+    return any(fnmatch.fnmatchcase(path, g) for g in GUARDED)
 
 
 def parse_allowlist(text: str) -> dict:

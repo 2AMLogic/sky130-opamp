@@ -646,7 +646,9 @@ class VersionAcceptance(unittest.TestCase):
         pre = preflight(self.tmp.name, ACC)
         again = oc.continuation_report(pre["plan"], CAMP, pre["reference"], LABEL, Path(self.tmp.name))
         self.assertEqual(json.dumps(rep, sort_keys=True), json.dumps(again, sort_keys=True))
-        self.assertEqual(oc.gate_stop(again), None)
+        led = od.load_ledger(LABEL, Path(self.tmp.name), frozenset(oc.STEPS))
+        res = od.resolve_steps(pre["plan"], led, Path(self.tmp.name), with_dut_sha256=True)
+        self.assertEqual(oc.gate_stop(oc.pairing_evidence(pre["plan"], res, pre["reference"], ORIG)), None)
 
     def test_b2_b4_job_at_any_other_version_stops_the_campaign(self):
         for runner, engine in (("0.10.9", "47"), ("0.5.0", "46"), ("0.10.0", "46"), ("0.10.0", "48"), ("0.10.0", "44.2")):
@@ -756,7 +758,7 @@ class VersionAcceptance(unittest.TestCase):
                 "(PE1 is not resubmitted)"])
             with mock.patch.object(oc, "RECORDS", Path(t2)), \
                     mock.patch.object(oc.sh, "klt_version", lambda: "klt 0.7.0+gfc35718e4add"), \
-                    mock.patch.object(oc, "default_submit") as submit, \
+                    mock.patch.object(oc.op, "run_one") as submit, \
                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
                 self.assertEqual(oc.main(["run", "--backend", "batch"]), 1)
             submit.assert_not_called()                                  # nothing submitted, not even PE1
@@ -889,9 +891,12 @@ class Execute(unittest.TestCase):
         the report replay: 17 ledger loads and 37 attempt evaluations, the
         read after a submission judging only the attempt just submitted,
         where a gate that re-read the ledger took 25 and 59 and a full
-        resolution after every submission 43."""
-        loads, evals = [], []
-        load, evaluate = od.load_ledger, od.evaluate_attempt
+        resolution after every submission 43. The gate judges the pairing
+        evidence alone: one full report is built for the run and one for the
+        replay, classifying the four attempts each, where a gate that built
+        the report took 9 and 20."""
+        loads, evals, reports, kinds = [], [], [], []
+        load, evaluate, build, classify = od.load_ledger, od.evaluate_attempt, oc._report_from, oc.failure_kind
 
         def counting(fn, seen):
             def count(*a, **k):
@@ -900,7 +905,9 @@ class Execute(unittest.TestCase):
             return count
 
         with mock.patch.object(od, "load_ledger", counting(load, loads)), \
-                mock.patch.object(od, "evaluate_attempt", counting(evaluate, evals)):
+                mock.patch.object(od, "evaluate_attempt", counting(evaluate, evals)), \
+                mock.patch.object(oc, "_report_from", counting(build, reports)), \
+                mock.patch.object(oc, "failure_kind", counting(classify, kinds)):
             fleet = self.fleet(drift_fn=lambda i, T, V: 5e-5 * math.sin(i) * (T / 100 + (V - 1.8)))
             rep = run_plan(fleet, self.tmp.name)
             pre = preflight(self.tmp.name)
@@ -909,6 +916,7 @@ class Execute(unittest.TestCase):
         self.assertEqual(rep["outcome"], "VERDICTS_ISSUED")
         self.assertEqual(json.dumps(rep, sort_keys=True), json.dumps(again, sort_keys=True))
         self.assertEqual((len(loads), len(evals)), (17, 37))
+        self.assertEqual((len(reports), len(kinds)), (2, 8))
 
     def test_each_response_is_read_once_per_resolution(self):
         """The continuation's DUT hash comes from the response the shared
@@ -1256,7 +1264,7 @@ class Execute(unittest.TestCase):
         for o, want in (("VERDICTS_ISSUED", 0), ("VERDICTS_PARTIAL", 2), ("CAPABILITY_GAP_NO_VERDICT", 1),
                         ("NO_CONDITION_MEASURED", 1), ("HEADROOM_UNAVAILABLE", 1), ("INCOMPLETE", 1),
                         ("NOT_RUN", 1)):
-            self.assertEqual(oc.exit_code(o), want)
+            self.assertEqual(od.exit_code(o), want)
 
     def test_run_cli_refuses_a_foreign_client_before_any_submission(self):
         pre = self.tmp.name
@@ -1265,7 +1273,7 @@ class Execute(unittest.TestCase):
             with mock.patch.object(oc, "RECORDS", Path(pre)), \
                     mock.patch.object(oc, "load_acceptance", lambda path=None: None), \
                     mock.patch.object(oc.sh, "klt_version", lambda v=version: v), \
-                    mock.patch.object(oc, "default_submit") as submit, \
+                    mock.patch.object(oc.op, "run_one") as submit, \
                     mock.patch.object(oc, "fleet_headroom", headroom or oc.fleet_headroom), \
                     contextlib.redirect_stdout(io.StringIO()) as out, \
                     contextlib.redirect_stderr(io.StringIO()) as err:

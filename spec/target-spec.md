@@ -619,7 +619,10 @@ ratification** — DR-003 disposes each row's *status* only:
   case is 51.37 dB at FS / −40 °C / 1.62 V, 1.37 dB of nominal schematic
   AC margin; the target-window-centre worst case is 62.17 dB at
   SF / −40 °C / 1.62 V. Six mid-rail points miss the 60 dB stretch, which
-  stays a stretch. The nominal-device, pre-layout pass applies to the fleet
+  stays a stretch. The solver reported nonconvergence at 36 of 45 mid-rail
+  tuples and 37 of 45 window-centre tuples, including FS / −40 °C / 1.62 V
+  at both biases. DC homotopy recovered the operating point in every case.
+  The nominal-device, pre-layout pass applies to the fleet
   toolchain (open_pdks `f6eeac7d`, ngspice 47). Compliance on the shipped
   item 9 pins (open_pdks `c6d73a35`, ngspice 42) remains open under
   `item5_pinned_reproduction`. The mismatch-inclusive margin against 50 dB

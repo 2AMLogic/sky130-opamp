@@ -264,11 +264,11 @@ the 50 dB sensitivity band already covers the target window at every point.
   campaign and a documented statistical basis (T1 item 6). The completed
   seeded-mismatch and offset probe in
   [#52](https://github.com/2AMLogic/sky130-opamp/issues/52) establishes
-  prerequisites. Record the CMRR result or explicit operator acceptance of
-  the schematic-only floor measured on the fleet toolchain in
-  [#361](https://github.com/2AMLogic/sky130-opamp/issues/361) and its
-  ratification PR. Acceptance leaves compliance on the shipped item 9 pins
-  open under item 5 and mismatch evidence open under item 6.
+  prerequisites. On 2026-12-28, [rjwalters accepted the 50 dB schematic-only
+  floor](https://github.com/2AMLogic/sky130-opamp/pull/596#issuecomment-8159338431)
+  measured on the fleet toolchain. The effect of device mismatch remains
+  unknown. Compliance on the shipped item 9 pins stays open under item 5
+  and mismatch evidence stays open under item 6.
 - **Post-layout CMRR** is not measured. A layout does exist
   (`layout/opamp_core/`), but the committed device-only PEX comparison
   [`20261030-pex-opamp_core-device-only.pex.json`](../../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)

@@ -109,11 +109,11 @@
     },
     "9": {
       "file": "manifests/envelopes/item9.attest.json",
-      "content_hash": "sha256:d803909e8194bb072658a8d44cacabfd721c4f75d00c0deead96280e2854c932"
+      "content_hash": "sha256:400a445d163f54f44e1ae2d2738c6d5abc6f424a7edfe4425dcbdb64a263c54a"
     },
     "10": {
       "file": "manifests/envelopes/item10.attest.json",
-      "content_hash": "sha256:cfc5fb8cacde888ba148e5e5558edb248d5856c24ae559c35dc71c7459aff6a3"
+      "content_hash": "sha256:d6e9711e9081ce220d946eeb48b195aa055cff0c4fe73fac8bcbe97fcbbba848"
     },
     "11": [
       {
@@ -161,7 +161,7 @@
       },
       {
         "id": "input_referred_noise",
-        "gap": "DR-003 thermal-floor signoff remains open. The November schematic replay (open_pdks f6eeac7d, ngspice 47) gives 32.6665–32.6860 nV/√Hz thermal at TT / 1.80 V / 27 °C over 100 Hz–1 MHz, about 9% above target. All ten room-temperature and hot paired corners exceed 30 at every sampled in-band spot. Equivalence to the item 9 pin (c6d73a35, ngspice 42) is unverified. The nine-spot total minimum is diagnostic (DR-018, #274)."
+        "gap": "DR-003 thermal-floor signoff remains open. The November schematic replay (open_pdks f6eeac7d, ngspice 47) gives 32.6665\u201332.6860 nV/√Hz thermal at TT / 1.80 V / 27 °C over 100 Hz\u20131 MHz, about 9% above target. All ten room-temperature and hot paired corners exceed 30 at every sampled in-band spot. Equivalence to the item 9 pin (c6d73a35, ngspice 42) is unverified. The nine-spot total minimum is diagnostic (DR-018, #274)."
       },
       {
         "id": "psrr",

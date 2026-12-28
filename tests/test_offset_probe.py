@@ -359,6 +359,31 @@ class DutBinding(unittest.TestCase):
         with self.assertRaises(op.ProbeError):
             self.run_campaign(FakeKlt(self), label="c2", netlist=str(self.tmp / "missing.spice"))
 
+    def test_sizing_reproduction_dry_run_uses_a_fresh_snapshot(self):
+        experiment = REPO / "sim" / "offset-capability"
+        historical = self.rec / "dut-sizing144-m2p1"
+        shutil.copytree(experiment / "records" / historical.name, historical)
+        historical_plan = (historical / op.PLAN_NAME).read_bytes()
+        candidate = self.tmp / "opamp_core.m2p1.spice"
+        shutil.copyfile(experiment / "candidates" / candidate.name, candidate)
+        args = ["--base-seed", "20261085", "--corners", "tt", "--n-total", "100",
+                "--chunk", "100", "--netlist", str(candidate), "--dry-run"]
+
+        label = "sizing144-m2p1-repro-test"
+        with mock.patch.object(op, "run_klt") as klt, contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(op.ProbeError, "already exists"):
+                op.main(["campaign", "--label", "sizing144-m2p1", *args])
+            self.assertFalse(list(self.rec.glob("*.request.json")))
+            self.assertEqual(op.main(["campaign", "--label", label, *args]), 0)
+        klt.assert_not_called()
+
+        request_path, = self.rec.glob("*.request.json")
+        request = json.loads(request_path.read_text())
+        self.assertEqual(request["corners"]["process"], ["tt_mm"])
+        self.assertEqual(request["monte_carlo"], {"seed": 20261085, "n": 100, "vary": "mismatch"})
+        self.assertEqual(request["netlist"], f"dut-{label}/{op.RENDERED_BENCH}")
+        self.assertEqual((historical / op.PLAN_NAME).read_bytes(), historical_plan)
+
     def test_aggregation_rejects_mixed_hashes_naming_record(self):
         self.run_campaign(FakeKlt(self))
         self.live.write_text("* other design\n")

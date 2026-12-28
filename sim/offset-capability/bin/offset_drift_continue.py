@@ -84,13 +84,7 @@ REFERENCE_KEYS = {"B0_ref_accepted": "B0_ref", "P0_replay_accepted": "P0_replay"
 MAX_RUNNING_INSTANCES = 8          # amendment: fewer than eight instances running at submission time
 FLEET_PROFILE = "batch-runner-submit"
 HEADROOM_POLL_S = 15.0
-VERDICT_OUTCOMES = ("VERDICTS_ISSUED", "VERDICTS_PARTIAL")
 CAPACITY_MARKERS = ("already running", "no capacity", "capacity_refused", "inventory_unavailable", "exceeds")
-
-
-def exit_code(outcome: str) -> int:
-    """0 only for a complete run; 2 for a partial one; 1 for everything else."""
-    return {"VERDICTS_ISSUED": 0, "VERDICTS_PARTIAL": 2}.get(outcome, 1)
 
 
 def _sha(path: Path) -> str:
@@ -482,11 +476,15 @@ def acceptance_summary(ref: dict) -> dict | None:
             "limitation": acc["limitation"]}
 
 
-def _report_from(plan: dict, camp: dict, ref: dict, led: dict, res: dict, orig: dict) -> dict:
-    """Everything the continuation states, as a pure function of one ledger
-    read: the attempt metas ``led`` and their evaluated attempts ``res``. It
-    reads no records itself, so the pairing gate, the accepted-step check and
-    the budget check of an ``execute`` iteration judge the same attempts."""
+def pairing_evidence(plan: dict, res: dict, ref: dict, orig: dict) -> dict:
+    """The amendment's pairing evidence (1)-(4), judged over the resolved
+    attempts: PE1's replay, every accepted job's provenance and each
+    condition's echoed seeds and statistical sanity gate, aggregated into
+    ``items`` with ``failed_items`` and ``unevaluated_items`` named, as the
+    report states them; ``pe1``, ``conditions`` (each condition's statistics
+    and evidence) and ``measured`` are what the items were aggregated from.
+    Reads no records itself, so the submission gate and the report judge the
+    same attempts."""
     pe1 = pe1_evidence(plan, res, ref)
     prov = provenance_evidence(res, ref["continuation_pinned"])
     conds = condition_entries(plan, res, ref, orig)
@@ -501,8 +499,20 @@ def _report_from(plan: dict, camp: dict, ref: dict, led: dict, res: dict, orig: 
     items = {"pe1_replay": pe1, "provenance_pinned": prov,
              "echoed_seeds_equal": per_item("echoed_seeds_equal"),
              "statistical_sanity_gate": per_item("statistical_sanity_gate")}
-    failed = sorted(k for k, v in items.items() if v["ok"] is False)
-    unevaluated = sorted(k for k, v in items.items() if v["ok"] is None)
+    return {"pe1": pe1, "conditions": conds, "measured": measured, "items": items,
+            "failed_items": sorted(k for k, v in items.items() if v["ok"] is False),
+            "unevaluated_items": sorted(k for k, v in items.items() if v["ok"] is None)}
+
+
+def _report_from(plan: dict, camp: dict, ref: dict, led: dict, res: dict, orig: dict) -> dict:
+    """Everything the continuation states, as a pure function of one ledger
+    read: the attempt metas ``led`` and their evaluated attempts ``res``, whose
+    pairing evidence the submission gate judges. It reads no records itself,
+    so the pairing gate, the accepted-step check and the budget check of an
+    ``execute`` iteration judge the same attempts."""
+    pairing = pairing_evidence(plan, res, ref, orig)
+    pe1, conds, measured = pairing["pe1"], pairing["conditions"], pairing["measured"]
+    failed, unevaluated = pairing["failed_items"], pairing["unevaluated_items"]
     # Pairing evidence is judged per condition: a job that echoes another (or a
     # missing) provenance withholds its own condition's verdict and stops the
     # campaign; a condition already measured at the required provenance keeps its
@@ -551,11 +561,11 @@ def _report_from(plan: dict, camp: dict, ref: dict, led: dict, res: dict, orig: 
             "operator_ruling": camp["operator_ruling"], "g0": camp["g0"], "ceilings": camp["ceilings"],
             "version_acceptance": acceptance_summary(ref),
             "provenance_pins": {"reference_records": ref["pinned"], "continuation_jobs": ref["continuation_pinned"]},
-            "outcome": outcome, "exit_code": exit_code(outcome),
+            "outcome": outcome, "exit_code": od.exit_code(outcome),
             "conditions_measured": measured,
             "conditions_not_measured": [n for n in BATCHES if n not in measured],
             "step_status": steps_done, "pe1": pe1,
-            "pairing_evidence": {"items": items, "failed_items": failed, "unevaluated_items": unevaluated},
+            "pairing_evidence": {k: pairing[k] for k in ("items", "failed_items", "unevaluated_items")},
             "reference": {"label": ref["label"], "record_id": (ref["accepted"].get("B0_ref") or {}).get("record_id"),
                           "job_id": ((ref["accepted"].get("B0_ref") or {}).get("provenance") or {}).get("job_id"),
                           "n_requested": len(ref["ids"]), "sigma_mv": ref["ref_sigma_mv"]},
@@ -582,14 +592,16 @@ def continuation_report(plan: dict, camp: dict, ref: dict, label: str, records: 
     return _report_from(plan, camp, ref, led, od.resolve_steps(plan, led, records, with_dut_sha256=True), orig)
 
 
-def gate_stop(rep: dict) -> str | None:
-    """Why no further step may be submitted after the current one."""
-    if rep["pe1"]["ok"] is False:
-        return "provenance_pinned" if rep["pe1"].get("provenance_problems") else "pe1_replay"
-    if rep["pairing_evidence"]["items"]["provenance_pinned"]["ok"] is False:
+def gate_stop(pairing: dict) -> str | None:
+    """Why no further step may be submitted after the current one, judged on
+    the pairing evidence of the resolved attempts: PE1 first (a provenance
+    problem before a replay mismatch), then any accepted job's provenance,
+    then the first failed item."""
+    if pairing["pe1"]["ok"] is False:
+        return "provenance_pinned" if pairing["pe1"].get("provenance_problems") else "pe1_replay"
+    if pairing["items"]["provenance_pinned"]["ok"] is False:
         return "provenance_pinned"
-    failed = rep["pairing_evidence"]["failed_items"]
-    return failed[0] if failed else None
+    return pairing["failed_items"][0] if pairing["failed_items"] else None
 
 
 # ---------------------------------------------------------- report record --
@@ -758,16 +770,12 @@ def wait_for_headroom(headroom, wait_s: float, poll_s: float, sleep, clock, log,
 
 # ------------------------------------------------------------------ driver --
 
-def default_submit(req: dict, label: str, backend: str | None, extra: dict) -> None:
-    op.run_one(req, label, backend, mc=req["monte_carlo"], extra=extra)
-
-
 def dry_run(plan: dict, ref: dict) -> dict:
     """The four requests, built exactly as they would be submitted; nothing is written."""
     return {s["step"]: od.build_step_request(plan, s, ref["netlist"]) for s in plan["sequence"]}
 
 
-def execute(plan: dict, camp: dict, ref: dict, label: str, backend: str | None = None, submit=default_submit,
+def execute(plan: dict, camp: dict, ref: dict, label: str, backend: str | None = None, submit=od.default_submit,
             records: Path | None = None, log=lambda m: print(m, flush=True), headroom=None,
             headroom_wait_s: float | None = None, poll_s: float = HEADROOM_POLL_S, sleep=time.sleep,
             clock=time.monotonic, orig: dict | None = None) -> dict:
@@ -788,7 +796,7 @@ def execute(plan: dict, camp: dict, ref: dict, label: str, backend: str | None =
         while True:
             led = od.load_ledger(label, records, frozenset(STEPS))
             res = od.resolve_steps(plan, led, records, with_dut_sha256=True)
-            gate = gate_stop(_report_from(plan, camp, ref, led, res, orig))
+            gate = gate_stop(pairing_evidence(plan, res, ref, orig))
             if gate:
                 stop = (name, gate)
                 break
@@ -824,7 +832,7 @@ def execute(plan: dict, camp: dict, ref: dict, label: str, backend: str | None =
     if stop:
         rep["stopped_at"], rep["stop_reason"] = stop
         if stop[1] == "headroom":
-            rep.update(outcome="HEADROOM_UNAVAILABLE", exit_code=exit_code("HEADROOM_UNAVAILABLE"))
+            rep.update(outcome="HEADROOM_UNAVAILABLE", exit_code=od.exit_code("HEADROOM_UNAVAILABLE"))
     return rep
 
 
@@ -883,7 +891,7 @@ def main(argv=None) -> int:
                       "stop_reason": rep.get("stop_reason")}, indent=2))
     if getattr(a, "tables", False):
         print(render_tables(rep))
-    return exit_code(rep["outcome"])
+    return od.exit_code(rep["outcome"])
 
 
 if __name__ == "__main__":

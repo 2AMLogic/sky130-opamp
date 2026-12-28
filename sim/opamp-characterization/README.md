@@ -132,7 +132,7 @@ only path in issue #278.
 
 ```bash
 python3 sim/opamp-characterization/bin/pvt_sweep.py --check-env   # tool/PDK/backend report, no simulation
-python3 sim/opamp-characterization/bin/pvt_sweep.py --corners ss --temps -40,125 --analyses ac
+python3 sim/opamp-characterization/bin/pvt_sweep.py --corners ss --temps=-40,125 --analyses ac
 ```
 
 ### `klt sim` execution of ac / tran_sr / dc_swing, selectable netlist (issues #77, #278)
@@ -453,6 +453,11 @@ toolchain's engine and models under a newer runner, not the item 9 pin
 [`…-cmrr-window.klt.json`](../../manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json)
 (job `klt-sim-7875c16b43e0`).
 
+The record's top-level `pdk` block describes the submitting host. Its
+`matches_pin: true` refers to the local installation of `c6d73a35`.
+Both jobs report the executed open_pdks revision `f6eeac7d` in
+`worker_environment.pdk.stamp_text` with `stamp_scope: executed`.
+
 | CM point | Envelope minimum, 1 Hz and 1 kHz (tie) | CSV `Adm − Acm`, 1 Hz / 1 kHz | Units ≥ 50 dB | Units ≥ 60 dB (stretch) |
 |---|---|---|---|---|
 | 0.5·VDD | **51.3674 dB @ FS / −40 °C / 1.62 V** | 51.3675 / 51.3674 dB | 45 / 45 | 39 / 45 |
@@ -482,9 +487,10 @@ toolchain's engine and models under a newer runner, not the item 9 pin
 - **The row is graded, and its floor is nominal-device.** This is schematic
   (R+C typical, pre-layout) CMRR: the corner grid does not model mismatch,
   and post-layout CMRR is unmeasured. DR-008 was ratified on that basis (its
-  ratification PR, issue #361): no CMRR mismatch campaign has been run, the
-  mismatch-inclusive margin against 50 dB is unknown, and CMRR remains an
-  open T1 item 6 evidence gap.
+  ratification PR, issue #361). [The operator accepted the schematic-only
+  floor](https://github.com/2AMLogic/sky130-opamp/pull/596#issuecomment-8159338431)
+  on 2026-12-28. The mismatch-inclusive margin against 50 dB remains unknown
+  pending a CMRR mismatch campaign for T1 item 6.
 
 Getting the campaign onto the fleet took four attempts. The first was
 refused by the fleet's shared vCPU budget before any unit ran and is recorded

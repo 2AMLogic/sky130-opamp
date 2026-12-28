@@ -3,22 +3,15 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 42/42 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 40/40 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventory/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 42,
-    "passed_count": 42,
+    "check_count": 40,
+    "passed_count": 40,
     "checks": [
-      {
-        "check": "present",
-        "role": "testbench",
-        "path": "sim/gm-id-characterization/README.md",
-        "passed": true,
-        "content_hash": "sha256:8fafce6b7a0980a1e41c533dbd2d1118da5402440edd926f5689148a123d0786"
-      },
       {
         "check": "present",
         "role": "testbench",
@@ -64,13 +57,6 @@
       {
         "check": "present",
         "role": "testbench",
-        "path": "sim/offset-capability/README.md",
-        "passed": true,
-        "content_hash": "sha256:7d7960a568dd36b2f09590192a6b4e4e8e0b4c8b86b830537a38b3ddff93c7a7"
-      },
-      {
-        "check": "present",
-        "role": "testbench",
         "path": "sim/offset-capability/bench/offset_dc.cir",
         "passed": true,
         "content_hash": "sha256:2844e0dbcdbb3bd426858cda16e3e657dff84aabf6276b6e73f5516cda1174c5"
@@ -88,13 +74,6 @@
         "path": "sim/offset-capability/bin/offset_probe.py",
         "passed": true,
         "content_hash": "sha256:71bb4fc9a4b495e1289a6bed15a68eac9e962fe0d49d9c19d72878c425c81268"
-      },
-      {
-        "check": "present",
-        "role": "testbench",
-        "path": "sim/opamp-characterization/README.md",
-        "passed": true,
-        "content_hash": "sha256:62da07763f0ba9ffe7bde9d77f1f957e7094b12d32b025636eb0826fb52f55f4"
       },
       {
         "check": "present",
@@ -134,9 +113,23 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/opamp-characterization/testbench/opamp_cmrr.spice.tmpl",
+        "passed": true,
+        "content_hash": "sha256:39d750e08331773821cd2ff7e31f4d02615226acf5ddf27597260944746cf5d9"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/opamp-characterization/testbench/opamp_dc_swing.klt.spice.tmpl",
         "passed": true,
         "content_hash": "sha256:d298e23b155217e4464a50497c502a6b345cd41fedcff27ed19cbaf65e94ac6d"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/opamp-characterization/testbench/opamp_icmr.spice.tmpl",
+        "passed": true,
+        "content_hash": "sha256:0624e1a5c0f32c1f2116133dbe92e7c7a9a2b10fbbb473908a1681f38c98568f"
       },
       {
         "check": "present",
@@ -160,13 +153,6 @@
         ],
         "cwd": ".",
         "exit_status": 0,
-        "passed": true
-      },
-      {
-        "check": "dependency_binding",
-        "role": "testbench",
-        "testbench": "sim/gm-id-characterization/README.md",
-        "declared": 0,
         "passed": true
       },
       {
@@ -214,13 +200,6 @@
       {
         "check": "dependency_binding",
         "role": "testbench",
-        "testbench": "sim/offset-capability/README.md",
-        "declared": 0,
-        "passed": true
-      },
-      {
-        "check": "dependency_binding",
-        "role": "testbench",
         "testbench": "sim/offset-capability/bench/offset_dc.cir",
         "declared": 0,
         "passed": true
@@ -236,13 +215,6 @@
         "check": "dependency_binding",
         "role": "testbench",
         "testbench": "sim/offset-capability/bin/offset_probe.py",
-        "declared": 0,
-        "passed": true
-      },
-      {
-        "check": "dependency_binding",
-        "role": "testbench",
-        "testbench": "sim/opamp-characterization/README.md",
         "declared": 0,
         "passed": true
       },
@@ -284,7 +256,21 @@
       {
         "check": "dependency_binding",
         "role": "testbench",
+        "testbench": "sim/opamp-characterization/testbench/opamp_cmrr.spice.tmpl",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
         "testbench": "sim/opamp-characterization/testbench/opamp_dc_swing.klt.spice.tmpl",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/opamp-characterization/testbench/opamp_icmr.spice.tmpl",
         "declared": 0,
         "passed": true
       },
@@ -335,7 +321,7 @@
         "path": "manifests/inventory/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:d803909e8194bb072658a8d44cacabfd721c4f75d00c0deead96280e2854c932"
+      "content_hash": "sha256:400a445d163f54f44e1ae2d2738c6d5abc6f424a7edfe4425dcbdb64a263c54a"
     }
   }
 }

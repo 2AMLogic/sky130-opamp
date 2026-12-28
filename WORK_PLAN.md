@@ -5,13 +5,14 @@ The generated sections below report Loom labels as of the snapshot time. The Ope
 At the 2026-12-04 04:40 UTC snapshot, the label count was zero. Two Judge-approved PRs still required operator ratification. The operator retained the hold on [#304 (consumer verdicts and measured area)](https://github.com/2AMLogic/sky130-opamp/pull/304#issuecomment-7400785955) and on [#355 (sampled noise, listed as approved under issue #274)](https://github.com/2AMLogic/sky130-opamp/pull/355#issuecomment-7400970238).
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-27T08:30:41Z (snapshot; compare against live labels)_
+_Generated: 2026-12-28T17:16:56Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#447**: fix: exclude Loom-managed files from item 10 hygiene hashes *(held: champion ratification hold)*
-- **#571**: Drop the bench READMEs from the T1 item 9 hash inventory *(held: champion ratification hold)*
+- **#447**: fix: exclude Loom-managed files from item 10 hygiene hashes *(held: champion merge-risk hold)* *(draft: not queued)*
+- **#504**: sim: record in-ICMR slew campaigns on both grids and regrade the section 2 slew row *(held: champion ratification hold)*
+- **#596**: spec: ratify DR-008's CMRR target and cite the graded envelopes on item 5 *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -31,8 +32,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#307**: README.md still says the full-core layout is pending and `gds` stays null (fix with item-10 re-attestation)
-- **#361**: T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -45,8 +45,8 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#268**: main red a third time: item-10 attestation drifted on the 1263 resync's .gitignore — drop Loom-managed files from the inventory (klt#4839)
+- **#361**: T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR
 - **#497**: Regrade slew rate on an in-ICMR step across both PVT grids
-- **#552**: Drop the bench READMEs from the T1 item 9 hash inventory: prose edits alone caused 12 of 48 re-attestations
 
 ## PRs Awaiting Review
 
@@ -56,10 +56,11 @@ _None._
 
 ## Approved (Awaiting Merge)
 
-PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
+PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-- **#447**: fix: exclude Loom-managed files from item 10 hygiene hashes — closes #268 *(held: champion ratification hold)*
-- **#571**: Drop the bench READMEs from the T1 item 9 hash inventory — closes #552 *(held: champion ratification hold)*
+- **#447**: fix: exclude Loom-managed files from item 10 hygiene hashes — closes #268 *(held: champion merge-risk hold)* *(draft: not queued)*
+- **#504**: sim: record in-ICMR slew campaigns on both grids and regrade the section 2 slew row — closes #497 *(held: champion ratification hold)*
+- **#596**: spec: ratify DR-008's CMRR target and cite the graded envelopes on item 5 *(held: champion ratification hold)*
 
 ## Proposed
 
@@ -69,7 +70,6 @@ Issues carrying `loom:curated`.
 - **#196**: Measure paired offset drift before prototyping foreground trim *(curated)* *(held)*
 - **#268**: main red a third time: item-10 attestation drifted on the 1263 resync's .gitignore — drop Loom-managed files from the inventory (klt#4839) *(curated)*
 - **#284**: Record the measured opamp_core area in the spec and refresh the Consumers verdicts to current evidence *(curated)* *(held)*
-- **#307**: README.md still says the full-core layout is pending and `gds` stays null (fix with item-10 re-attestation) *(curated)*
 - **#360**: Design iteration: screen a power-neutral class-AB output candidate for the output-current-limited fall slew *(curated)*
 - **#361**: T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR *(curated)*
 - **#497**: Regrade slew rate on an in-ICMR step across both PVT grids *(curated)*
@@ -77,6 +77,8 @@ Issues carrying `loom:curated`.
 ## Proposed (Architect / Hermit)
 
 - **#583**: Drop the duplicate committed-verdict validation from the signoff job *(hermit)* *(held)*
+- **#601**: Retire the unused helper re-exports from the offset sizing CLI *(hermit)* *(held)*
+- **#604**: Exercise DUT validation through its CLI and retire the per-kind wrappers *(hermit)* *(held)*
 
 ## Epics
 
@@ -86,15 +88,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 2 |
+| Operator merge-risk holds | 3 |
 | Very important | 1 |
 | Important | 3 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 2 |
-| Curated | 8 |
-| Architect / Hermit proposals | 1 |
+| Approved PRs awaiting merge | 3 |
+| Curated | 7 |
+| Architect / Hermit proposals | 3 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

@@ -29,6 +29,18 @@ class AppendOnlyTests(unittest.TestCase):
         self.assertEqual(check(f"M\t{m}\n")[0], [("M", m)])
         self.assertEqual(check("M\tmanifests/artifacts/README.md\n")[0], [])
 
+    def test_guard_covers_suffixes_and_nested_paths(self):
+        guarded = ("manifests/artifacts/x.manifest.json.bak",
+                   "manifests/artifacts/x.summary.md.bak",
+                   "sim/blk/records/sub/dir/deep.md",
+                   "sim/blk/corners/sub/dir/deep.log",
+                   "sim/blk/netlist-snapshots/sub/dir/deep.cir")
+        for p in guarded:
+            self.assertTrue(ao.is_guarded(p), p)
+            self.assertEqual(check(f"M\t{p}\n")[0], [("M", p)], p)
+        for p in ("manifests/artifacts/README.md", "sim/blk/README.md"):
+            self.assertFalse(ao.is_guarded(p), p)
+
     def test_add_passes(self):
         v, a = check(f"A\t{R}\nA\t{C}\nA\t{N}\n")
         self.assertEqual((v, a), ([], []))

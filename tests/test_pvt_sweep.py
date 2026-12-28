@@ -376,6 +376,12 @@ class KltBenchTests(unittest.TestCase):
         self.assertEqual(pvt.SPEC_SWING_HIGH_MIN_V, 1.464)
         self.assertAlmostEqual(pvt.SPEC_SWING_VPP_MIN_V, 1.464 - 0.072, places=12)
 
+    def test_item9_includes_the_templates_used_by_item5(self):
+        inventory = json.loads((REPO / "manifests/inventory/item9.json").read_text())
+        for analysis in ("ac", "tran_sr", "dc_swing", "icmr", "cmrr"):
+            template = pvt.body_template(analysis).relative_to(REPO)
+            self.assertIn(template.as_posix(), inventory["testbenches"])
+
     def test_every_graded_row_is_tagged_exactly_once_per_request_set(self):
         tagged = {}
         for ms in (pvt.ac_measurements(), pvt.ac_iq_measurements(),
