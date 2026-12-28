@@ -63,13 +63,12 @@ from point_identity import (  # noqa: E402  -- the (corner, temp_c, vdd_v) ident
     point_key,
 )
 
-ANALYSES = "ac,tran_sr,dc_swing,icmr"
-
-# analysis CSV suffix -> measurement columns exported as spec rows
+# PVT analysis ID -> measurement columns exported as spec rows. The keys, in order,
+# are the campaign's --analyses; the CSV suffix is the ID with "_" as "-".
 MEASURES = {
     "ac": ("gain_dc_db", "gbw_hz", "phase_margin_deg", "pq_w"),
-    "tran-sr": ("sr_rise_v_per_us", "sr_fall_v_per_us"),
-    "dc-swing": ("vpp_v",),
+    "tran_sr": ("sr_rise_v_per_us", "sr_fall_v_per_us"),
+    "dc_swing": ("vpp_v",),
     "icmr": ("icmr_low_v", "icmr_high_v", "icmr_width_v"),
 }
 
@@ -114,8 +113,8 @@ def read_rows(record_id: str) -> dict[tuple[str, float, float], dict[str, float 
     or last-row-overwritten: klt pex would otherwise turn a produced
     measurement into a `value: null` error row."""
     points: dict[tuple[str, float, float], dict[str, float | None]] = {}
-    for suffix, names in MEASURES.items():
-        path = RECORDS_DIR / f"{record_id}-{suffix}.csv"
+    for analysis, names in MEASURES.items():
+        path = RECORDS_DIR / f"{record_id}-{analysis.replace('_', '-')}.csv"
         if not path.is_file():
             continue
         seen: set[tuple[str, float, float]] = set()
@@ -154,7 +153,7 @@ def document(points, corners: list[str], temps: list[float], vdd_by_corner: dict
 
 def run_campaign(dut: Path, corners: list[str], temps: list[float]) -> str:
     cmd = [sys.executable, "-I", str(PVT_SWEEP), "--netlist", str(dut), "--fleet", "--backend", "batch",
-           "--analyses", ANALYSES, f"--corners={','.join(corners)}", f"--temps={','.join(f'{t:g}' for t in temps)}"]
+           "--analyses", ",".join(MEASURES), f"--corners={','.join(corners)}", f"--temps={','.join(f'{t:g}' for t in temps)}"]
     # stdout belongs to the measurement document; the campaign's chatter goes to stderr
     proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=sys.stderr, text=True, cwd=REPO_ROOT)
     sys.stderr.write(proc.stdout)
