@@ -80,6 +80,20 @@ class Item5ToolchainProvenance(unittest.TestCase):
     def test_every_cited_envelope_is_pinned_or_declared(self):
         self.assertEqual(undeclared(self.manifest, self.inventory), [])
 
+    def test_cmrr_spec_row_discloses_fleet_and_shipped_toolchains(self):
+        spec = (REPO / "spec/target-spec.md").read_text()
+        row = next(line for line in spec.splitlines() if line.startswith("| CMRR |"))
+        pins = self.inventory["pins"]
+        self.assertIn(pins["pdk"]["revision"][:8], row)
+        self.assertIn(f"ngspice {pins['tools']['ngspice']}", row)
+        self.assertIn("item5_pinned_reproduction", row)
+        for citation in self.manifest["evidence"]["5"]:
+            if "cmrr" in citation["rows"]:
+                with self.subTest(envelope=citation["file"]):
+                    _, stamp, _, _, engine, version = executed_toolchain(REPO / citation["file"])
+                    self.assertIn(stamp.removeprefix("open_pdks ")[:8], row)
+                    self.assertIn(f"{engine} {version}", row)
+
     def test_item5_signoff_discloses_each_toolchain_caveat(self):
         report = json.loads((REPO / "manifests/sky130-opamp.signoff.json").read_text())
         item5 = next(item for item in report["items"] if item["id"] == 5)
