@@ -9,7 +9,7 @@ process, temperature and supply:
 * DR-013     -- the canonical DUT re-measured on the same fleet as the
   candidate, with its archived standard and ICMR-aware records as replicates;
 * DR-012 sink -- the archived standard record for AC, swing and slew, and the
-  fleet diagnostics (icmr, tran_sr_icmr) on its original snapshot.
+  fleet diagnostics (icmr, tran_sr_icmr) on the same frozen DUT.
 
 Graded rows are read with the limits the fleet envelopes themselves carried
 (`spec_row_grading` in each record), so no limit is retyped here, and each
@@ -53,7 +53,7 @@ ROW_FIGURE_UW = IQ_BUDGET_A * ROW_SUPPLY_V * 1e6
 ANALYSES = ("ac", "tran_sr", "dc_swing", "icmr", "tran_sr_icmr")
 SUFFIX = {"ac": "ac", "tran_sr": "tran-sr", "dc_swing": "dc-swing", "icmr": "icmr", "tran_sr_icmr": "tran-sr-icmr"}
 ANALYSIS_OF = {v: k for k, v in SUFFIX.items()}
-SINK_DIAGNOSTICS = ("icmr", "tran_sr_icmr")  # what the DR-012 sink grid takes from its first fleet record
+SINK_DIAGNOSTICS = ("icmr", "tran_sr_icmr")
 GRADED = {
     "gain_dc_db": ("open_loop_dc_gain", "ac", "gain_dc_db", 1.0, "dB"),
     "gbw_hz": ("gbw_cl2pf", "ac", "gbw_hz", 1e-6, "MHz"),
@@ -99,16 +99,16 @@ def load_meta(m, group, sha):
 
 
 def load_sink(m):
-    """`(group, diagnostics)` of the DR-012 sink: `load_meta`'s records, and the first one's rows of
-    `SINK_DIAGNOSTICS`. The grid needs both diagnostics even when the manifest names only some of them
-    (a partial campaign, whose missing points are then listed as gaps), so the first record is read
-    once with the union, and its entry in `group` keeps the manifest's selection for grading."""
+    """Keep the archived standard metrics and fill the two diagnostic tables from all sink campaigns.
+    Read the original diagnostic CSVs even for a partially listed campaign. Grading still sees
+    only the analyses named in each manifest entry."""
     first, *rest = m["sink"]["records"]
     listed = first.get("analyses", ANALYSES)
     meta, rows = load_campaign(first["id"], SINK_SHA, tuple(dict.fromkeys((*listed, *SINK_DIAGNOSTICS))))
     group = [(meta, {a: rows[a] for a in listed})]
-    group += load_meta({"sink": {"records": rest}}, "sink", SINK_SHA)
-    return group, {a: rows[a] for a in SINK_DIAGNOSTICS}
+    later = load_meta({"sink": {"records": rest}}, "sink", SINK_SHA)
+    merged = merge_group([(meta, rows), *later])
+    return group + later, {a: merged[a] for a in SINK_DIAGNOSTICS}
 
 
 def _differ(a, b):
@@ -265,17 +265,25 @@ def power_cost(pq_uw, figure_uw, canon_worst_uw):
     return round(pq_uw - canon_worst_uw, 2), round(pq_uw - figure_uw, 2)
 
 
-def fleet_environment(metas):
+def nominal_power_met(worst_uw, canonical_uw, complete):
+    """One nominal miss settles the condition. A pass requires all 15 nominal points."""
+    if worst_uw is None:
+        return None
+    if worst_uw > canonical_uw:
+        return False
+    return True if complete else None
+
+
+def fleet_environment(meta):
     runners, engines = set(), set()
-    for meta in metas:
-        for job in meta.get("klt_jobs") or []:
-            remote = job.get("remote") or {}
-            banner = ((remote.get("worker_environment") or {}).get("simulator") or {}).get("version_banner") or ""
-            found = re.search(r"ngspice-\d+", banner)
-            if remote.get("runner_klt_version"):
-                runners.add(remote["runner_klt_version"])
-            if found:
-                engines.add(found.group(0))
+    for job in meta.get("klt_jobs") or []:
+        remote = job.get("remote") or {}
+        banner = ((remote.get("worker_environment") or {}).get("simulator") or {}).get("version_banner") or ""
+        found = re.search(r"ngspice-\d+", banner)
+        if remote.get("runner_klt_version"):
+            runners.add(remote["runner_klt_version"])
+        if found:
+            engines.add(found.group(0))
     return sorted(runners), sorted(engines)
 
 
@@ -354,8 +362,10 @@ def refusal_entries(rid):
 
 def analysis_of(tag):
     """The campaign analysis a request tag belongs to (`ac-iq` is the `ac` sweep's companion)."""
-    return "ac" if tag == "ac-iq" else max((a for a in (*ANALYSES, "ac") if tag == a or tag.startswith(a + "-")),
-                                          key=len)
+    for suffix in sorted(ANALYSIS_OF, key=len, reverse=True):
+        if tag == suffix or tag.startswith(suffix + "-"):
+            return ANALYSIS_OF[suffix]
+    raise RecordError(f"unknown request tag: {tag}")
 
 
 def check_refusals(m, metas):
@@ -445,9 +455,8 @@ def build(m):
         roles = [e["role"] for e in m[name]["records"]]
         if "campaign" in roles and roles[0] != "campaign":
             raise RecordError(f"manifest: the first record of the {name} must be its campaign")
-    cand_meta, _ = fleet["candidate"][0]
     base_meta = fleet["canonical"][0][0] if fleet["canonical"] else None
-    sink_meta, sink_diag = fleet["sink"][0]
+    _, sink_diag = fleet["sink"][0]
     limits = graded_limits([meta for group in fleet.values() for meta, _ in group])
     check_refusals(m, {meta["record_id"]: meta for group in fleet.values() for meta, _ in group})
     for name, group in fleet.items():
@@ -490,7 +499,6 @@ def build(m):
         cand_worst = compare.worst_point(cand_ac, "pq_w", max)
         cand_worst_uw = float(cand_ac[cand_worst]["pq_w"]) * 1e6
     control_iq = klt_graded(base_meta).get("iq_a") if base_meta else None
-    runners, engines = fleet_environment([meta for group in fleet.values() for meta, _ in group])
     local = local_probes()
     duts = ("DR-013 archived", "canonical", "sink", "candidate")
     title = {"canonical": "DR-013 fleet", "sink": "DR-012 sink", "candidate": "Candidate"}
@@ -501,12 +509,15 @@ def build(m):
     p("Generated by `report.py` from the committed records named in `records.json`; no number is hand-transcribed. "
       "Slew in V/µs. Standard and ICMR-contained steps are separate stimuli. A dash marks a missing or failed "
       "measurement.\n")
-    p(f"Fleet records of {cand_meta['timestamp'][:10]} (runner klt {', '.join(runners)}, {', '.join(engines)}): "
-      f"candidate `{cand_meta['record_id']}` (DUT `{CANDIDATE_SHA[7:15]}`), DR-013 control "
-      f"`{base_meta['record_id'] if base_meta else 'no completed fleet campaign'}`, "
-      f"DR-012 sink diagnostics `{sink_meta['record_id']}`. Archived controls: DR-013 "
-      f"`{arch_base_meta['record_id']}` and `{c['archived']['icmr_aware']}`, DR-012 `{arch_sink_meta['record_id']}` "
-      f"(DUT `{SINK_SHA[7:15]}`).\n")
+    p("| DUT | Fleet record | Purpose | Runner klt | Simulator |")
+    p("|---|---|---|---|---|")
+    for name, group in fleet.items():
+        for entry, (meta, _) in zip(m[name]["records"], group):
+            runners, engines = fleet_environment(meta)
+            p(f"| {title[name]} `{meta['dut']['sha256'][7:15]}` | `{meta['record_id']}` | {entry['role']} | "
+              f"{', '.join(runners) or '—'} | {', '.join(engines) or '—'} |")
+    p(f"\nArchived controls are DR-013 `{arch_base_meta['record_id']}` and `{c['archived']['icmr_aware']}`, "
+      f"and DR-012 `{arch_sink_meta['record_id']}`.\n")
 
     def std(tables, k, edge):
         return _cell(tables["tran_sr"].get(k, {}).get(f"sr_{edge}_v_per_us"))
@@ -560,7 +571,7 @@ def build(m):
         k = compare.worst_point(swing, "vpp_v", min)
         p(f"\nOutput swing carries no numeric limit in the envelopes (the ratified row is a contiguous-run rule); "
           f"the candidate's smallest is {float(swing[k]['vpp_v']):.2f} Vpp @ {fmt_point(k)}.\n")
-    if control_iq and (control_iq.get("worst_case") or {}).get("value") is not None:
+    if not grids["canonical"]["ac"] and control_iq and (control_iq.get("worst_case") or {}).get("value") is not None:
         w = control_iq["worst_case"]
         p(f"\nThe DR-013 fleet control's `ac-iq` companion (klt envelope, no table rows because the `ac` sweep was "
           f"refused) grades its worst `Iq` as {float(w['value']) * 1e6:.2f} µA @ {w['corner_id']}: "
@@ -594,17 +605,15 @@ def build(m):
     p("## Quiescent power and its mismatch spread\n")
     populations = {pop: mismatch_record(m["mismatch"][pop], pop)[0] if m["mismatch"][pop] else None
                    for pop in mismatch.POPULATIONS}
-    medians = {pop: meta["stats"]["pq_uw"]["median"] for pop, meta in populations.items()
-               if meta and "stats" in meta and meta["stats"]["pq_uw"]["median"] is not None}
     p(f"The archived canonical worst case is {canon_worst_uw:.2f} µW @ {fmt_point(canon_worst_point)}; the "
       f"`Iq` budget of {IQ_BUDGET_A * 1e6:g} µA gives the ratified row figure {ROW_FIGURE_UW:.2f} µW at "
       f"{ROW_SUPPLY_V:g} V. \"Power-neutral\" means no higher than the canonical worst case. "
-      + (f"The candidate's worst grid quiescent power is {cand_worst_uw:.2f} µW @ {fmt_point(cand_worst)} "
+      + (f"Across {len(cand_ac)} measured nominal points, the highest candidate power is "
+         f"{cand_worst_uw:.2f} µW @ {fmt_point(cand_worst)} "
          f"({_signed(power_cost(cand_worst_uw, ROW_FIGURE_UW, canon_worst_uw)[0])} µW against the canonical worst "
          f"case, {_signed(power_cost(cand_worst_uw, ROW_FIGURE_UW, canon_worst_uw)[1])} µW against the row figure). "
          if cand_worst_uw is not None else
-         "The candidate's grid quiescent power is not measured: both of its AC requests were refused before any "
-         "unit ran (see gaps), so the mismatch populations below are its only fleet power evidence. ")
+         "The candidate has no nominal AC/Iq rows on the paired grid. ")
       + "Each population is reported without assigning a tolerance.\n")
     p("| Population | Planned | Successful | Failed | Missing | Railed | Sink current median / p95 / max (µA) | "
       "Supply power median / p95 / max (µW) | Samples above canonical worst | Excess of median vs "
@@ -634,10 +643,6 @@ def build(m):
           f"{excess('median')} | {excess('p95')} | {excess('max')} |")
 
     p("\n## Carry-forward conditions\n")
-    power_figure = cand_worst_uw if cand_worst_uw is not None else (max(medians.values()) if medians else None)
-    power_basis = ("worst grid point" if cand_worst_uw is not None else
-                   f"median mismatch sample at {_pop_label(max(medians, key=medians.get))}; grid unmeasured"
-                   if medians else "no measurement")
     new_points = {n: newly_failing(n) for n in GRADED}
     new_points = {n: k for n, k in new_points.items() if k}
     railed = sum((meta.get("counts") or {}).get("railed", 0) for meta in populations.values() if meta)
@@ -649,10 +654,9 @@ def build(m):
          "no standard fall slew row" if fall is None else
          f"smallest standard fall slew {fall['value']:.2f} V/µs @ {fmt_point(fall['point'])}; "
          f"{len(fall['failing'])} of {fall['points']} points below {fall['limit']:g} V/µs"),
-        (CONDITIONS[2], power_figure is not None and power_cost(power_figure, ROW_FIGURE_UW, canon_worst_uw)[0] <= 0,
-         "no quiescent power measured" if power_figure is None else
-         f"{power_figure:.2f} µW ({power_basis}), "
-         f"{_signed(power_cost(power_figure, ROW_FIGURE_UW, canon_worst_uw)[0])} µW against {canon_worst_uw:.2f} µW"),
+        (CONDITIONS[2], nominal_power_met(cand_worst_uw, canon_worst_uw, set(cand_ac) == expected),
+         "no nominal AC/Iq rows" if cand_worst_uw is None else
+         f"maximum over {len(cand_ac)} measured nominal points: {cand_worst_uw:.2f} µW @ {fmt_point(cand_worst)}"),
         (CONDITIONS[3], not new_points and railed == 0 and not unmeasured,
          "points failing in the candidate but not in DR-013: "
          + (", ".join(f"{MEAS_LABEL[n]} {len(k)}" for n, k in new_points.items()) or "none")
@@ -660,7 +664,8 @@ def build(m):
          + (f"; unmeasured populations: {', '.join(unmeasured)}" if unmeasured else "")),
     ]
     for text, met, why in verdicts:
-        p(f"- {'met' if met else 'not met'}: {text} ({why}).")
+        status = {True: "met", False: "not met", None: "undetermined"}[met]
+        p(f"- {status}: {text} ({why}).")
     carried = all(met for _, met, _ in verdicts)
     p("\nCarry forward: " + ("yes, all conditions hold." if carried else
                               "no. At least one condition fails, so the candidate is not carried forward; the "
@@ -710,7 +715,7 @@ def build(m):
           f"{v['sr_fall_v_per_us']:.2f} |")
     tt = local["tt", 27, 1.8]
     p(f"\nAt TT/27 °C the local AC probe measures {tt['gain_dc_db']:.2f} dB, {tt['gbw_hz'] / 1e6:.2f} MHz, "
-      f"{tt['phase_margin_deg']:.2f}° (single point, local ngspice; the fleet AC was refused).\n")
+      f"{tt['phase_margin_deg']:.2f}° (single point, local ngspice).\n")
 
     p("## Drawn area\n")
     base_area, candidate_area = (gate_area(path)[1] for path in (

@@ -233,6 +233,12 @@ class UngradedRows(unittest.TestCase):
 
 
 class PowerCost(unittest.TestCase):
+    def test_nominal_power_needs_the_full_grid_to_pass_and_one_measured_excess_to_fail(self):
+        self.assertIsNone(RP.nominal_power_met(None, 131.92, False))
+        self.assertIsNone(RP.nominal_power_met(131.90, 131.92, False))
+        self.assertTrue(RP.nominal_power_met(131.92, 131.92, True))
+        self.assertFalse(RP.nominal_power_met(131.921, 131.92, False))
+
     def test_excess_is_signed_against_each_figure(self):
         self.assertAlmostEqual(RP.ROW_FIGURE_UW, 128.7)
         self.assertEqual(RP.power_cost(131.92, 128.7, 131.92), (0.0, 3.22))
@@ -354,6 +360,32 @@ class CommittedStudy(unittest.TestCase):
         self.assertEqual(set(fleet["sink"][0][1]), {"icmr", "tran_sr"})
         self.assertEqual(grids["sink"]["tran_sr_icmr"], {})
 
+    def test_retry_fills_a_sink_diagnostic_without_replacing_archived_slew(self):
+        manifest = json.loads(json.dumps(self.manifest))
+        manifest["sink"]["records"].append({"id": "later", "analyses": ["tran_sr_icmr"]})
+        point = ("ff", 27, 1.98)
+        row = {"fall_class": "inconclusive"}
+        load = RP.load_campaign
+
+        def with_retry(rid, sha, analyses):
+            if rid == "later":
+                self.assertEqual(sha, RP.SINK_SHA)
+                return {"record_id": rid}, {"tran_sr_icmr": {point: row}}
+            return load(rid, sha, analyses)
+
+        with mock.patch.object(RP, "load_campaign", side_effect=with_retry):
+            grids, _, _ = RP.load_fleet(manifest)
+        self.assertEqual(grids["sink"]["tran_sr_icmr"], {**self.grids["sink"]["tran_sr_icmr"], point: row})
+        self.assertEqual(grids["sink"]["tran_sr"], self.grids["sink"]["tran_sr"])
+
+    def test_refused_request_tags_resolve_to_their_campaign_analysis(self):
+        for tag, analysis in (("tran-sr-icmr-fs--40C-1.8V", "tran_sr_icmr"), ("icmr-tt", "icmr"),
+                              ("tran-sr", "tran_sr"), ("ac-iq", "ac"), ("ac", "ac"), ("dc-swing", "dc_swing")):
+            with self.subTest(tag=tag):
+                self.assertEqual(RP.analysis_of(tag), analysis)
+        with self.assertRaises(RP.RecordError):
+            RP.analysis_of("unknown")
+
     def test_grids_take_each_analysis_from_its_designated_record(self):
         self.assertEqual(set(self.grids["DR-013 archived"]), {"ac", "tran_sr", "dc_swing", "icmr"})
         self.assertEqual(set(self.grids["sink"]), {"ac", "tran_sr", "dc_swing", "icmr", "tran_sr_icmr"})
@@ -418,6 +450,11 @@ class CommittedStudy(unittest.TestCase):
             self.assertEqual(meta["matrix"]["monte_carlo"]["seed"], MM.POPULATIONS[pop]["seed"], pop)
             self.assertEqual(len(rows), meta["counts"]["returned"], pop)
             self.assertIn(f"`{rid}`", self.text)
+
+    def test_mismatch_median_does_not_grade_missing_nominal_power(self):
+        grids = dict(self.grids, candidate={**self.grids["candidate"], "ac": {}})
+        with mock.patch.object(RP, "load_fleet", return_value=(grids, self.fleet, self.archived)):
+            self.assertIn("undetermined: zero nominal power cost", RP.build(self.manifest))
 
     def test_no_railed_mismatch_sample_and_ff_power_above_canonical(self):
         for pop, rid in self.manifest["mismatch"].items():

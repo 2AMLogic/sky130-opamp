@@ -11,15 +11,14 @@ forward. On the batch fleet its standard falling slew reaches 20 V/µs at none
 of the 15 paired points: 7.16 V/µs at SS / −40 °C / 1.62 V to 17.19 V/µs at
 FF / 125 °C / 1.98 V. Its rising slew also falls below the floor at every
 point, 16.25 to 17.02 V/µs against 19.88 to 20.89 V/µs for DR-013, a loss of
-3.6 to 4.0 V/µs. At the
-power-binding corner its standing supply power is not neutral: over 100
-mismatch samples at FF / 125 °C / 1.98 V the median is 132.89 µW, the p95
+3.6 to 4.0 V/µs. At the power-binding corner, 55 of 100 mismatch samples
+exceed the canonical worst case. At FF / 125 °C / 1.98 V the median is 132.89 µW, the p95
 139.68 µW and the maximum 144.63 µW, against the canonical worst case of
-131.92 µW and the ratified row figure of 128.7 µW. All four carry-forward
-conditions in the plan fail: the data are incomplete, the standard fall slew
-is below 20 V/µs everywhere, the power is not neutral, and the rising edge is
-a new failure at 14 points where DR-013 passes. No target was relaxed and
-no exemption was added. The [tables](../../sim/opamp-characterization/variants/class-ab/tables.out.md)
+131.92 µW and the ratified row figure of 128.7 µW. Nominal grid power remains
+undetermined pending the candidate's AC/Iq measurements. Three carry-forward
+conditions already fail. The data are incomplete, standard fall slew misses
+at all 15 points, and rising slew newly fails at 14 points where DR-013 passes.
+The [tables](../../sim/opamp-characterization/variants/class-ab/tables.out.md)
 give every point, binding corner and gap; the records are named in
 [records.json](../../sim/opamp-characterization/variants/class-ab/records.json).
 
@@ -36,9 +35,12 @@ by 3.6 to 4.0 V/µs at every point; DR-013 misses the strict 20.0 V/µs floor at
 one point, the candidate at 15. The fleet reproduces the pre-fleet local
 probes at TT / 27 °C and SS / −40 °C to within 0.0012 V/µs.
 
-**Swing and ICMR.** The candidate's smallest buffer swing is 0.95 Vpp at
-SS / −40 °C / 1.62 V, the same as DR-013. Its ICMR was measured at FF only;
-it covers the target window at those three points.
+**Swing and ICMR.** At SS / −40 °C / 1.62 V, the candidate's buffer swings
+from 0.2545 to 1.2029 V. Its 0.9485 V span misses the ratified 1.392 V span
+(0.072–1.464 V). DR-013 also measures 0.95 Vpp at this corner. These values
+come from the historical Python reduction of the swing waveform. The December
+23 candidate envelope carries no native swing grade. The three measured ICMR
+windows, all at FF, cover the target window.
 
 **Power and mismatch.** Both 100-sample populations completed with 100
 successful, 0 failed, 0 missing and 0 railed samples.
@@ -50,12 +52,10 @@ successful, 0 failed, 0 missing and 0 railed samples.
 
 At the binding corner the median is +0.97 µW against the canonical worst case
 and +4.19 µW against the row figure; the p95 is +7.76 and +10.98 µW, the
-maximum +12.71 and +15.93 µW. "Power-neutral" means no higher than 131.92 µW;
-the candidate is not power-neutral there. The mechanism follows from the
-biasing: at rest the sink gate is returned to the 5 µA reference diode, so the
-standing sink current is set by a 10:1 replica ratio with no feedback, and the
-servo forces M6 to supply whatever M7 draws, so sink-current mismatch passes
-straight into supply current. No tolerance is assigned here.
+maximum +12.71 and +15.93 µW. At rest the sink gate returns to the
+5 µA reference diode. A 10:1 replica ratio sets the standing sink current
+without feedback, and the servo forces M6 to supply whatever M7 draws.
+Sink-current mismatch therefore passes straight into supply current. No tolerance is assigned here.
 
 **Replicates.** The DR-013 control re-measured on today's fleet agrees with
 its archived standard record within 0.0094 V/µs (fall) and 0.0010 V/µs (rise)
@@ -81,7 +81,7 @@ its klt stderr is a stored artifact of the campaign's manifest.
 
 Thirty-one of the 75 requests were refused before any unit ran, 21 with
 `batch_no_capacity` (capacity wait of 600 s exhausted) and 10 with
-`batch_launch_credentials`. The harness does not retry either: klt 0.10
+`batch_launch_credentials`. The campaign harness at `18555ca5` did not retry either: klt 0.10
 reports them as a JSON error, which `pvt_sweep.py` records as a request error.
 Each refused AC request was resubmitted once and refused again, so that retry
 is exhausted. The refused ICMR requests were not retried, because each would
@@ -145,9 +145,57 @@ python3 "$simdir/variants/class-ab/mismatch.py" submit --population ff
 
 ## Outstanding fleet work
 
-Rerun the refused analyses when the fleet admits launches, with the plan's
-caps unchanged: the candidate's AC, and `icmr,tran_sr_icmr` for the candidate
-at `tt,ss,sf,fs`, the DR-013 control at `tt,fs` and the DR-012 sink at
-`tt,ff,ss,sf`. `tran_sr_icmr` needs the same campaign's ICMR rows. Until then
-the ICMR-aware comparison is open at the points listed above, and T1 item 5
-stays open.
+The [2026-12-29 budget amendment](../../sim/opamp-characterization/variants/class-ab/PLAN.md#2026-12-29-amendment--finish-the-refused-fleet-measurements)
+covers AC for **both** the candidate and DR-013, Iq for the candidate, 10
+missing ICMR sweeps and 44 missing ICMR-aware transients. The control's
+15-point Iq envelope and the sink's FS / 27 °C diagnostic already exist.
+The first pass allows 57 requests and 119 units across the three DUTs.
+
+On 2026-12-29, the artifact-store preflight exited 1 in the builder
+session because `KLT_ARTIFACT_BROKER` was unset. The batch provisioner
+variable was also unset. Zero requests were submitted and zero units were
+run. With the repository's klt 0.10.9 client, a batch dry run validated
+all 27 frozen requests (89 units). The other 30 steps need the measured
+ICMR windows from those requests. The table records the dry-run counts
+separately from the fleet measurements above.
+
+| DUT | Frozen requests validated | Planned units in those requests | Steps awaiting ICMR |
+|---|---:|---:|---:|
+| Candidate | 9 | 45 | 12 |
+| DR-013 control | 12 | 30 | 6 |
+| DR-012 sink | 6 | 14 | 12 |
+
+To reproduce the request list and dry run from the repository root, use
+the primary records in the study manifest. The later retry records are
+already accounted for in the amendment.
+
+```bash
+set -euo pipefail
+simdir=sim/opamp-characterization
+study="$simdir/variants/class-ab/records.json"
+for dut in candidate canonical sink; do
+  rid=$(jq -er --arg dut "$dut" '.[$dut].records[0].id' "$study")
+  tags=$(jq -er --arg rid "$rid" '.retries.refused[] | select(.record == $rid) | .request' "$study")
+  while IFS= read -r tag; do
+    req="$simdir/netlist-snapshots/$rid/$tag-request.json"
+    klt sim "$req" --backend batch --dry-run --format json |
+      jq -e --arg req "$req" 'select(.dry_run and .status == "valid") | {request: $req, unit_count}'
+  done <<< "$tags"
+done
+```
+
+The live preflight also needs the DR-013 Iq companion. On a configured
+batch-submit worker, fetch its verified bytes before the first launch.
+
+```bash
+set -e
+python3 -c 'from sim.lib.artifact_store import preflight; preflight()'
+inputs=$(mktemp -d)
+klt artifact get 7e7c969ba2004ada09d7c1fea408d547feb9d1322146a5a677902e375abf56bf \
+  --repo 2AMLogic/sky130-opamp -o "$inputs/control-ac-iq-response.json"
+```
+
+For each fresh ICMR window, use that DUT's frozen netlist and the diagnostic step rule in the
+amendment. Store the raw responses and rejections, then add their record IDs
+to the [study manifest](../../sim/opamp-characterization/variants/class-ab/records.json)
+and regenerate the tables.

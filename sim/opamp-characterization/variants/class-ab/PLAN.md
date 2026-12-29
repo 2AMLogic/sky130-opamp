@@ -143,7 +143,8 @@ ICMR points draw zero requests from this amendment.
 **Retry and stop rules.** Allow at most one retry per request, solely for a
 capacity refusal or transient launch-credential failure with zero units
 started and no accepted launch. Charge each attempt its full requested
-units, including internal resubmissions. Thus the absolute ceilings are
+units. Count each re-invocation of `klt sim`, including harness retries.
+Capacity polling within the same klt job consumes its 600 s wait. The ceilings are
 114 submissions, 238 requested unit-attempts and 119 distinct units. Keep
 the 600 s batch capacity wait and at most two concurrent submissions.
 Use the frozen requests on the batch backend. The general PVT harness's
