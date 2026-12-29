@@ -106,8 +106,13 @@ Incomplete fleet evidence leaves the grid decision open.
 
 ## 2026-12-29 amendment — finish the refused fleet measurements
 
-The 2026-12-23 campaign used 75 requests and 455 logical units against the
-original 73 and 425. This amendment budgets the remaining work separately.
+**Correction of the spent budget.** The original plan's ceiling was 73
+requests and 425 logical units. The 2026-12-23 work actually submitted 45
+requests (14 accepted, 31 refused) for 455 requested unit-attempts: 395
+on first attempts and 60 on four AC resubmissions. Another 30 dependent
+transients (candidate 12, control 6, sink 12) were skipped before a request
+existed. The unit budget was exceeded; the request ceiling was not. This
+amendment budgets the remaining work separately.
 The starting inventory is the three primary campaign records and their
 refusal tags in [records.json](records.json). Each process below uses its
 DR-006 paired supply and all three temperatures (−40, 27 and 125 °C)

@@ -82,7 +82,7 @@ Limits are those the fleet envelopes were built with (klt's grading where a requ
 Output swing carries no numeric limit in the envelopes (the ratified row is a contiguous-run rule); the candidate's smallest is 0.95 Vpp @ SS/-40C/1.62V.
 
 
-The DR-013 fleet control's `ac-iq` companion (klt envelope, no table rows because the `ac` sweep was refused) grades its worst `Iq` as 66.63 µA @ ff/1.980V/125C: fail.
+The DR-013 fleet control's `ac-iq` companion (klt envelope; the joined table has `Iq` at 0 of 15 points) grades its worst `Iq` as 66.63 µA @ ff/1.980V/125C: fail.
 
 ## Rows the candidate misses
 
@@ -103,7 +103,7 @@ The archived DR-013 diagnostic covers the target window at 15 of 15 points.
 
 ## Quiescent power and its mismatch spread
 
-The archived canonical worst case is 131.92 µW @ FF/125C/1.98V; the `Iq` budget of 65 µA gives the ratified row figure 128.70 µW at 1.98 V. "Power-neutral" means no higher than the canonical worst case. The candidate has no nominal AC/Iq rows on the paired grid. Each population is reported without assigning a tolerance.
+The archived canonical worst case is 131.92 µW @ FF/125C/1.98V; the `Iq` budget of 65 µA gives the ratified row figure 128.70 µW at 1.98 V. "Power-neutral" means no higher than the canonical worst case. The candidate has no measured nominal power on the paired grid. Each population is reported without assigning a tolerance.
 
 | Population | Planned | Successful | Failed | Missing | Railed | Sink current median / p95 / max (µA) | Supply power median / p95 / max (µW) | Samples above canonical worst | Excess of median vs 131.92 / 128.70 µW | Excess of p95 vs 131.92 / 128.70 µW | Excess of max vs 131.92 / 128.70 µW |
 |---|---:|---:|---:|---:|---:|---|---|---:|---|---|---|
@@ -114,7 +114,7 @@ The archived canonical worst case is 131.92 µW @ FF/125C/1.98V; the `Iq` budget
 
 - not met: complete data (42 candidate point(s) have no row, listed below).
 - not met: standard fall slew reaching 20 V/µs across the grid (smallest standard fall slew 7.16 V/µs @ SS/-40C/1.62V; 15 of 15 points below 20 V/µs).
-- undetermined: zero nominal power cost against 131.92 µW (no nominal AC/Iq rows).
+- undetermined: zero nominal power cost against 131.92 µW (no measured nominal power).
 - not met: no new row failure or railed mismatch sample (points failing in the candidate but not in DR-013: Slew rate, rising edge 14; railed mismatch samples: 0).
 
 Carry forward: no. At least one condition fails, so the candidate is not carried forward; the gaps below are evidence still open, not a pass.

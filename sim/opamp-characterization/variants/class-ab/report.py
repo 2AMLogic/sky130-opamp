@@ -247,6 +247,12 @@ def grading_disagreements(meta, tables, limits):
             local = grade({GRADED[name][1]: rows}, {name: limits[name]})[name]
             if local is None:
                 continue
+            # `Iq` is a separate request joined onto the AC rows: with a partial AC sweep the table holds
+            # a subset of klt's points, which may only be no worse than klt's own worst case.
+            if name == "iq_a" and local["points"] < len(expected_points()):
+                if local["raw_value"] > float(wc["value"]) * (1 + KLT_REL_TOL):
+                    out.append(f"{name}{where}: table value {local['raw_value']} exceeds klt worst {wc['value']}")
+                continue
             if abs(float(wc["value"]) - local["raw_value"]) > KLT_REL_TOL * max(1.0, abs(local["raw_value"])):
                 out.append(f"{name}{where}: worst value klt {wc['value']} vs table {local['raw_value']}")
             if (m.get("status") == "pass") != (not local["failing"]):
@@ -272,6 +278,30 @@ def nominal_power_met(worst_uw, canonical_uw, complete):
     if worst_uw > canonical_uw:
         return False
     return True if complete else None
+
+
+def iq_envelope(group):
+    """The worst `Iq` any record of one DUT's fleet group had klt grade. `Iq` is its own request, so
+    this stands whether or not the AC sweep it is joined to for table rows returned anything."""
+    found = [e for meta, _ in group if (e := klt_graded(meta).get("iq_a"))
+             and _number((e.get("worst_case") or {}).get("value")) is not None]
+    return max(found, key=lambda e: float(e["worst_case"]["value"]), default=None)
+
+
+def envelope_power_uw(entry):
+    """(power, corner id) at the worst-`Iq` corner of one klt entry. It is one measured point, so it can
+    show a miss but never that all the paired points pass."""
+    if entry is None:
+        return None, None
+    corner = entry["worst_case"].get("corner_id") or ""
+    vdd = re.search(r"/([\d.]+)V/", corner)
+    if not vdd:
+        raise RecordError(f"Iq envelope corner carries no supply: {corner!r}")
+    return float(entry["worst_case"]["value"]) * float(vdd.group(1)) * 1e6, corner
+
+
+def finite_power_uw(rows):
+    return {k: v * 1e6 for k, r in rows.items() if (v := _number(r.get("pq_w"))) is not None}
 
 
 def fleet_environment(meta):
@@ -360,18 +390,20 @@ def refusal_entries(rid):
     return out
 
 
-def analysis_of(tag):
-    """The campaign analysis a request tag belongs to (`ac-iq` is the `ac` sweep's companion)."""
-    tag = tag.replace("_", "-")
-    for suffix in sorted(ANALYSIS_OF, key=len, reverse=True):
-        if tag == suffix or tag.startswith(suffix + "-"):
-            return ANALYSIS_OF[suffix]
-    raise RecordError(f"unknown request tag: {tag}")
+def request_identity(rid, tag):
+    """The bytes of one request a record froze: its request JSON and the netlist body it names."""
+    snap = REPO / EXP_REL / "netlist-snapshots" / rid
+    path = snap / f"{tag}-request.json"
+    if not path.is_file():
+        return None
+    request = path.read_bytes()
+    return request, (snap / json.loads(request)["netlist"]).read_bytes()
 
 
 def check_refusals(m, metas):
     """Every listed refusal is a request error of its campaign record with a stored stderr artifact;
-    every retried record is listed, and nothing measured was retried."""
+    every retried record is listed, ran the refused record's DUT and froze the same request (tag, JSON
+    and netlist body), and nothing measured was retried."""
     for entry in m["retries"]["refused"]:
         meta = metas.get(entry["record"])
         if meta is None:
@@ -385,8 +417,11 @@ def check_refusals(m, metas):
             retried = metas.get(rid)
             if retried is None:
                 raise RecordError(f"{entry['record']}: retry {rid} is not a committed record")
-            if analysis_of(entry["request"]) not in retried["matrix"]["analyses"]:
-                raise RecordError(f"{rid}: does not re-run {entry['request']}")
+            if retried["dut"]["sha256"] != meta["dut"]["sha256"]:
+                raise RecordError(f"{rid}: retry of {entry['record']} ran a different DUT")
+            again = request_identity(rid, entry["request"])
+            if rid == entry["record"] or again is None or again != request_identity(entry["record"], entry["request"]):
+                raise RecordError(f"{rid}: does not re-run {entry['request']} of {entry['record']}")
 
 
 def _pop_label(pop):
@@ -441,7 +476,7 @@ def mismatch_record(rid, pop):
 
 
 def _worst_cell(tables, suffix, col, scale, worst, unit):
-    rows = tables.get(suffix) or {}
+    rows = {k: r for k, r in (tables.get(suffix) or {}).items() if _number(r.get(col)) is not None}
     if not rows:
         return "—"
     k = compare.worst_point(rows, col, worst)
@@ -494,12 +529,16 @@ def build(m):
     fall = cg["sr_fall_v_per_us"]
     canon_worst_point = compare.worst_point(grids["DR-013 archived"]["ac"], "pq_w", max)
     canon_worst_uw = float(grids["DR-013 archived"]["ac"][canon_worst_point]["pq_w"]) * 1e6
-    cand_ac = grids["candidate"]["ac"]
-    cand_worst_uw, cand_worst = None, None
-    if cand_ac:
-        cand_worst = compare.worst_point(cand_ac, "pq_w", max)
-        cand_worst_uw = float(cand_ac[cand_worst]["pq_w"]) * 1e6
-    control_iq = klt_graded(base_meta).get("iq_a") if base_meta else None
+    cand_pq = finite_power_uw(grids["candidate"]["ac"])
+    cand_env_uw, cand_env_corner = envelope_power_uw(iq_envelope(fleet["candidate"]))
+    evidence = []
+    if cand_pq:
+        k = max(sorted(cand_pq), key=cand_pq.get)
+        evidence.append((cand_pq[k], fmt_point(k)))
+    if cand_env_uw is not None:
+        evidence.append((cand_env_uw, f"{cand_env_corner} (`ac-iq` envelope)"))
+    cand_worst_uw, cand_worst = max(evidence, key=lambda e: e[0], default=(None, None))
+    control_iq = iq_envelope(fleet["canonical"])
     local = local_probes()
     duts = ("DR-013 archived", "canonical", "sink", "candidate")
     title = {"canonical": "DR-013 fleet", "sink": "DR-012 sink", "candidate": "Candidate"}
@@ -572,10 +611,11 @@ def build(m):
         k = compare.worst_point(swing, "vpp_v", min)
         p(f"\nOutput swing carries no numeric limit in the envelopes (the ratified row is a contiguous-run rule); "
           f"the candidate's smallest is {float(swing[k]['vpp_v']):.2f} Vpp @ {fmt_point(k)}.\n")
-    if not grids["canonical"]["ac"] and control_iq and (control_iq.get("worst_case") or {}).get("value") is not None:
+    control_rows = sum(_number(r.get("iq_a")) is not None for r in grids["canonical"]["ac"].values())
+    if control_iq and control_rows < len(expected):
         w = control_iq["worst_case"]
-        p(f"\nThe DR-013 fleet control's `ac-iq` companion (klt envelope, no table rows because the `ac` sweep was "
-          f"refused) grades its worst `Iq` as {float(w['value']) * 1e6:.2f} µA @ {w['corner_id']}: "
+        p(f"\nThe DR-013 fleet control's `ac-iq` companion (klt envelope; the joined table has `Iq` at {control_rows} "
+          f"of {len(expected)} points) grades its worst `Iq` as {float(w['value']) * 1e6:.2f} µA @ {w['corner_id']}: "
           f"{control_iq['status']}.\n")
 
     p("## Rows the candidate misses\n")
@@ -609,12 +649,12 @@ def build(m):
     p(f"The archived canonical worst case is {canon_worst_uw:.2f} µW @ {fmt_point(canon_worst_point)}; the "
       f"`Iq` budget of {IQ_BUDGET_A * 1e6:g} µA gives the ratified row figure {ROW_FIGURE_UW:.2f} µW at "
       f"{ROW_SUPPLY_V:g} V. \"Power-neutral\" means no higher than the canonical worst case. "
-      + (f"Across {len(cand_ac)} measured nominal points, the highest candidate power is "
-         f"{cand_worst_uw:.2f} µW @ {fmt_point(cand_worst)} "
+      + (f"With finite power at {len(cand_pq)} of {len(expected)} paired points, the highest measured candidate "
+         f"power is {cand_worst_uw:.2f} µW @ {cand_worst} "
          f"({_signed(power_cost(cand_worst_uw, ROW_FIGURE_UW, canon_worst_uw)[0])} µW against the canonical worst "
          f"case, {_signed(power_cost(cand_worst_uw, ROW_FIGURE_UW, canon_worst_uw)[1])} µW against the row figure). "
          if cand_worst_uw is not None else
-         "The candidate has no nominal AC/Iq rows on the paired grid. ")
+         "The candidate has no measured nominal power on the paired grid. ")
       + "Each population is reported without assigning a tolerance.\n")
     p("| Population | Planned | Successful | Failed | Missing | Railed | Sink current median / p95 / max (µA) | "
       "Supply power median / p95 / max (µW) | Samples above canonical worst | Excess of median vs "
@@ -655,9 +695,10 @@ def build(m):
          "no standard fall slew row" if fall is None else
          f"smallest standard fall slew {fall['value']:.2f} V/µs @ {fmt_point(fall['point'])}; "
          f"{len(fall['failing'])} of {fall['points']} points below {fall['limit']:g} V/µs"),
-        (CONDITIONS[2], nominal_power_met(cand_worst_uw, canon_worst_uw, set(cand_ac) == expected),
-         "no nominal AC/Iq rows" if cand_worst_uw is None else
-         f"maximum over {len(cand_ac)} measured nominal points: {cand_worst_uw:.2f} µW @ {fmt_point(cand_worst)}"),
+        (CONDITIONS[2], nominal_power_met(cand_worst_uw, canon_worst_uw, set(cand_pq) == expected),
+         "no measured nominal power" if cand_worst_uw is None else
+         f"highest measured {cand_worst_uw:.2f} µW @ {cand_worst}; finite power at {len(cand_pq)} of "
+         f"{len(expected)} paired points"),
         (CONDITIONS[3], not new_points and railed == 0 and not unmeasured,
          "points failing in the candidate but not in DR-013: "
          + (", ".join(f"{MEAS_LABEL[n]} {len(k)}" for n, k in new_points.items()) or "none")

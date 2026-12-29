@@ -7,6 +7,7 @@ committed-state class pins the study manifest, the DUT identities and the
 generated tables to the committed records.
 """
 
+import copy
 import json
 import math
 import re
@@ -376,14 +377,59 @@ class CommittedStudy(unittest.TestCase):
                                                                    ff: later["tran_sr_icmr"][ff]}})
         self.assertEqual([call.args[1] for call in load.call_args_list], [RP.SINK_SHA, RP.SINK_SHA])
 
-    def test_refused_request_tags_resolve_to_their_campaign_analysis(self):
-        for tag, analysis in (("tran-sr-icmr-fs--40C-1.8V", "tran_sr_icmr"), ("icmr-tt", "icmr"),
-                              ("tran-sr", "tran_sr"), ("tran_sr_icmr", "tran_sr_icmr"),
-                              ("ac-iq", "ac"), ("ac", "ac"), ("dc-swing", "dc_swing")):
-            with self.subTest(tag=tag):
-                self.assertEqual(RP.analysis_of(tag), analysis)
-        with self.assertRaises(RP.RecordError):
-            RP.analysis_of("unknown")
+    def _built(self, ac_rows, envelope_iq_a=None):
+        grids = dict(self.grids, candidate={**self.grids["candidate"], "ac": ac_rows})
+        fleet = dict(self.fleet)
+        if envelope_iq_a is not None:
+            meta, tables = fleet["candidate"][0]
+            grading = copy.deepcopy(meta["spec_row_grading"])
+            grading["rows"]["quiescent_power"] = {"measurements": [{
+                "envelope": "ac-iq", "name": "iq_a", "limits": {"max": 6.5e-05}, "status": "fail",
+                "worst_case": {"corner_id": "ff/1.980V/125C", "value": envelope_iq_a}}]}
+            fleet["candidate"] = [({**meta, "spec_row_grading": grading}, tables), *fleet["candidate"][1:]]
+        with mock.patch.object(RP, "load_fleet", return_value=(grids, fleet, self.archived)):
+            return RP.build(self.manifest)
+
+    def _power_verdict(self, text):
+        return next(line for line in text.splitlines() if "zero nominal power cost" in line)
+
+    def test_iq_envelope_grades_power_when_the_ac_sweep_is_missing(self):
+        line = self._power_verdict(self._built({}, envelope_iq_a=70e-6))
+        self.assertIn("- not met:", line)
+        self.assertIn("138.60 µW", line)
+        line = self._power_verdict(self._built({}, envelope_iq_a=60e-6))
+        self.assertIn("- undetermined:", line)
+
+    def test_nominal_power_pass_needs_15_finite_values(self):
+        row = {"gain_dc_db": "66", "gbw_hz": "22e6", "phase_margin_deg": "68", "iq_a": "6e-5", "pq_w": "1.1e-4"}
+        rows = {k: dict(row) for k in RP.expected_points()}
+        self.assertIn("- met:", self._power_verdict(self._built(rows)))
+        rows[("ff", 125, 1.98)]["pq_w"] = "nan"
+        line = self._power_verdict(self._built(rows))
+        self.assertIn("- undetermined:", line)
+        self.assertIn("14 of 15", line)
+
+    def test_control_iq_envelope_survives_a_partial_ac_sweep(self):
+        row = {"gain_dc_db": "66", "gbw_hz": "22e6", "phase_margin_deg": "68", "iq_a": "6e-5", "pq_w": "1.1e-4"}
+        grids = dict(self.grids, canonical={**self.grids["canonical"], "ac": {("tt", 27, 1.8): row}})
+        with mock.patch.object(RP, "load_fleet", return_value=(grids, self.fleet, self.archived)):
+            self.assertIn("`Iq` at 1 of 15 points) grades its worst `Iq` as 66.63", RP.build(self.manifest))
+
+    def test_retry_link_must_name_the_same_dut_and_request(self):
+        metas = {meta["record_id"]: meta for group in self.fleet.values() for meta, _ in group}
+        refused = self.manifest["retries"]["refused"]
+        RP.check_refusals(self.manifest, metas)
+        cand, sink = (self.manifest[g]["records"][0]["id"] for g in ("candidate", "sink"))
+        cand_retry, control_retry = (self.manifest[g]["records"][1]["id"] for g in ("candidate", "canonical"))
+        for record, request, retry in (
+                (cand, "tran-sr-icmr-ff--40C-1.98V", sink),  # another DUT, no such request
+                (cand, "ac", control_retry),  # same request tag, another DUT
+                (cand, "icmr-fs", cand_retry),  # same DUT, request never re-run
+                (cand, "ac", cand)):  # not a retry
+            entry = next(e for e in refused if (e["record"], e["request"]) == (record, request))
+            manifest = {"retries": {"refused": [{**entry, "retry": [retry]}]}}
+            with self.subTest(request=request, retry=retry), self.assertRaises(RP.RecordError):
+                RP.check_refusals(manifest, metas)
 
     def test_grids_take_each_analysis_from_its_designated_record(self):
         self.assertEqual(set(self.grids["DR-013 archived"]), {"ac", "tran_sr", "dc_swing", "icmr"})

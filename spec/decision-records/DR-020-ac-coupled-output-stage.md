@@ -79,16 +79,18 @@ its klt stderr is a stored artifact of the campaign's manifest.
 | DR-013 control | standard slew, swing and quiescent current at all 15 points; ICMR at FF, SF, SS | AC sweep at all 15; ICMR at TT, FS; ICMR-aware slew at all 15 |
 | DR-012 sink | standard slew at all 15 points; ICMR at FS | ICMR at FF, SF, SS, TT; ICMR-aware slew at 14 of 15 |
 
-Thirty-one of the 75 requests were refused before any unit ran, 21 with
+Thirty-one of the 45 submitted requests were refused before any unit ran, 21 with
 `batch_no_capacity` (capacity wait of 600 s exhausted) and 10 with
 `batch_launch_credentials`. The campaign harness at `18555ca5` did not retry either: klt 0.10
 reports them as a JSON error, which `pvt_sweep.py` records as a request error.
 Each refused AC request was resubmitted once and refused again, so that retry
 is exhausted. The refused ICMR requests were not retried, because each would
 need a new ICMR-plus-ICMR-aware campaign on a fleet that was refusing
-launches. 75 requests were submitted against the plan's 73 (71 distinct, as
-planned) and 455 logical units against 425; the difference is the two AC
-resubmissions and their `ac-iq` companions.
+launches. Against the plan's ceiling of 73 requests and 425 logical units,
+45 requests were submitted (14 accepted, 31 refused) for 455 requested
+unit-attempts: 395 on first attempts and 60 on the two AC resubmissions and
+their `ac-iq` companions. A further 30 dependent transients were skipped
+before a request existed. The unit budget was exceeded.
 
 **Still open.** The candidate's gain, GBW, phase margin and grid quiescent
 power have no fleet measurement; the pre-fleet local TT / 27 °C probe (65.81
