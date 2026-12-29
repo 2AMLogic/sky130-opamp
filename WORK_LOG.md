@@ -9,9 +9,23 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #618**: sim: capacitive-load range of opamp_core in unity feedback (#613)
+- **PR #620**: chore(loom): resync installed Loom to v0.20.200
+- **PR #619**: chore(loom): resync installed Loom to v0.20.199
+- **Issue #613** (closed): Consumer need: stable capacitive load range for use in a V-to-I bias loop
+
 ### 2026-12-28
 
 - **PR #608**: refactor(offset): reuse the drift submit adapter and exit-code mapping in the continuation
+- **PR #617**: refactor(pex): derive batch analysis list from the measurement table (#616)
+- **PR #615**: refactor(offset-drift): reuse provenance results across the gate and report (#612)
+- **PR #611**: Exercise the passive-probe Magic report through its runner
+- **PR #609**: docs: Guide document maintenance update
+- **Issue #616** (closed): Derive the PEX batch analysis list from its measurement table
+- **Issue #612** (closed): Reuse offset-drift provenance results across the gate and report
+- **Issue #610** (closed): Exercise the passive-probe Magic report through its runner
 - **PR #605**: chore(loom): resync installed Loom to v0.20.196
 - **PR #571**: Drop the bench READMEs from the T1 item 9 hash inventory
 - **PR #603**: refactor(offset): judge the drift submission gate on the pairing evidence
