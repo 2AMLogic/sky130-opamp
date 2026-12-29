@@ -252,6 +252,25 @@ class Campaign(unittest.TestCase):
         self.assertEqual(sum(e["meeting"] for e in record["summary"]["per_load"]), 0)
         self.assertNotEqual(code, 0)
 
+    def test_unusable_shared_axis_reports_the_cause_for_every_load(self):
+        cases = (
+            (None, "sim_error"),
+            ({}, "missing_vectors (KeyError: 'frequency_hz')"),
+            ({"frequency_hz": [*FREQ[:-1], FREQ[-1] * 1.01]}, "incomplete_frequency_grid"),
+        )
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.multiple(
+                cl_sweep, CORNERS=["tt"], TEMPS=[27], SUPPLIES=[1.8]):
+            sidecar = Path(tmp) / "vectors.json"
+            report = {"corners": [{"process": "tt", "temperature_c": 27, "supply_v": {"vdd": 1.8},
+                                   "status": "pass", "artifacts": {"complex_vectors": str(sidecar)}}]}
+            for payload, diagnostic in cases:
+                with self.subTest(diagnostic=diagnostic):
+                    sidecar.write_text(json.dumps(payload))
+                    errors = []
+                    rows = cl_sweep.unity_rows(report, errors)
+                    self.assertEqual(errors, [f"{cl} tt/27C/1.8V: {diagnostic}" for cl in cl_sweep.LOADS])
+                    self.assertEqual([r["n_crossings"] for r in rows], [0] * len(cl_sweep.LOADS))
+
     def test_incomplete_vector_artifact_keeps_other_measurements(self):
         for damage, n_bad in (("missing_file", len(cl_sweep.LOADS)), ("missing_vector", 1)):
             with self.subTest(damage=damage):
