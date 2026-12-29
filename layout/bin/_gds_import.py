@@ -24,13 +24,12 @@ a record shorter than its own four-byte header is a ``BuildError``.
 
 from __future__ import annotations
 
-import hashlib
 import shutil
 import struct
 from collections.abc import Iterator
 from pathlib import Path
 
-from _klt_common import BuildError, write_json
+from _klt_common import BuildError, sha256, write_json
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -74,10 +73,6 @@ def normalize_gds_timestamps(path: Path) -> bool:
     if changed:
         path.write_bytes(bytes(data))
     return changed
-
-
-def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 # --------------------------------------------------------------------------

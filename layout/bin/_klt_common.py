@@ -16,6 +16,7 @@ is fatal, and committed JSON is written with one fixed spelling.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shlex
 import subprocess
@@ -117,6 +118,11 @@ def check_toolchain(
             raise BuildError(message + " (see layout/README.md, 'Toolchain')")
         print(f"warning: {message}", file=sys.stderr)
     return {"klt": version.get("version"), "pdk": pdk.get("version")}, pdk
+
+
+def sha256(path: Path) -> str:
+    """Return the lowercase SHA-256 hex digest of the file's raw bytes."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def write_json(path: Path, payload: dict) -> None:
