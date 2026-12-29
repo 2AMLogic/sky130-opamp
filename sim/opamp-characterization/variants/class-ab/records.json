@@ -76,7 +76,7 @@
     "ff": "20261223-174152-18555ca5-8e27f3"
   },
   "retries": {
-    "policy": "PLAN.md: a launch the fleet rejected may be retried, a measured request never is. klt 0.10 reports a refusal after its own 600 s capacity wait as a JSON error (batch_no_capacity, batch_launch_credentials), which pvt_sweep.py records as a request error instead of retrying, so each refused AC request was resubmitted once by hand. An AC campaign carries its ac-iq companion, so the two resubmissions are four requests; 75 requests were submitted against the plan's 73 (71 distinct, as planned) and 455 logical units against 425. The refused icmr requests were not retried: each would need a new icmr-plus-tran_sr_icmr campaign (28 requests) on a fleet that was refusing launches, beyond the plan's caps. Those points are gaps.",
+    "policy": "PLAN.md: a launch the fleet rejected may be retried, a measured request never is. klt 0.10 reports a refusal after its own 600 s capacity wait as a JSON error (batch_no_capacity, batch_launch_credentials), which pvt_sweep.py records as a request error instead of retrying, so each refused AC request was resubmitted once by hand. An AC campaign carries its ac-iq companion, so the two resubmissions are four requests; 45 requests were submitted (14 accepted, 31 refused) against the plan's ceiling of 73, for 455 requested unit-attempts against 425; 30 dependent transients were skipped before a request existed. The refused icmr requests were not retried: each would need a new icmr-plus-tran_sr_icmr campaign (28 requests) on a fleet that was refusing launches, beyond the plan's caps. Those points are gaps.",
     "refused": [
       {
         "record": "20261223-173018-18555ca5-cf175f",

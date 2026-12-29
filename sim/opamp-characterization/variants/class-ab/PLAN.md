@@ -103,3 +103,65 @@ and no new row failure or railed mismatch sample. Compare power separately
 to the ≈128.7 µW row figure. Report each spread and excess without
 assigning a tolerance. A measured miss gets its corner and mechanism.
 Incomplete fleet evidence leaves the grid decision open.
+
+## 2026-12-29 amendment — finish the refused fleet measurements
+
+**Correction of the spent budget.** The original plan's ceiling was 73
+requests and 425 logical units. The 2026-12-23 work actually submitted 45
+requests (14 accepted, 31 refused) for 455 requested unit-attempts: 395
+on first attempts and 60 on four AC resubmissions. Another 30 dependent
+transients (candidate 12, control 6, sink 12) were skipped before a request
+existed. The unit budget was exceeded; the request ceiling was not. This
+amendment budgets the remaining work separately.
+The starting inventory is the three primary campaign records and their
+refusal tags in [records.json](records.json). Each process below uses its
+DR-006 paired supply and all three temperatures (−40, 27 and 125 °C)
+unless a temperature is given.
+
+| Frozen DUT | AC requests × points | Missing ICMR requests × points | Missing ICMR-aware slew requests × points | First attempts | Logical units |
+|---|---|---|---|---:|---:|
+| Candidate `9ec99c5c` | AC and Iq, 2 × 15 | TT, SS, SF, FS, 4 × 3 | All 15, 15 × 1 | 21 | 57 |
+| DR-013 control `e954d17d` | AC, 1 × 15 | TT, FS, 2 × 3 | All 15, 15 × 1 | 18 | 36 |
+| DR-012 sink `7fe48494` | — | TT, FF, SS, SF, 4 × 3 | All except FS / 27 °C, 14 × 1 | 18 | 26 |
+| **Total** | **3 × 15** | **10 × 3** | **44 × 1** | **57** | **119** |
+
+Of the 57 requests, 27 already have a rendered deck in the original
+snapshots. Replay the 27 refusal tags from the three **primary** records
+once each. The four refusal entries from the later AC retries name no new
+work. The 14 already-rendered diagnostic steps use their own campaign's
+measured ICMR: candidate FF (3), control FF/SF/SS (9), sink FS at −40 and
+125 °C (2). Retain the sink's measured, inconclusive FS / 27 °C fall
+classification. The 30 other step requests depend on the 10 missing ICMR
+sweeps. Use the harness's `plan_icmr_steps` on each new ICMR row and
+`build_klt_request` for each usable step. Record an unusable window or
+missing prerequisite at its tuple and leave its launch allowance unspent.
+
+For the control, join the new AC sweep to the **measured** 15-point
+`ac-iq` response from record `20261223-173018-18555ca5-713e54` by process,
+temperature and VDD. Fetch and verify `klt-ac-iq-response.json` from that
+record's artifact manifest (SHA-256
+`7e7c969ba2004ada09d7c1fea408d547feb9d1322146a5a677902e375abf56bf`)
+before launching. A fresh `pvt_sweep.py --analyses ac` would submit its Iq
+companion again. Standard slew, swing, mismatch and the other measured
+ICMR points draw zero requests from this amendment.
+
+**Retry and stop rules.** Allow at most one retry per request, solely for a
+capacity refusal or transient launch-credential failure with zero units
+started and no accepted launch. Charge each attempt its full requested
+units. Count each re-invocation of `klt sim`, including harness retries.
+Capacity polling within the same klt job consumes its 600 s wait. The ceilings are
+114 submissions, 238 requested unit-attempts and 119 distinct units. Keep
+the 600 s batch capacity wait and at most two concurrent submissions.
+Use the frozen requests on the batch backend. The general PVT harness's
+default of 30 outer retries exceeds this allowance. Stop on unavailable
+broker or submit configuration, lost artifact access, an ambiguous launch
+or an exhausted infrastructure retry. Retain job IDs, refusal codes and raw
+artifact references, including partial results. A measured spec miss or an
+inconclusive waveform consumes its point. It has no retry allowance.
+
+Keep standard 0.3–0.7 × VDD slew as the graded stimulus and the guarded
+ICMR step as a diagnostic. At build base `5e7a7614`, PR #504 is open and
+the standard and ICMR-aware slew templates and diagnostic reduction match
+the December 23 campaign. State the **remote** runner klt version from each
+new record alongside its simulator version. The December 23 runner was
+0.10.0; the repository pin at the time of this amendment is 0.10.9.
