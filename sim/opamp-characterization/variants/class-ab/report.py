@@ -53,6 +53,7 @@ ROW_FIGURE_UW = IQ_BUDGET_A * ROW_SUPPLY_V * 1e6
 ANALYSES = ("ac", "tran_sr", "dc_swing", "icmr", "tran_sr_icmr")
 SUFFIX = {"ac": "ac", "tran_sr": "tran-sr", "dc_swing": "dc-swing", "icmr": "icmr", "tran_sr_icmr": "tran-sr-icmr"}
 ANALYSIS_OF = {v: k for k, v in SUFFIX.items()}
+SINK_DIAGNOSTICS = ("icmr", "tran_sr_icmr")  # what the DR-012 sink grid takes from its first fleet record
 GRADED = {
     "gain_dc_db": ("open_loop_dc_gain", "ac", "gain_dc_db", 1.0, "dB"),
     "gbw_hz": ("gbw_cl2pf", "ac", "gbw_hz", 1e-6, "MHz"),
@@ -91,49 +92,67 @@ def load_campaign(rid, sha, analyses=ANALYSES):
     return meta, {a: unique_rows(read_csv(RECORDS, rid, SUFFIX[a]), point_key, rid) for a in analyses}
 
 
+def load_meta(m, group, sha):
+    """`load_campaign` of each record of one DUT's fleet group, in listed order, with the analyses the
+    manifest names for it."""
+    return [load_campaign(e["id"], sha, e.get("analyses", ANALYSES)) for e in m[group]["records"]]
+
+
+def load_sink(m):
+    """`(group, diagnostics)` of the DR-012 sink: `load_meta`'s records, and the first one's rows of
+    `SINK_DIAGNOSTICS`. The grid needs both diagnostics even when the manifest names only some of them
+    (a partial campaign, whose missing points are then listed as gaps), so the first record is read
+    once with the union, and its entry in `group` keeps the manifest's selection for grading."""
+    first, *rest = m["sink"]["records"]
+    listed = first.get("analyses", ANALYSES)
+    meta, rows = load_campaign(first["id"], SINK_SHA, tuple(dict.fromkeys((*listed, *SINK_DIAGNOSTICS))))
+    group = [(meta, {a: rows[a] for a in listed})]
+    group += load_meta({"sink": {"records": rest}}, "sink", SINK_SHA)
+    return group, {a: rows[a] for a in SINK_DIAGNOSTICS}
+
+
 def _differ(a, b):
     return sorted(c for c in set(a) | set(b) if not c.startswith("_") and c != "elapsed_s" and a.get(c) != b.get(c))
 
 
-def load_group(entries, sha):
-    """Rows per analysis of one DUT over its role-tagged fleet records: the campaign's rows, completed
-    with a retry's rows where the campaign has none. A point present in two records must agree in every
-    measured column; the campaign's row is kept and the replicate is reported."""
-    tables, replicates = {a: {} for a in ANALYSES}, []
-    for entry in entries:
-        _, loaded = load_campaign(entry["id"], sha, entry.get("analyses", ANALYSES))
-        for analysis, rows in loaded.items():
+def merge_group(loaded):
+    """Rows per analysis of one DUT over its role-tagged fleet records, as `load_meta` read them in
+    listed order: the campaign's rows, completed with a retry's rows where the campaign has none. A
+    point present in two records must agree in every measured column; the first-listed row is kept."""
+    tables = {a: {} for a in ANALYSES}
+    for meta, by_point in loaded:
+        for analysis, rows in by_point.items():
             for k, r in rows.items():
                 if k in tables[analysis]:
                     cols = _differ(tables[analysis][k], r)
                     if cols:
-                        raise RecordError(f"{analysis} {fmt_point(k)}: {entry['id']} conflicts with an earlier "
-                                          f"record of the same DUT (columns {cols})")
-                    replicates.append(entry["id"])
+                        raise RecordError(f"{analysis} {fmt_point(k)}: {meta['record_id']} conflicts with an "
+                                          f"earlier record of the same DUT (columns {cols})")
                 else:
                     tables[analysis][k] = r
-    return tables, replicates
+    return tables
 
 
 def load_fleet(m):
-    """Rows per DUT: candidate and DR-013 from their fleet records, the DR-012 sink from its archived
-    standard record completed with the fleet diagnostics."""
+    """`(grids, fleet, archived)`, every record read once per call. `grids` holds the rows per analysis
+    of each DUT: candidate and DR-013 from their fleet records, the DR-012 sink from its archived
+    standard record completed with the fleet diagnostics, and the archived DR-013 standard completed
+    with the archived diagnostic's ICMR. `fleet` holds `load_meta`'s records of the candidate, DR-013
+    and DR-012 fleet groups; `archived` the archived DR-013 standard's metadata, the archived DR-013
+    diagnostic's rows and the archived DR-012 standard's metadata."""
     c, s = m["canonical"], m["sink"]
     if any(not m[g]["records"] for g in ("candidate", "sink")):
         raise RecordError("manifest: the candidate and the DR-012 sink each need a fleet record")
-    candidate, _ = load_group(m["candidate"]["records"], CANDIDATE_SHA)
-    canonical, _ = load_group(c["records"], BASE_SHA) if c["records"] else ({a: {} for a in ANALYSES}, [])
-    _, sink_diag = load_campaign(s["records"][0]["id"], SINK_SHA, ("icmr", "tran_sr_icmr"))
-    _, archived = load_campaign(c["archived"]["standard"], BASE_SHA, ("ac", "tran_sr", "dc_swing"))
-    _, archived_diag = load_campaign(c["archived"]["icmr_aware"], BASE_SHA, ("icmr",))
-    _, sink = load_campaign(s["archived"]["standard"], SINK_SHA, ("ac", "tran_sr", "dc_swing"))
-    return {"candidate": candidate, "canonical": canonical,
-            "sink": {**sink, "icmr": sink_diag["icmr"], "tran_sr_icmr": sink_diag["tran_sr_icmr"]},
-            "DR-013 archived": {**archived, "icmr": archived_diag["icmr"]}}
-
-
-def load_meta(m, group, sha):
-    return [load_campaign(e["id"], sha, e.get("analyses", ANALYSES)) for e in m[group]["records"]]
+    sink_group, sink_diag = load_sink(m)
+    fleet = {"candidate": load_meta(m, "candidate", CANDIDATE_SHA), "canonical": load_meta(m, "canonical", BASE_SHA),
+             "sink": sink_group}
+    arch_base_meta, arch_base = load_campaign(c["archived"]["standard"], BASE_SHA, ("ac", "tran_sr", "dc_swing"))
+    _, arch_base_diag = load_campaign(c["archived"]["icmr_aware"], BASE_SHA, ("icmr", "tran_sr_icmr"))
+    arch_sink_meta, arch_sink = load_campaign(s["archived"]["standard"], SINK_SHA, ("ac", "tran_sr", "dc_swing"))
+    return ({"candidate": merge_group(fleet["candidate"]), "canonical": merge_group(fleet["canonical"]),
+             "sink": {**arch_sink, **sink_diag},
+             "DR-013 archived": {**arch_base, "icmr": arch_base_diag["icmr"]}},
+            fleet, (arch_base_meta, arch_base_diag, arch_sink_meta))
 
 
 def graded_limits(metas, names=GRADED):
@@ -419,10 +438,9 @@ def _worst_cell(tables, suffix, col, scale, worst, unit):
 
 
 def build(m):
-    grids = load_fleet(m)
-    c, s = m["canonical"], m["sink"]
-    fleet = {"candidate": load_meta(m, "candidate", CANDIDATE_SHA), "canonical": load_meta(m, "canonical", BASE_SHA),
-             "sink": load_meta(m, "sink", SINK_SHA)}
+    grids, fleet, archived = load_fleet(m)
+    arch_base_meta, arch_base_diag, arch_sink_meta = archived
+    c = m["canonical"]
     for name in fleet:
         roles = [e["role"] for e in m[name]["records"]]
         if "campaign" in roles and roles[0] != "campaign":
@@ -430,9 +448,6 @@ def build(m):
     cand_meta, _ = fleet["candidate"][0]
     base_meta = fleet["canonical"][0][0] if fleet["canonical"] else None
     sink_meta, sink_diag = fleet["sink"][0]
-    arch_base_meta, arch_base = load_campaign(c["archived"]["standard"], BASE_SHA, ("ac", "tran_sr", "dc_swing"))
-    _, arch_base_diag = load_campaign(c["archived"]["icmr_aware"], BASE_SHA, ("icmr", "tran_sr_icmr"))
-    arch_sink_meta, arch_sink = load_campaign(s["archived"]["standard"], SINK_SHA, ("ac", "tran_sr", "dc_swing"))
     limits = graded_limits([meta for group in fleet.values() for meta, _ in group])
     check_refusals(m, {meta["record_id"]: meta for group in fleet.values() for meta, _ in group})
     for name, group in fleet.items():
@@ -658,7 +673,7 @@ def build(m):
             ("DR-013 fleet control against its archived standard, rise SR", grids["canonical"]["tran_sr"],
              grids["DR-013 archived"]["tran_sr"], "sr_rise_v_per_us"),
             ("DR-012 sink fleet re-measurement against its archived standard, fall SR", sink_diag["tran_sr"],
-             arch_sink["tran_sr"], "sr_fall_v_per_us"),
+             grids["sink"]["tran_sr"], "sr_fall_v_per_us"),
             ("Candidate fleet against the pre-fleet local probes, fall SR", grids["candidate"]["tran_sr"],
              {k: v for k, v in local.items()}, "sr_fall_v_per_us"),
             ("Candidate fleet against the pre-fleet local probes, rise SR", grids["candidate"]["tran_sr"],
