@@ -264,25 +264,53 @@ def unity_rows(report: dict, errors: list[str], loads: tuple[str, ...] = LOADS) 
 
 
 def control_rows(report: dict, errors: list[str]) -> list[dict]:
-    """pvt_sweep's 2 pF DC-servo `ac` request, compared per point with the cited record."""
+    """Compare usable 2 pF DC-servo measurements with the cited record, including limit misses."""
     ref_path = p.RECORDS_DIR / f"{CONTROL_REFERENCE}-ac.csv"
     with ref_path.open() as f:
         ref = {p._report_key(r["corner"], float(r["temp_c"]), float(r["vdd_v"]), by_supply=True): r
                for r in csv.DictReader(f)}
     units = p._corner_values(report, by_supply=True)
+    measurements = ("gbw_hz", "phase_margin_deg")
     rows = []
     for corner, temp, vdd in p.supply_points(CORNERS, TEMPS, "cartesian", SUPPLIES):
         key = p._report_key(corner, temp, vdd, by_supply=True)
-        unit = units.get(key, {})
-        v = unit.get("values", {})
-        if (unit.get("status") != "pass" or v.get("gbw_hz") is None
-                or v.get("phase_margin_deg") is None or key not in ref):
-            errors.append(f"control {corner}/{temp:g}C/{vdd:g}V: failed or missing value or reference")
+        label = f"control {corner}/{temp:g}C/{vdd:g}V"
+        unit = units.get(key)
+        if unit is None or key not in ref:
+            errors.append(f"{label}: missing {'klt response unit' if unit is None else 'reference point'}")
+            continue
+        status = unit["status"]
+        diagnostic = next((d for d in unit["diagnostics"] if d.get("severity") == "error"), None)
+        if diagnostic is not None:
+            errors.append(f"{label}: {diagnostic.get('code')}: {diagnostic.get('message')}")
+            continue
+        if status not in ("pass", "fail"):
+            errors.append(f"{label}: unusable klt unit status {status!r}")
+            continue
+        raw = unit["values"]
+        nonnumeric = [name for name in measurements
+                      if raw.get(name) is not None and type(raw[name]) not in (int, float)]
+        if nonnumeric:
+            errors.append(f"{label}: nonnumeric measurements {nonnumeric} ({status})")
+            continue
+        try:
+            measured = p._need(raw, label, measurements, status)
+        except p.HarnessError as exc:
+            errors.append(str(exc))
+            continue
+        except OverflowError:
+            errors.append(f"{label}: out-of-range numeric measurements {measurements} ({status})")
+            continue
+        if measured["gbw_hz"] <= 0:
+            errors.append(f"{label}: gbw_hz must be positive (got {measured['gbw_hz']:g})")
             continue
         rows.append({"corner": corner, "temp_c": temp, "vdd_v": vdd,
-                     "gbw_hz": v["gbw_hz"], "phase_margin_deg": v["phase_margin_deg"],
+                     **measured,
                      "ref_gbw_hz": float(ref[key]["gbw_hz"]),
-                     "ref_phase_margin_deg": float(ref[key]["phase_margin_deg"])})
+                     "ref_phase_margin_deg": float(ref[key]["phase_margin_deg"]),
+                     "status": status})
+        if status == "fail":
+            errors.append(f"{label}: failed a control limit")
     return rows
 
 

@@ -1,5 +1,6 @@
 """Crossover / phase-margin extraction and load summary of bin/cl_sweep.py (issue #613)."""
 
+import csv
 import json
 import math
 import sys
@@ -117,16 +118,32 @@ class Summarize(unittest.TestCase):
 
 
 class Campaign(unittest.TestCase):
+    CONTROL_POINT = ("tt", 125.0, 1.62)
+
     def run_campaign(self, status, *, include_vectors=False, n_freq=len(cl_sweep.UNITY_AC_FREQS),
-                     damage=None, local_tags=(), duplicate_tag=None):
+                     damage=None, local_tags=(), duplicate_tag=None,
+                     control_values=None, control_status="pass"):
         p = cl_sweep.p
         pdk = SimpleNamespace(matches_pin=True, variant="sky130A", installed_commit="pin",
                               pin={"open_pdks_commit": "pin"})
-        control = {"status": "pass", "corners": [
-            {"process": corner, "temperature_c": temp, "supply_v": {"vdd": vdd}, "status": "pass",
-             "measurements": [{"name": "gbw_hz", "value": 1e7}, {"name": "phase_margin_deg", "value": 65}]}
-            for corner, temp, vdd in p.supply_points(cl_sweep.CORNERS, cl_sweep.TEMPS, "cartesian", cl_sweep.SUPPLIES)
-        ]}
+        reference = p.RECORDS_DIR / f"{cl_sweep.CONTROL_REFERENCE}-ac.csv"
+        with reference.open() as f:
+            ref = {(r["corner"], float(r["temp_c"]), float(r["vdd_v"])): r for r in csv.DictReader(f)}
+        points = list(p.supply_points(cl_sweep.CORNERS, cl_sweep.TEMPS, "cartesian", cl_sweep.SUPPLIES))
+        control = {"status": control_status, "corners": []}
+        for point in points:
+            corner, temp, vdd = point
+            values = {name: float(ref[point][name]) for name in ("gbw_hz", "phase_margin_deg")}
+            unit_status = "pass"
+            if point == self.CONTROL_POINT:
+                values.update(control_values or {})
+                unit_status = control_status
+            control["corners"].append({
+                "process": corner, "temperature_c": temp, "supply_v": {"vdd": vdd}, "status": unit_status,
+                "measurements": [{"name": name, "value": value,
+                                  "status": unit_status if name == "phase_margin_deg" else "pass"}
+                                 for name, value in values.items()],
+            })
 
         def submit(path, tag, stage, backend):
             env = {} if tag in local_tags else {"environment": {"remote": {"job_id": tag}}}
@@ -154,40 +171,82 @@ class Campaign(unittest.TestCase):
                     partial = stage / "partial.json"
                     partial.write_text(json.dumps(payload))
                     paths[0] = str(partial)
-                unity["corners"] = [{**point, "artifacts": {"complex_vectors": path}}
-                                    for point, path in zip(control["corners"], paths)]
+                unity["corners"] = [
+                    {"process": corner, "temperature_c": temp, "supply_v": {"vdd": vdd}, "status": "pass",
+                     "artifacts": {"complex_vectors": path}}
+                    for (corner, temp, vdd), path in zip(points, paths)
+                ]
             if duplicate_tag == tag:
                 unity["corners"] = unity["corners"] + unity["corners"][:1]
             return unity, 1.0, None
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            reference = f"{cl_sweep.CONTROL_REFERENCE}-ac.csv"
-            (root / reference).write_bytes((p.RECORDS_DIR / reference).read_bytes())
+            (root / reference.name).write_bytes(reference.read_bytes())
             with (mock.patch.multiple(p, RECORDS_DIR=root, SNAPSHOT_DIR=root / "snapshots", REPO_ROOT=root,
                                       resolve_pdk=lambda: pdk, git_sha=lambda _: "abcdef1",
                                       klt_version=lambda: "test", _timed_klt_submit=submit),
                   mock.patch.multiple(p.artifact_store, preflight=mock.Mock(), stage_dir=mock.Mock(return_value=root),
                                       store=mock.Mock())):
                 code = cl_sweep.main()
-            return code, json.loads(next(root.glob("*.clload.json")).read_text())
+            record = json.loads(next(root.glob("*.clload.json")).read_text())
+            control_csv = root / f"{record['record_id']}-clload-control.csv"
+            control_rows = []
+            if control_csv.exists():
+                with control_csv.open() as f:
+                    control_rows = list(csv.DictReader(f))
+            return code, record, control_rows
+
+    def test_control_limit_miss_is_included_in_drift_and_keeps_grade(self):
+        code, record, controls = self.run_campaign(
+            "pass", include_vectors=True,
+            control_values={"gbw_hz": 18e6, "phase_margin_deg": 59.0}, control_status="fail")
+        self.assertEqual(code, 1)
+        self.assertEqual(record["errors"], ["ac: report status fail", "control tt/125C/1.62V: failed a control limit"])
+        self.assertEqual(record["control"]["points"], 45)
+        self.assertAlmostEqual(record["control"]["max_abs_pm_diff_deg"], 5.28773552655947)
+        self.assertAlmostEqual(record["control"]["max_rel_gbw_diff"], 1 - 18e6 / 18448800)
+        self.assertEqual(len(controls), 45)
+        failed, = (r for r in controls if r["status"] == "fail")
+        self.assertEqual((failed["corner"], float(failed["temp_c"]), float(failed["vdd_v"])),
+                         self.CONTROL_POINT)
+        self.assertEqual(float(failed["phase_margin_deg"]), 59.0)
+
+    def test_invalid_control_measurements_are_reported_and_excluded(self):
+        for name, value in (("phase_margin_deg", math.nan), ("phase_margin_deg", math.inf),
+                            ("gbw_hz", math.inf), ("gbw_hz", 0.0), ("gbw_hz", -1.0),
+                            ("phase_margin_deg", None), ("gbw_hz", "invalid"), ("gbw_hz", True)):
+            with self.subTest(name=name, value=value):
+                code, record, controls = self.run_campaign(
+                    "pass", include_vectors=True, control_values={name: value})
+                self.assertEqual(code, 1)
+                error, = record["errors"]
+                self.assertTrue(error.startswith("control tt/125C/1.62V:"), error)
+                self.assertIn(name, error)
+                self.assertEqual(record["control"]["points"], 44)
+                self.assertEqual(record["control"]["max_abs_pm_diff_deg"], 0.0)
+                self.assertEqual(record["control"]["max_rel_gbw_diff"], 0.0)
+                self.assertEqual(len(controls), 44)
+                self.assertNotIn(self.CONTROL_POINT, {
+                    (r["corner"], float(r["temp_c"]), float(r["vdd_v"])) for r in controls
+                })
 
     def test_missing_unity_coverage_keeps_diagnostics_and_fails(self):
         for status in ("fail", "pass"):
             with self.subTest(status=status):
-                code, record = self.run_campaign(status)
+                code, record, _ = self.run_campaign(status)
                 self.assertEqual(record["control"]["points"], 45)
                 self.assertEqual(sum(e.endswith("sim_error") for e in record["errors"]), 765)
                 self.assertNotEqual(code, 0)
 
     def test_measured_low_margin_is_successful_characterization(self):
-        code, record = self.run_campaign("pass", include_vectors=True)
+        code, record, _ = self.run_campaign("pass", include_vectors=True)
         self.assertEqual(record["errors"], [])
         self.assertIsNone(record["summary"]["largest_all_corner_pass"])
         self.assertEqual(code, 0)
 
     def test_truncated_trace_cannot_pass(self):
-        code, record = self.run_campaign("pass", include_vectors=True, n_freq=301)
+        code, record, _ = self.run_campaign("pass", include_vectors=True, n_freq=301)
         self.assertEqual(sum(e.endswith("incomplete_frequency_grid") for e in record["errors"]), 765)
         self.assertIsNone(record["summary"]["largest_all_corner_pass"])
         self.assertEqual(sum(e["meeting"] for e in record["summary"]["per_load"]), 0)
@@ -196,7 +255,7 @@ class Campaign(unittest.TestCase):
     def test_incomplete_vector_artifact_keeps_other_measurements(self):
         for damage, n_bad in (("missing_file", len(cl_sweep.LOADS)), ("missing_vector", 1)):
             with self.subTest(damage=damage):
-                code, record = self.run_campaign("pass", include_vectors=True, damage=damage)
+                code, record, _ = self.run_campaign("pass", include_vectors=True, damage=damage)
                 self.assertEqual(len(record["errors"]), n_bad)
                 self.assertTrue(all("missing_vectors (" in e for e in record["errors"]))
                 per_load = record["summary"]["per_load"]
@@ -207,7 +266,7 @@ class Campaign(unittest.TestCase):
     def test_response_without_fleet_provenance_is_not_graded(self):
         for tag in ("ac", "cl-unity"):
             with self.subTest(tag=tag):
-                code, record = self.run_campaign("pass", include_vectors=True, local_tags=(tag,))
+                code, record, _ = self.run_campaign("pass", include_vectors=True, local_tags=(tag,))
                 self.assertIn(f"{tag}: batch response carries no environment.remote provenance -- refusing",
                               record["errors"])
                 self.assertEqual([j["tag"] for j in record["klt_jobs"]], ["ac", "cl-unity"])
@@ -219,7 +278,7 @@ class Campaign(unittest.TestCase):
     def test_duplicate_corner_loses_only_its_own_job(self):
         for tag in ("ac", "cl-unity"):
             with self.subTest(tag=tag):
-                code, record = self.run_campaign("pass", include_vectors=True, duplicate_tag=tag)
+                code, record, _ = self.run_campaign("pass", include_vectors=True, duplicate_tag=tag)
                 self.assertTrue(any(e.startswith(f"{tag}: duplicate klt report unit 46 ") for e in record["errors"]))
                 self.assertEqual(record["control"]["points"], 0 if tag == "ac" else 45)
                 flagged = sum(e["flagged"] for e in record["summary"]["per_load"])
@@ -227,7 +286,7 @@ class Campaign(unittest.TestCase):
                 self.assertNotEqual(code, 0)
 
     def test_failed_report_with_complete_vectors_still_fails(self):
-        code, record = self.run_campaign("fail", include_vectors=True)
+        code, record, _ = self.run_campaign("fail", include_vectors=True)
         self.assertIn("cl-unity: report status fail", record["errors"])
         self.assertNotEqual(code, 0)
 
