@@ -1,6 +1,7 @@
 """Submit the refused DR-020 measurements under PLAN.md's 2026-12-29 amendment.
 
     python3 resume.py submit [--stop-after EPOCH_S]
+    python3 resume.py record
 
 Replays the frozen requests of the three primary campaigns byte for byte, and builds the ICMR-aware
 transients that depend on a fresh ICMR window as that window arrives. Each request is submitted once,
@@ -12,13 +13,16 @@ so an interrupted run resumes without resubmitting anything.
 from __future__ import annotations
 
 import argparse
+import csv
 import heapq
 import json
+import platform
 import shutil
 import sys
 import tempfile
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -215,6 +219,127 @@ class Campaign:
                     self.active -= 1
                     self.lock.notify_all()
 
+    def record(self):
+        """One append-only record per DUT, reduced by pvt_sweep's own folding and grading code from the
+        stored responses. Nothing is submitted."""
+        klt = pvt.artifact_store.preflight()
+        for dut, info in self.state["duts"].items():
+            if not info.get("recorded"):
+                self.record_dut(dut, info, klt)
+                info["recorded"] = True
+                self.save()
+
+    def record_dut(self, dut, info, klt):
+        rid, origin = info["record_id"], info["origin"]
+        snap = ARCHIVE / rid
+        log_dir = pvt.artifact_store.stage_dir(pvt.ARTIFACT_BENCH, rid)
+        config = pvt.CampaignConfig(dut_path=pvt.REPO_ROOT / info["dut"]["snapshot_path"])
+        requests = {r["tag"]: r for r in self.state["requests"].values() if r["dut"] == dut}
+        sent = {t: r for t, r in requests.items() if r["attempts"]}
+        joined = json.loads((ARCHIVE.parent / "records" / f"{origin}.json").read_text())
+        build = pvt.build_klt_request
+        temps = [float(t) for t in pvt.DEFAULT_TEMPS_C]
+
+        def frozen(analysis, cm_point, vdd, pdk, corners, temps_c, req_dir, *args, **kw):
+            built, tag = build(analysis, cm_point, vdd, pdk, corners, temps_c, req_dir, *args, **kw)
+            for path in (built, built.with_name(f"{tag}-body.spice")):
+                kept = snap / path.name
+                if not kept.is_file():  # the joined ac-iq companion only
+                    continue
+                if path.read_bytes() != kept.read_bytes():
+                    raise pvt.HarnessError(f"{rid}: rebuilt {path.name} differs from the submitted bytes")
+            return built, tag
+
+        def stored(req_path, tag, _log_dir, _backend):
+            if dut == "canonical" and tag == "ac-iq":
+                report = json.loads((STATE.parent / "class-ab-inputs" / "control-ac-iq-response.json").read_text())
+                return report, 0.0, None
+            r = sent[tag]
+            last = r["attempts"][-1]
+            path = log_dir / last["outdir"] / "attempt-response.json"
+            if path.is_file():
+                return json.loads(path.read_text()), last.get("wall_s", 0.0), None
+            return None, 0.0, pvt.HarnessError(f"{last.get('code')}: {last.get('error')}")
+
+        results = {a: [] for a in ("ac", "icmr", "tran_sr_icmr")}
+        errors, jobs, reports = [], [], []
+        pvt.build_klt_request, pvt._timed_klt_submit = frozen, stored
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                common = (Path(tmp), log_dir, snap, results, errors, jobs, reports)
+                if "ac" in sent:
+                    pvt.run_klt_analyses(["ac"], self.pdk, list(pvt.DEFAULT_CORNERS), temps, "batch", *common,
+                                         config=config)
+                corners = [c for c in pvt.DEFAULT_CORNERS if f"icmr-{c}" in sent]
+                if corners:
+                    pvt.run_klt_analyses(["icmr"], self.pdk, corners, temps, "batch", *common, config=config)
+                old = pvt.RECORDS_DIR / f"{origin}-icmr.csv"
+                rows = list(csv.DictReader(old.open())) if old.is_file() else []
+                for row in rows:
+                    row.update({k: float(row[k]) for k in ("temp_c", "vdd_v", "icmr_low_v", "icmr_high_v")})
+                rows += results["icmr"]
+                wanted = []
+                for row in rows:
+                    key = (row["corner"], float(row["temp_c"]), float(row["vdd_v"]))
+                    step = next(iter(pvt.plan_icmr_steps([row]).values()))
+                    tag = f"tran-sr-icmr-{key[0]}-{key[1]:g}C-{key[2]:g}V"
+                    if dut == "sink" and key[:2] == ("fs", 27.0):
+                        continue
+                    if tag in sent or not step["usable"]:
+                        wanted.append(row)
+                    elif tag not in requests or requests[tag]["status"] == "pending":
+                        errors.append(f"{tag}: usable ICMR window, request not submitted")
+                std = list(csv.DictReader((pvt.RECORDS_DIR / f"{origin}-tran-sr.csv").open()))
+                for row in std:
+                    row.update({k: float(row[k]) for k in ("temp_c", "vdd_v")})
+                pvt.run_tran_sr_icmr(self.pdk, list(pvt.DEFAULT_CORNERS), "batch", Path(tmp), log_dir, snap,
+                                     results, errors, jobs, reports, "paired",
+                                     list(pvt.CARTESIAN_SUPPLIES_V), wanted, std, config=config)
+        finally:
+            pvt.build_klt_request = build
+        for job in jobs:
+            if dut == "canonical" and job["tag"] == "ac-iq":
+                job["joined_from"] = origin
+        for tag, r in requests.items():
+            if not r["attempts"] and kind_of(tag) != "slew":
+                errors.append(f"{tag}: not submitted")
+
+        manifest, _ = pvt.artifact_store.store(pvt.ARTIFACT_BENCH, rid, log_dir, klt)
+        written = {a: rows for a, rows in results.items() if rows}
+        for analysis, rows in written.items():
+            with (pvt.RECORDS_DIR / f"{rid}-{analysis.replace('_', '-')}.csv").open("x", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=pvt.FIELDNAMES[analysis], lineterminator="\n")
+                writer.writeheader()
+                writer.writerows(rows)
+        record = {
+            "record_id": rid,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "git": {"sha": pvt.git_sha(pvt.REPO_ROOT)},
+            "dut": info["dut"],
+            "experiment": joined["experiment"],
+            "matrix": {**joined["matrix"], "analyses": sorted(written), "n_failed": len(errors),
+                       "n_runs": sum(r["units"] * len(r["attempts"]) for r in requests.values()),
+                       "execution": {**joined["matrix"]["execution"], "klt_analyses": sorted(written)}},
+            "resumes": origin,
+            "submissions": [{"request": t, "units": r["units"], "status": r["status"],
+                             "attempts": [{k: v for k, v in a.items() if k != "outdir"} for a in r["attempts"]]}
+                            for t, r in sorted(requests.items())],
+            "pdk": {**joined["pdk"], "root": str(self.pdk.root), "installed_commit": self.pdk.installed_commit,
+                    "matches_pin": self.pdk.matches_pin},
+            "tools": {**joined["tools"], "python": platform.python_version(),
+                      "klt": pvt.klt_version(), "klt_cmd": " ".join(pvt.KLT_CMD)},
+            "klt_jobs": jobs, "klt_crosscheck": None,
+            **({"spec_row_grading": pvt.spec_row_grading(reports, results, supply_mode="paired",
+                                                         supplies=list(pvt.CARTESIAN_SUPPLIES_V))}
+               if reports else {}),
+            "tran_sr_icmr_summary": pvt.tran_sr_icmr_summary(results["tran_sr_icmr"]),
+            "links": {f"{a}_csv": f"{pvt.REPO_REL_RECORDS}/{rid}-{a.replace('_', '-')}.csv" for a in written},
+            "artifacts": {"manifest": manifest.relative_to(pvt.REPO_ROOT).as_posix()},
+            "errors": errors,
+        }
+        pvt.write_new(pvt.RECORDS_DIR / f"{rid}.json", json.dumps(record, indent=2) + "\n")
+        print(f"{dut}: {rid} " + " ".join(f"{a}={len(r)}" for a, r in written.items()) + f" errors={len(errors)}")
+
     def submit(self, stop_after):
         pvt.artifact_store.preflight()
         for key, r in self.state["requests"].items():
@@ -235,11 +360,12 @@ class Campaign:
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=("submit",))
+    p.add_argument("command", choices=("submit", "record"))
     p.add_argument("--stop-after", type=float, default=float("inf"),
                    help="start no new request after this Unix time")
     args = p.parse_args()
-    Campaign().submit(args.stop_after)
+    campaign = Campaign()
+    campaign.submit(args.stop_after) if args.command == "submit" else campaign.record()
 
 
 if __name__ == "__main__":
