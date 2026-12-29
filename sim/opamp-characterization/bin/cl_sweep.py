@@ -221,16 +221,6 @@ def _loop_gain(data: dict, tag: str) -> list[complex]:
     return [tian_loop_gain(*q) for q in zip(*vectors)]
 
 
-def _grade_load(data: dict, tag: str) -> dict:
-    """analyze_loop_gain, but only for vectors spanning the whole requested grid: a
-    truncated trace can hide later crossings and so fake a unique one."""
-    freq = data["frequency_hz"]
-    if len(freq) != len(UNITY_AC_FREQS) or not all(
-            math.isclose(f, e, rel_tol=1e-6) for f, e in zip(freq, UNITY_AC_FREQS)):
-        return {"status": "incomplete_frequency_grid", "n_crossings": 0}
-    return analyze_loop_gain(freq, _loop_gain(data, tag))
-
-
 def unity_rows(report: dict, errors: list[str], loads: tuple[str, ...] = LOADS) -> list[dict]:
     units = p._corner_values(report, by_supply=True)
     rows = {cl: [] for cl in loads}
@@ -238,21 +228,27 @@ def unity_rows(report: dict, errors: list[str], loads: tuple[str, ...] = LOADS) 
     for corner, temp, vdd in p.supply_points(CORNERS, TEMPS, "cartesian", SUPPLIES):
         info = units.get(p._report_key(corner, temp, vdd, by_supply=True))
         sidecar = (info or {}).get("artifacts", {}).get("complex_vectors")
-        data, unit_status, unit_detail = None, "sim_error", ""
+        unit_status, unit_detail = "sim_error", ""
         if info is not None and info["status"] == "pass" and sidecar:
             try:
                 data = json.loads(Path(sidecar).read_text())
+                if data is not None:
+                    # A truncated shared axis can hide later unity crossings for any load.
+                    freq = data["frequency_hz"]
+                    complete = len(freq) == len(UNITY_AC_FREQS) and all(
+                        math.isclose(f, expected, rel_tol=1e-6) for f, expected in zip(freq, UNITY_AC_FREQS))
+                    unit_status = "ok" if complete else "incomplete_frequency_grid"
             except bad_artifact as exc:
                 unit_status, unit_detail = "missing_vectors", f"{type(exc).__name__}: {exc}"
         for cl in loads:
             row = dict.fromkeys(FIELDS)
             row.update(cl=cl, cl_f=load_farads(cl), corner=corner, temp_c=temp, vdd_v=vdd)
             detail = unit_detail
-            if data is None:
+            if unit_status != "ok":
                 row.update(status=unit_status, n_crossings=0)
             else:
                 try:
-                    row.update(_grade_load(data, tag_of(cl)))
+                    row.update(analyze_loop_gain(freq, _loop_gain(data, tag_of(cl))))
                 except bad_artifact as exc:
                     row.update(status="missing_vectors", n_crossings=0)
                     detail = f"{type(exc).__name__}: {exc}"
