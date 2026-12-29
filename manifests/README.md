@@ -346,22 +346,19 @@ identified there.
         same response (`klt_vs_python_agrees: true`, worst 2.7e-4 relative —
         the 6-significant-figure print floor), so a silently-ignored request
         option would show up as a disagreement.
-    - **Item 6 (Monte Carlo)**: uncited. The offset row now has measured
+    - **Item 6 (Monte Carlo)** declares two gaps in `spec_rows."6"`, one
+      for input-referred offset and one for CMRR. The offset row has measured
       mismatch Monte Carlo data (issue #85, N = 300 per corner, sigma about
       8.4-8.7 mV at 27 C / 1.8 V, open-loop; record
       [`campaign-20261009-offset-mc300.md`](../sim/offset-capability/records/campaign-20261009-offset-mc300.md))
       and a numeric target (sigma <= 0.275 mV) **proposed** by
       [DR-009](../spec/decision-records/DR-009-offset-target.md). The row is
       **OPEN**: DR-009 is not ratified, and the measurement does not meet
-      the proposed target. Those are `klt sim` and campaign records, not
-      the `klt yield` report the item's checklist text names as its
-      machine-checkable evidence, so the remaining item-6 gap is an
-      evidence-kind one: no `klt yield` report (and no item-6 citation)
-      exists. Matching and any other statistical rows are not covered by
-      that campaign. CMRR is one of them: its floor is ratified (DR-008,
-      issue #361) as a nominal-device, pre-layout figure, and no CMRR
-      mismatch campaign has been run, so the mismatch-inclusive margin
-      against 50 dB is unknown.
+      the proposed target. Item 6 requires a `klt yield` report for the
+      current DUT. For CMRR, the 50 dB item 5 floor applies to the nominal
+      schematic. No SKY130 CMRR mismatch campaign has measured a statistical
+      floor or its margin against 50 dB. DR-008 describes the evidence needed
+      to ratify a mismatch-inclusive bound. [DR-008](../spec/decision-records/DR-008-cmrr-target.md)
     - **Items 9 and 10 (attested inventories)** cite generic envelopes
       produced by `klt signoff --attest N --inventory
       manifests/inventory/itemN.json` (issue
@@ -598,8 +595,8 @@ is inside [`sky130-opamp.signoff.json`](sky130-opamp.signoff.json):
   spec question routed to
   [#277](https://github.com/2AMLogic/sky130-opamp/issues/277), not a design
   verdict. See the per-item rationale above.
-- **Item 6 (Monte Carlo) — `unmet` / `no_evidence`**, for the reason recorded
-  per item above (no `klt yield` report exists).
+- **Item 6 (Monte Carlo) — `unmet` / `partial_coverage`**. Both CMRR and
+  offset are declared gaps. Neither has a cited `klt yield` report.
 
 Known item-level gates on the path forward (partial layout and measured
 offset exist, but neither earns an additional item; nothing here claims
@@ -632,9 +629,8 @@ full-core signoff or ratification):
   ([#274](https://github.com/2AMLogic/sky130-opamp/issues/274)), and PSRR,
   area and offset stay `[TBD]`, OPEN or proposed in
   `spec/target-spec.md`. See the per-item rationale above.
-- Item 6 (Monte Carlo): measured offset data exists against a proposed
-  (DR-009), OPEN target, and does not meet it; the remaining gate is a
-  `klt yield` report and citation — see the per-item rationale above.
+- Item 6 needs mismatch evidence for CMRR and offset. The existing offset
+  campaign misses the proposed DR-009 target. The CMRR campaign is outstanding.
 - Item 7 (post-layout): re-run `klt pex` on the re-routed layout and re-cite
   it. The figures and attribution split above describe the previous layout.
 - Items 2, 3, 4 and 11 are cited on the assembled core; the open gaps

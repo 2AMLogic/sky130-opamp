@@ -17,7 +17,7 @@
   },
   "spec_status": {
     "state": "RATIFIED (partial)",
-    "detail": "14 of 17 rows are ratified under DR-003 and DR-008. Input-referred offset, PSRR, and area remain OPEN.",
+    "detail": "14 of 17 rows are ratified under DR-003 and DR-008. The CMRR floor covers the nominal schematic only. Mismatch-inclusive CMRR remains open under item 6. Input-referred offset, PSRR, and area remain OPEN.",
     "source": "spec/target-spec.md"
   },
   "consumers": [

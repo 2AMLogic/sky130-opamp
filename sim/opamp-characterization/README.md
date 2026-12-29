@@ -1025,11 +1025,15 @@ saturation, not a proof of it.
 ### CMRR bench (`opamp_cmrr.spice.tmpl`, issue #53)
 
 One deck, two instances of the op-amp with the `opamp_ac` DC servo
-(`Rfb = 1e12`, `Cfb = 1 F`). Instance D drives AC on `inp` only
-(`vdb(out) = Adm`); instance C returns `Cfb` to the AC-driven `inp` node so the
-same AC reaches `inn` and `inp` together (`vdb(out) = Acm`). Both share the
-corner solve, temperature and tool versions, so `CMRR(f) = Adm(f) - Acm(f)` is
-a same-deck quantity. Run at two DC common-mode points: `0.5*VDD` and
+(`Rfb = 1e12`, `Cfb = 1 F`). Instance D drives 1 V AC on `inp` alone.
+With 1 V differential and 0.5 V common mode, its `adm_*_db` reading is
+`20 log10 |Ad + Acm/2|`, where both gains are linear. Instance C returns
+`Cfb` to the AC-driven `inp` node, driving both inputs together. Its
+`acm_*_db` reading is `20 log10 |Acm|`. The difference estimates CMRR at
+the same bias, frequency and corner. The single-ended drive contributes
+less than 0.012 dB of error at the nominal grid minimum. [DR-008](../../spec/decision-records/DR-008-cmrr-target.md)
+
+The two DC common-mode points are `0.5*VDD` and
 `0.956 V` (centre of the 0.888..1.024 V target window). Reported at 1 Hz, 10 Hz,
 100 Hz, 1 kHz, 10 kHz, 100 kHz and 1 MHz plus GBW; the spot frequency named for
 comparison is 1 kHz.

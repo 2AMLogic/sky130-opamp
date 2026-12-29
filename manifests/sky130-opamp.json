@@ -180,6 +180,18 @@
         "id": "area",
         "gap": "not a PVT-simulated row: a post-layout quantity, [TBD] in spec/target-spec.md. Tracker #3"
       }
+    ],
+    "6": [
+      {
+        "id": "input_referred_offset",
+        "ratified": false,
+        "gap": "DR-009's offset target is proposed. The existing offset Monte Carlo campaign has no cited klt yield report on the current DUT."
+      },
+      {
+        "id": "cmrr",
+        "ratified": false,
+        "gap": "DR-008 covers the nominal schematic under item 5. The mismatch-inclusive CMRR bound is open pending a SKY130 mismatch Monte Carlo campaign and klt yield report at both biases and spot frequencies across the 45-point grid. The margin against 50 dB is unknown."
+      }
     ]
   }
 }

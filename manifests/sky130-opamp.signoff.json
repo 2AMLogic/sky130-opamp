@@ -367,6 +367,30 @@
       "verdict": null,
       "yield": null,
       "sources": []
+    },
+    {
+      "id": "input_referred_offset",
+      "item": 6,
+      "state": "gap",
+      "gap": "DR-009's offset target is proposed. The existing offset Monte Carlo campaign has no cited klt yield report on the current DUT.",
+      "limits": null,
+      "unit": null,
+      "worst": null,
+      "verdict": null,
+      "yield": null,
+      "sources": []
+    },
+    {
+      "id": "cmrr",
+      "item": 6,
+      "state": "gap",
+      "gap": "DR-008 covers the nominal schematic under item 5. The mismatch-inclusive CMRR bound is open pending a SKY130 mismatch Monte Carlo campaign and klt yield report at both biases and spot frequencies across the 45-point grid. The margin against 50 dB is unknown.",
+      "limits": null,
+      "unit": null,
+      "worst": null,
+      "verdict": null,
+      "yield": null,
+      "sources": []
     }
   ],
   "tier": null,
@@ -375,8 +399,7 @@
   "t1_met_count": 7,
   "unmet_reason_counts": {
     "check_failed": 1,
-    "no_evidence": 1,
-    "partial_coverage": 1,
+    "partial_coverage": 2,
     "stale_evidence": 1
   },
   "source_doc": "manifests/design-evidence-tiers.md",
@@ -815,9 +838,26 @@
       "text": "any accuracy, offset, or matching spec row is statistical; a corner matrix (or STA corner sweep) cannot validate it. This applies to whichever spec rows are actually statistical, regardless of block kind \u2014 most digital spec rows (functional correctness, Fmax, timing closure) are not, and a block whose spec has no statistical row must say so explicitly rather than omit the item. Where it does apply, MC runs need a recorded seed, sample count, a deterministic negative control, and results combined with (not instead of) process corners (#344). A `klt yield` JSON report \u2014 a yield estimate with its confidence interval, sample-size verdict, and Cpk/sigma-to-spec against the row's own limits \u2014 is the machine-checkable evidence for this item (`klt signoff`'s tier-verdict mode grades it the same way it grades the deterministic items above).",
       "notes": [],
       "status": "unmet",
-      "reason": "no_evidence",
+      "reason": "partial_coverage",
       "graded_by_build": true,
-      "citation": null
+      "citation": null,
+      "citations_graded": [],
+      "detail": {
+        "failed_rows": [],
+        "uncovered_rows": [],
+        "declared_gaps": [
+          {
+            "id": "input_referred_offset",
+            "gap": "DR-009's offset target is proposed. The existing offset Monte Carlo campaign has no cited klt yield report on the current DUT."
+          },
+          {
+            "id": "cmrr",
+            "gap": "DR-008 covers the nominal schematic under item 5. The mismatch-inclusive CMRR bound is open pending a SKY130 mismatch Monte Carlo campaign and klt yield report at both biases and spot frequencies across the 45-point grid. The margin against 50 dB is unknown."
+          }
+        ],
+        "unratified_rows": [],
+        "row_sources": {}
+      }
     },
     {
       "tier": "T1",

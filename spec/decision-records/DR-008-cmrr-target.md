@@ -139,7 +139,7 @@ over the proposed 50 dB floor.
 
 Proposed `spec/target-spec.md` §2 CMRR row:
 
-- **Target: CMRR ≥ 50 dB at 1 Hz and 1 kHz `[P]`.** It is graded as the
+- **Nominal-device, pre-layout target: CMRR ≥ 50 dB at 1 Hz and 1 kHz `[P]`.** It is graded as the
   worst case over both frequencies and the full 45-point process ×
   temperature × supply grid at **both** recorded common-mode points
   (0.5·VDD and the 0.956 V window centre). The bench README names 1 kHz
@@ -179,7 +179,7 @@ over those two intervals. Applying the latter slope to the 1.37 dB margin
 gives about 16 mV below 1.62 V by linear extrapolation. That voltage is
 outside the specified and measured supply range.
 
-**Mismatch-inclusive margin.** The nominal 1.37 dB over the proposed
+**Mismatch-inclusive margin.** The nominal 1.37 dB over the schematic
 50 dB floor is smaller than the measured DC mismatch penalties in both
 twins. [GF180 DR-0006](https://github.com/2AMLogic/gf180-opamp/blob/5849b49d/spec/decision-records/0006-cmrr-psrr-bounds.md)
 measured a 16.5–18.3 dB penalty using linear-domain 3σ with 300 samples
@@ -194,10 +194,22 @@ The nominal minimum binds at FS / −40 °C / 1.62 V, mid-rail, where the
 relative effect where the systematic common-mode gain is small, as at
 FF / −40 °C / 1.62 V, window centre (−34.48 dB common-mode gain, 97.79 dB
 nominal CMRR at 1 kHz).
-The mismatch-inclusive minimum may bind at a different tuple. In
-[#361](https://github.com/2AMLogic/sky130-opamp/issues/361), report
-per-point Acm at both frequencies and biases, the mismatch-inclusive
-statistic and binding tuple, and its margin against 50 dB.
+The mismatch-inclusive minimum may bind at a different tuple. GF180
+proposes a mismatch-inclusive bound and SG13G2 ratified one after measuring
+its own device population. For SKY130, the operator accepted a schematic
+floor based on the two available nominal sweeps. It gives future sizing
+changes a measured regression limit. The matching specification remains
+open under T1 item 6. [Operator ruling](https://github.com/2AMLogic/sky130-opamp/pull/596#issuecomment-8159338431)
+
+**Supersession.** Before collecting SKY130 mismatch data, specify the
+statistic and sample count. Use recorded seeds, a mismatch-disabled
+control, and the same device draw for the differential and common-mode
+measurements. Cover both biases and both spots across the 45 PVT tuples.
+Report per-point common-mode gain, the mismatch-inclusive statistic, its
+binding tuple and its signed margin against 50 dB. Cite the campaign and
+its `klt yield` report on item 6. A separate operator-approved decision
+can then establish a mismatch-inclusive floor and supersede DR-008. A
+negative measured margin is recorded as a miss against 50 dB. [T1 item 6](../../manifests/design-evidence-tiers.md)
 
 A 50 dB floor is also consistent with the
 block's own ICMR definition. ICMR is defined by a 40 dB local-CMRR edge, and

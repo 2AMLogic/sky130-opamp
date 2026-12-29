@@ -1478,7 +1478,7 @@ class CartesianSupplyTests(unittest.TestCase):
                          [("mid.klt.json", "met", None), ("window.klt.json", "met", None)])
         self.assertEqual([c["content_hash"] for c in cites],
                          [c["content_hash"] for c in manifest["evidence"]["5"] if c.get("rows") == ["cmrr"]])
-        table = next(r for r in signoff["spec_rows"] if r["id"] == "cmrr")
+        table = next(r for r in signoff["spec_rows"] if (r["item"], r["id"]) == (5, "cmrr"))
         self.assertEqual((table["state"], table["gap"], table["verdict"], table["limits"], table["unit"]),
                          ("graded", None, "pass", {"min": pvt.SPEC_CMRR_MIN_DB}, "dB"))
         self.assertEqual(table["worst"]["corner_id"], "fs/1.620V/-40C")
@@ -1494,6 +1494,22 @@ class CartesianSupplyTests(unittest.TestCase):
         self.assertTrue(pinned["gap"].startswith(
             "open_loop_dc_gain, gbw_cl2pf, phase_margin, slew_rate, input_common_mode_range, "
             "quiescent_power, output_swing, cmrr: evidence executed on open_pdks f6eeac7d / ngspice 47"))
+
+    def test_nominal_cmrr_pass_leaves_matching_evidence_open(self):
+        signoff = json.loads((REPO / "manifests" / "sky130-opamp.signoff.json").read_text())
+        cmrr = {row["item"]: row for row in signoff["spec_rows"] if row["id"] == "cmrr"}
+        self.assertEqual(set(cmrr), {5, 6})
+        self.assertEqual(cmrr[5]["verdict"], "pass")
+        self.assertIsNone(cmrr[5]["yield"])
+        mismatch = cmrr[6]
+        self.assertEqual(mismatch["state"], "gap")
+        self.assertIn("mismatch", mismatch["gap"])
+        self.assertIsNone(mismatch["limits"])
+        self.assertIsNone(mismatch["verdict"])
+        self.assertIsNone(mismatch["yield"])
+        self.assertEqual(mismatch["sources"], [])
+        item6 = next(it for it in signoff["items"] if it["id"] == 6)
+        self.assertEqual(item6["status"], "unmet")
 
     def test_pm_overshoot_table_distinguishes_supplies(self):
         ac = [{"corner": "tt", "temp_c": "27", "vdd_v": v, "phase_margin_deg": pm}

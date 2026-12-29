@@ -115,7 +115,7 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/testbench/opamp_cmrr.spice.tmpl",
         "passed": true,
-        "content_hash": "sha256:39d750e08331773821cd2ff7e31f4d02615226acf5ddf27597260944746cf5d9"
+        "content_hash": "sha256:d1c9cee143af059a3c006da19843131a8902c384d6493d6044acd78beaf1c5db"
       },
       {
         "check": "present",
