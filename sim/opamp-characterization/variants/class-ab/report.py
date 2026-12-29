@@ -53,6 +53,7 @@ ROW_FIGURE_UW = IQ_BUDGET_A * ROW_SUPPLY_V * 1e6
 ANALYSES = ("ac", "tran_sr", "dc_swing", "icmr", "tran_sr_icmr")
 SUFFIX = {"ac": "ac", "tran_sr": "tran-sr", "dc_swing": "dc-swing", "icmr": "icmr", "tran_sr_icmr": "tran-sr-icmr"}
 ANALYSIS_OF = {v: k for k, v in SUFFIX.items()}
+SINK_DIAGNOSTICS = ("icmr", "tran_sr_icmr")  # what the DR-012 sink grid takes from its first fleet record
 GRADED = {
     "gain_dc_db": ("open_loop_dc_gain", "ac", "gain_dc_db", 1.0, "dB"),
     "gbw_hz": ("gbw_cl2pf", "ac", "gbw_hz", 1e-6, "MHz"),
@@ -97,6 +98,19 @@ def load_meta(m, group, sha):
     return [load_campaign(e["id"], sha, e.get("analyses", ANALYSES)) for e in m[group]["records"]]
 
 
+def load_sink(m):
+    """`(group, diagnostics)` of the DR-012 sink: `load_meta`'s records, and the first one's rows of
+    `SINK_DIAGNOSTICS`. The grid needs both diagnostics even when the manifest names only some of them
+    (a partial campaign, whose missing points are then listed as gaps), so the first record is read
+    once with the union, and its entry in `group` keeps the manifest's selection for grading."""
+    first, *rest = m["sink"]["records"]
+    listed = first.get("analyses", ANALYSES)
+    meta, rows = load_campaign(first["id"], SINK_SHA, tuple(dict.fromkeys((*listed, *SINK_DIAGNOSTICS))))
+    group = [(meta, {a: rows[a] for a in listed})]
+    group += load_meta({"sink": {"records": rest}}, "sink", SINK_SHA)
+    return group, {a: rows[a] for a in SINK_DIAGNOSTICS}
+
+
 def _differ(a, b):
     return sorted(c for c in set(a) | set(b) if not c.startswith("_") and c != "elapsed_s" and a.get(c) != b.get(c))
 
@@ -129,14 +143,14 @@ def load_fleet(m):
     c, s = m["canonical"], m["sink"]
     if any(not m[g]["records"] for g in ("candidate", "sink")):
         raise RecordError("manifest: the candidate and the DR-012 sink each need a fleet record")
+    sink_group, sink_diag = load_sink(m)
     fleet = {"candidate": load_meta(m, "candidate", CANDIDATE_SHA), "canonical": load_meta(m, "canonical", BASE_SHA),
-             "sink": load_meta(m, "sink", SINK_SHA)}
+             "sink": sink_group}
     arch_base_meta, arch_base = load_campaign(c["archived"]["standard"], BASE_SHA, ("ac", "tran_sr", "dc_swing"))
     _, arch_base_diag = load_campaign(c["archived"]["icmr_aware"], BASE_SHA, ("icmr", "tran_sr_icmr"))
     arch_sink_meta, arch_sink = load_campaign(s["archived"]["standard"], SINK_SHA, ("ac", "tran_sr", "dc_swing"))
-    sink_diag = fleet["sink"][0][1]
     return ({"candidate": merge_group(fleet["candidate"]), "canonical": merge_group(fleet["canonical"]),
-             "sink": {**arch_sink, "icmr": sink_diag["icmr"], "tran_sr_icmr": sink_diag["tran_sr_icmr"]},
+             "sink": {**arch_sink, **sink_diag},
              "DR-013 archived": {**arch_base, "icmr": arch_base_diag["icmr"]}},
             fleet, (arch_base_meta, arch_base_diag, arch_sink_meta))
 

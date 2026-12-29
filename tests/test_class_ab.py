@@ -335,6 +335,25 @@ class CommittedStudy(unittest.TestCase):
         expected.add(self.manifest["sink"]["archived"]["standard"])
         self.assertEqual(sorted(args[0] for args, _kw in read.call_args_list), sorted(expected))
 
+    def test_a_partial_sink_campaign_lists_its_gap_and_is_read_once(self):
+        manifest = json.loads(json.dumps(self.manifest))
+        entry = manifest["sink"]["records"][0]
+        entry["analyses"] = ["icmr", "tran_sr"]
+        read_csv = RP.read_csv
+
+        def without_slew_icmr(records, rid, suffix):
+            return [] if (rid, suffix) == (entry["id"], "tran-sr-icmr") else read_csv(records, rid, suffix)
+
+        with mock.patch.object(RP, "read_csv", without_slew_icmr), \
+                mock.patch.object(RP, "load_campaign", wraps=RP.load_campaign) as read:
+            text = RP.build(manifest)
+        self.assertRegex(text, r"(?m)^.*sink.*tran_sr_icmr.* at 15 of 15.*$")
+        self.assertEqual([args[0] for args, _kw in read.call_args_list].count(entry["id"]), 1)
+        with mock.patch.object(RP, "read_csv", without_slew_icmr):
+            grids, fleet, _ = RP.load_fleet(manifest)
+        self.assertEqual(set(fleet["sink"][0][1]), {"icmr", "tran_sr"})
+        self.assertEqual(grids["sink"]["tran_sr_icmr"], {})
+
     def test_grids_take_each_analysis_from_its_designated_record(self):
         self.assertEqual(set(self.grids["DR-013 archived"]), {"ac", "tran_sr", "dc_swing", "icmr"})
         self.assertEqual(set(self.grids["sink"]), {"ac", "tran_sr", "dc_swing", "icmr", "tran_sr_icmr"})
