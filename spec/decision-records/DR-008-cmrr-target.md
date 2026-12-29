@@ -1,10 +1,31 @@
-# DR-008: Proposed CMRR target
+# DR-008: CMRR target
 
-- **Status**: **proposed**. Drafted by the Builder agent for issue #66. It
-  is not ratified. **Merging the PR that introduces this record (the
-  issue #66 spec-reconciliation PR) does NOT ratify DR-008 or the CMRR
-  target.** This is a deliberate departure from the "Status-line wart"
-  convention of [`DR-003`](DR-003-target-spec-ratification.md),
+- **Status**: **ratified** — by the ratification act the original status text
+  below names: a separate, operator-approved PR whose only purpose is
+  ratification. That is the ratification PR of
+  [#361](https://github.com/2AMLogic/sky130-opamp/issues/361),
+  [#596](https://github.com/2AMLogic/sky130-opamp/pull/596).
+  It flips this line to `ratified`; removes the "OPEN" note on the CMRR row
+  and in §5 of `spec/target-spec.md`; drops the `cmrr` declared gap from
+  `manifests/sky130-opamp.json`; and cites the two envelopes of record
+  `manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-{mid,window}.klt.json`
+  (the evidence PR #557: 45 of 45 Cartesian tuples at or above 50 dB at each
+  common-mode point, on the current DR-013 sizing) on item 5. **Nothing here
+  is binding until that PR merges.** On merge, everything in "Decision"
+  below binds exactly as proposed: the 50 dB floor, the 1 Hz and 1 kHz spots,
+  the 45-point grid at both common-mode points and the grading rule are
+  unchanged. Ratification covers the **nominal-device, pre-layout** floor
+  that "Decision" states. Both item 5 envelopes pass on fleet open_pdks
+  `f6eeac7d` with ngspice 47. Compliance on the shipped item 9 pins
+  (open_pdks `c6d73a35`, ngspice 42) remains open under
+  `item5_pinned_reproduction`. The mismatch-inclusive margin against 50 dB
+  is unknown and remains an open T1 item 6 evidence gap.
+- **Original status text (2026-10-09 until the ratification PR merged;
+  retained as history)**: **proposed**. Drafted by the Builder agent for
+  issue #66. It is not ratified. **Merging the PR that introduces this
+  record (the issue #66 spec-reconciliation PR) does NOT ratify DR-008 or
+  the CMRR target.** This is a deliberate departure from the "Status-line
+  wart" convention of [`DR-003`](DR-003-target-spec-ratification.md),
   [`DR-005`](DR-005-io-flavor-not-served.md) and
   [`DR-007`](DR-007-device-resize-gbw-slew-swing.md), under which
   approving the PR that carries a record is its ratification
@@ -26,7 +47,8 @@
   [`DR-013`](DR-013-grid-legal-mos-widths.md) (the measured sizing of
   the 45-point grading record `20261011-200341-046fe81-f7ce78`; DR-007 sized
   the historical 15-point slice of the original issue #53 run), issue #53 (the bench and record), issue #66 (this spec
-  reconciliation)
+  reconciliation), issue #361 (the ratification PR and the graded envelope
+  pair it cites, PR #557)
 
 ## Context
 
@@ -77,6 +99,14 @@ record has no `XM5` operating-point data to confirm the hypothesis.
 case on the full grid is 51.37 dB, leaving 1.37 dB of schematic margin
 over the proposed 50 dB floor.
 
+- The [AC bench](../../sim/opamp-characterization/testbench/opamp_cmrr.spice.tmpl)
+  drives one input by 1 V AC and holds the other at AC ground for the
+  differential measurement. This applies 1 V differential and 0.5 V
+  common mode, so the measured gain is `Ad + Acm/2` in linear units.
+  For a measured ratio `R = |Ad/Acm + 1/2|`, the balanced-drive ratio
+  `|Ad/Acm|` lies between `R − 0.5` and `R + 0.5`. At the fleet minimum
+  of 51.3674 dB this bounds the error below 0.012 dB, within the 1.37 dB
+  nominal margin.
 - Subtracting each point's 1 Hz value from its other columns over all 90
   rows of the 45-point CSV gives a maximum absolute change of 0.0001 dB
   at 1 kHz, 0.0019 dB at 10 kHz and 0.18 dB at 100 kHz (largest
@@ -109,7 +139,7 @@ over the proposed 50 dB floor.
 
 Proposed `spec/target-spec.md` §2 CMRR row:
 
-- **Target: CMRR ≥ 50 dB at 1 Hz and 1 kHz `[P]`.** It is graded as the
+- **Nominal-device, pre-layout target: CMRR ≥ 50 dB at 1 Hz and 1 kHz `[P]`.** It is graded as the
   worst case over both frequencies and the full 45-point process ×
   temperature × supply grid at **both** recorded common-mode points
   (0.5·VDD and the 0.956 V window centre). The bench README names 1 kHz
@@ -149,7 +179,7 @@ over those two intervals. Applying the latter slope to the 1.37 dB margin
 gives about 16 mV below 1.62 V by linear extrapolation. That voltage is
 outside the specified and measured supply range.
 
-**Mismatch-inclusive margin.** The nominal 1.37 dB over the proposed
+**Mismatch-inclusive margin.** The nominal 1.37 dB over the schematic
 50 dB floor is smaller than the measured DC mismatch penalties in both
 twins. [GF180 DR-0006](https://github.com/2AMLogic/gf180-opamp/blob/5849b49d/spec/decision-records/0006-cmrr-psrr-bounds.md)
 measured a 16.5–18.3 dB penalty using linear-domain 3σ with 300 samples
@@ -164,10 +194,22 @@ The nominal minimum binds at FS / −40 °C / 1.62 V, mid-rail, where the
 relative effect where the systematic common-mode gain is small, as at
 FF / −40 °C / 1.62 V, window centre (−34.48 dB common-mode gain, 97.79 dB
 nominal CMRR at 1 kHz).
-The mismatch-inclusive minimum may bind at a different tuple. In
-[#361](https://github.com/2AMLogic/sky130-opamp/issues/361), report
-per-point Acm at both frequencies and biases, the mismatch-inclusive
-statistic and binding tuple, and its margin against 50 dB.
+The mismatch-inclusive minimum may bind at a different tuple. GF180
+proposes a mismatch-inclusive bound and SG13G2 ratified one after measuring
+its own device population. For SKY130, the operator accepted a schematic
+floor based on the two available nominal sweeps. It gives future sizing
+changes a measured regression limit. The matching specification remains
+open under T1 item 6. [Operator ruling](https://github.com/2AMLogic/sky130-opamp/pull/596#issuecomment-8159338431)
+
+**Supersession.** Before collecting SKY130 mismatch data, specify the
+statistic and sample count. Use recorded seeds, a mismatch-disabled
+control, and the same device draw for the differential and common-mode
+measurements. Cover both biases and both spots across the 45 PVT tuples.
+Report per-point common-mode gain, the mismatch-inclusive statistic, its
+binding tuple and its signed margin against 50 dB. Cite the campaign and
+its `klt yield` report on item 6. A separate operator-approved decision
+can then establish a mismatch-inclusive floor and supersede DR-008. A
+negative measured margin is recorded as a miss against 50 dB. [T1 item 6](../../manifests/design-evidence-tiers.md)
 
 A 50 dB floor is also consistent with the
 block's own ICMR definition. ICMR is defined by a 40 dB local-CMRR edge, and
@@ -194,13 +236,13 @@ the 50 dB sensitivity band already covers the target window at every point.
   the weaker mid-rail behaviour, and mid-rail is the bias point most users
   assume. Grading at both points is the conservative choice.
 
-## Spec lines affected
+## Spec lines affected by the original proposal (2026-10-09)
 
 - `spec/target-spec.md` §2, **CMRR** row: Target, Stretch, Binding corner
   and Status cells. `[TBD]` / `not started` becomes
   `≥ 50 dB at 1 Hz and 1 kHz [P]` / `measured; target proposed (DR-008), not ratified`.
-- `spec/target-spec.md` §5, OPEN bullet: notes the bench and this proposal.
-  CMRR stays OPEN.
+- At that pass §5 recorded the new bench and kept CMRR OPEN pending
+  ratification. The current disposition is in §5's DR-008 entry.
 - No other row changes. In particular, no ratified target is relaxed.
 
 ## Consequences
@@ -212,9 +254,12 @@ the 50 dB sensitivity band already covers the target window at every point.
   edge is 0.7408 V. rjwalters accepted carrying this miss forward on
   2026-12-18 in [the operator ruling](https://github.com/2AMLogic/sky130-opamp/pull/499#issuecomment-7855101829)
   (round `decide-20261218T201909Z`, question `r3-f9`).
-- Once this record is ratified, the CMRR row binds. The current DR-013
-  sizing meets it at every grid point. That claim rests on schematic-level
-  simulation only (R+C typical, pre-layout).
+- On ratification the CMRR row binds. The fleet envelopes show that the
+  DR-013 schematic (nominal devices, R+C typical, pre-layout) meets it at
+  every required point. Establishing compliance on the shipped toolchain
+  requires either a rerun of both biases and spots on the full grid using
+  the item 9 pins, or a block-specific comparison covering both the PDK
+  and the simulator. See [DR-021](DR-021-item5-evidence-toolchain-provenance.md).
 - A future resize, or a topology change through a DR superseding DR-001,
   must re-run the issue #53 CMRR bench on the full 45-point grid at both
   CM points and keep the worst case ≥ 50 dB at the two spot frequencies.
@@ -231,11 +276,11 @@ the 50 dB sensitivity band already covers the target window at every point.
   campaign and a documented statistical basis (T1 item 6). The completed
   seeded-mismatch and offset probe in
   [#52](https://github.com/2AMLogic/sky130-opamp/issues/52) establishes
-  prerequisites. Record the CMRR result or explicit operator acceptance of
-  a schematic-only floor in
-  [#361](https://github.com/2AMLogic/sky130-opamp/issues/361) and its
-  ratification PR. Acceptance of a schematic floor leaves T1 item 6 open
-  for CMRR.
+  prerequisites. On 2026-12-28, [rjwalters accepted the 50 dB schematic-only
+  floor](https://github.com/2AMLogic/sky130-opamp/pull/596#issuecomment-8159338431)
+  measured on the fleet toolchain. The effect of device mismatch remains
+  unknown. Compliance on the shipped item 9 pins stays open under item 5
+  and mismatch evidence stays open under item 6.
 - **Post-layout CMRR** is not measured. A layout does exist
   (`layout/opamp_core/`), but the committed device-only PEX comparison
   [`20261030-pex-opamp_core-device-only.pex.json`](../../sim/opamp-characterization/records/20261030-pex-opamp_core-device-only.pex.json)

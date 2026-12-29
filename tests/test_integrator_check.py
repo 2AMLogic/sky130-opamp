@@ -32,6 +32,13 @@ class IntegratorCheckTests(unittest.TestCase):
     def test_committed_manifest_is_consistent(self):
         self.assertEqual(ic.check(_paths.REPO), [])
 
+    def test_published_spec_status_matches_target_spec_summary(self):
+        status = json.loads((_paths.REPO / ic.MANIFEST).read_text())["spec_status"]
+        spec = (_paths.REPO / status["source"]).read_text()
+        summary = spec.partition("- **Status**: ")[2].partition("\n- ")[0]
+        self.assertEqual(" ".join(summary.split()),
+                         f"**{status['state']}** — {status['detail']}")
+
     def test_no_tier_awarded(self):
         m = json.loads((_paths.REPO / ic.MANIFEST).read_text())
         self.assertIsNone(m["maturity"]["tier"])

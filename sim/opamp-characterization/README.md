@@ -417,17 +417,22 @@ envelopes under `manifests/envelopes/`; output swing is cited from the
 dc-swing envelope of `records/20261223-184343-56ebede1-329804.json`, the ninth.
 See `manifests/README.md` item 5.
 
-#### CMRR against DR-008's proposed floor (issue #361)
+#### CMRR against DR-008's floor (issue #361)
 
 The `cmrr` request ends with two ngspice `param=` cards, `cmrr_1hz_db` and
 `cmrr_1khz_db`, each `adm_<spot>_db - acm_<spot>_db` read from the same AC
 solve of the two-instance deck. They carry `limits.min` 50 dB
 (`SPEC_CMRR_MIN_DB`) and `spec_row: cmrr`; the component gains, the other five
-spots and GBW stay ungraded. That floor is DR-008's **proposed** target, not a
-ratified one: `cmrr` stays in `ITEM5_UNGRADED_ROWS` and `"ratified": false`
-in the block manifest until DR-008's separate ratification act, and the
-manifest does not cite these envelopes on item 5 (a citation naming a `gap`
-row grades `invalid_evidence`). `spec_row_grading` cross-checks both cards
+spots and GBW stay ungraded. The cards were added while DR-008's floor was
+**proposed** (PR #557). DR-008's separate ratification PR (issue #361) then
+made it the **ratified** target and cited the two envelopes of record
+`20261223-182940-d9e5d466-9f43a0` on item 5 with `rows: ["cmrr"]`, each
+pinned to the envelope's own `provenance.input.content_hash`, and dropped the
+`cmrr` declared gap in the same change (a citation naming a `gap` row grades
+`invalid_evidence`). `cmrr` is in `ITEM5_GRADED_ROWS`, so a campaign that
+skips the `cmrr` bench reports `all_graded_rows_present: false`; records written
+before the ratification keep the coverage they reported when they ran. The
+item 5 grade comes from the manifest's citations. `spec_row_grading` cross-checks both cards
 against the CSV's Python `Adm - Acm` per (process, temperature, supply,
 common-mode bias).
 
@@ -448,14 +453,19 @@ toolchain's engine and models under a newer runner, not the item 9 pin
 [`…-cmrr-window.klt.json`](../../manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json)
 (job `klt-sim-7875c16b43e0`).
 
-| CM point | Minimum at 1 Hz | Minimum at 1 kHz | Units ≥ 50 dB | Units ≥ 60 dB (stretch) |
+The record's top-level `pdk` block describes the submitting host. Its
+`matches_pin: true` refers to the local installation of `c6d73a35`.
+Both jobs report the executed open_pdks revision `f6eeac7d` in
+`worker_environment.pdk.stamp_text` with `stamp_scope: executed`.
+
+| CM point | Envelope minimum, 1 Hz and 1 kHz (tie) | CSV `Adm − Acm`, 1 Hz / 1 kHz | Units ≥ 50 dB | Units ≥ 60 dB (stretch) |
 |---|---|---|---|---|
-| 0.5·VDD | 51.3675 dB @ FS / −40 °C / 1.62 V | **51.3674 dB @ FS / −40 °C / 1.62 V** | 45 / 45 | 39 / 45 |
-| 0.956 V | 62.1666 dB @ SF / −40 °C / 1.62 V | **62.1665 dB @ SF / −40 °C / 1.62 V** | 45 / 45 | 45 / 45 |
+| 0.5·VDD | **51.3674 dB @ FS / −40 °C / 1.62 V** | 51.3675 / 51.3674 dB | 45 / 45 | 39 / 45 |
+| 0.956 V | **62.1665 dB @ SF / −40 °C / 1.62 V** | 62.1666 / 62.1665 dB | 45 / 45 | 45 / 45 |
 
 - **Every graded value is at or above the proposed floor**, at both spots and
   both biases: 180 values (45 tuples × 2 biases × 2 spots), smallest margin
-  **+1.3674 dB** at mid-rail FS / −40 °C / 1.62 V, 1 kHz. Each tuple carries
+  **+1.3674 dB** at mid-rail FS / −40 °C / 1.62 V, at both spots. Each tuple carries
   exactly one result per spot; the envelope's `param=` values equal the CSV's
   `Adm − Acm` to within 1e-4 dB (the 6-significant-figure print floor), and the
   record's own `klt_vs_python` check agrees at 90 points per spot (worst 1.9e-6
@@ -465,17 +475,22 @@ toolchain's engine and models under a newer runner, not the item 9 pin
   FS / −40 °C 51.37 dB, FS / 27 °C 54.73 dB and FS / 125 °C 56.81 dB. Every
   window-centre point is at or above 60 dB (best 97.79 dB; mid-rail best
   77.47 dB).
-- **CMRR is flat across the proposed band**: |1 Hz − 1 kHz| ≤ 0.0001 dB at all
-  90 bias-tuples, so the 1 kHz minimum is the lower one by a print digit.
+- **CMRR is flat across DR-008's band**: |1 Hz − 1 kHz| ≤ 0.0001 dB at all
+  90 bias-tuples. The envelopes' two cards tie at each minimum; the one
+  print-digit difference in the CSV column comes from subtracting the
+  separately printed gains.
 - **The values are those of the ungraded Cartesian record**: at both spots the
   90 bias-tuples equal `20261011-200341-046fe81-f7ce78` to every printed digit
   (that record ran the fleet's ngspice-46 under runner klt 0.5.0). The graded
   minima are therefore the 51.37 dB and 62.17 dB that record already reported,
   now carried by envelopes that grade them.
-- **The row stays a declared gap.** This is nominal-device, schematic (R+C
-  typical, pre-layout) CMRR against a proposed target: the corner grid does
-  not model mismatch, and post-layout CMRR is unmeasured. Both are disclosures
-  for DR-008's ratification, not results of this campaign.
+- **The row is graded, and its floor is nominal-device.** This is schematic
+  (R+C typical, pre-layout) CMRR: the corner grid does not model mismatch,
+  and post-layout CMRR is unmeasured. DR-008 was ratified on that basis (its
+  ratification PR, issue #361). [The operator accepted the schematic-only
+  floor](https://github.com/2AMLogic/sky130-opamp/pull/596#issuecomment-8159338431)
+  on 2026-12-28. The mismatch-inclusive margin against 50 dB remains unknown
+  pending a CMRR mismatch campaign for T1 item 6.
 
 Getting the campaign onto the fleet took four attempts. The first was
 refused by the fleet's shared vCPU budget before any unit ran and is recorded
@@ -687,8 +702,8 @@ bandgap-consumer sense point is **not
 covered at FS / −40 °C at any of the three supplies** (low edges 0.7408 /
 0.7388 / 0.7372 V at 1.62 / 1.8 / 1.98 V; the paired grid saw only its 1.8 V
 point), and mid-rail CMRR drops to **51.37 dB @ FS / −40 °C / 1.62 V**
-(paired worst 55.11 dB @ SS / −40 °C) — still above DR-008's *proposed*
-50 dB at all 45 points, with less margin; the window-centre worst is
+(paired worst 55.11 dB @ SS / −40 °C) — still above DR-008's 50 dB floor
+at all 45 points, with less margin; the window-centre worst is
 62.17 dB @ SF / −40 °C / 1.62 V (paired 69.34 dB). Worst 1 % settling
 lengthens slightly, 40.5 → 41.4 ns @ FS / 125 °C / 1.62 V.
 
@@ -1010,11 +1025,15 @@ saturation, not a proof of it.
 ### CMRR bench (`opamp_cmrr.spice.tmpl`, issue #53)
 
 One deck, two instances of the op-amp with the `opamp_ac` DC servo
-(`Rfb = 1e12`, `Cfb = 1 F`). Instance D drives AC on `inp` only
-(`vdb(out) = Adm`); instance C returns `Cfb` to the AC-driven `inp` node so the
-same AC reaches `inn` and `inp` together (`vdb(out) = Acm`). Both share the
-corner solve, temperature and tool versions, so `CMRR(f) = Adm(f) - Acm(f)` is
-a same-deck quantity. Run at two DC common-mode points: `0.5*VDD` and
+(`Rfb = 1e12`, `Cfb = 1 F`). Instance D drives 1 V AC on `inp` alone.
+With 1 V differential and 0.5 V common mode, its `adm_*_db` reading is
+`20 log10 |Ad + Acm/2|`, where both gains are linear. Instance C returns
+`Cfb` to the AC-driven `inp` node, driving both inputs together. Its
+`acm_*_db` reading is `20 log10 |Acm|`. The difference estimates CMRR at
+the same bias, frequency and corner. The single-ended drive contributes
+less than 0.012 dB of error at the nominal grid minimum. [DR-008](../../spec/decision-records/DR-008-cmrr-target.md)
+
+The two DC common-mode points are `0.5*VDD` and
 `0.956 V` (centre of the 0.888..1.024 V target window). Reported at 1 Hz, 10 Hz,
 100 Hz, 1 kHz, 10 kHz, 100 kHz and 1 MHz plus GBW; the spot frequency named for
 comparison is 1 kHz.
@@ -1790,11 +1809,11 @@ unchanged (append-only evidence); this note is the correction. This is a
 re-reading of archived data, not a new simulation. 1 MHz CMRR should not be
 treated as flat relative to 1 Hz.
 
-[`DR-008`](../../spec/decision-records/DR-008-cmrr-target.md) proposes a CMRR
+[`DR-008`](../../spec/decision-records/DR-008-cmrr-target.md) proposed a CMRR
 target of >= 50 dB at the 1 Hz and 1 kHz spot frequencies, partly for this
-reason. DR-008 is
-**proposed, not ratified**: the CMRR row in `spec/target-spec.md` stays OPEN until
-a separate ratification PR, so no ratified CMRR target exists yet.
+reason, and its separate ratification PR (issue #361) made it the ratified
+target: the CMRR row in `spec/target-spec.md` is RATIFIED, and the two
+envelopes of record `20261223-182940-d9e5d466-9f43a0` are cited on item 5.
 
 **Cross-checks (pass)**: Adm(1 Hz) from the CMRR deck equals `gain_dc_db` in the
 committed `20261001-074923-c317ff9-ac.csv` to 0.0000 dB at 15 points (tolerance

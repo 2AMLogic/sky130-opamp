@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 36/36 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 40/40 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventory/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 36,
-    "passed_count": 36,
+    "check_count": 40,
+    "passed_count": 40,
     "checks": [
       {
         "check": "present",
@@ -94,7 +94,7 @@
         "role": "testbench",
         "path": "sim/opamp-characterization/bin/pvt_sweep.py",
         "passed": true,
-        "content_hash": "sha256:a20ff501eddef99f4b749c61555bda495c5b4380593062f3c6689ac5010169f2"
+        "content_hash": "sha256:445b0ad2b5726197b41a0b3fa21bf35436a998df1292cbc0a88720b9ab0c2a80"
       },
       {
         "check": "present",
@@ -113,9 +113,23 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/opamp-characterization/testbench/opamp_cmrr.spice.tmpl",
+        "passed": true,
+        "content_hash": "sha256:d1c9cee143af059a3c006da19843131a8902c384d6493d6044acd78beaf1c5db"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/opamp-characterization/testbench/opamp_dc_swing.klt.spice.tmpl",
         "passed": true,
         "content_hash": "sha256:d298e23b155217e4464a50497c502a6b345cd41fedcff27ed19cbaf65e94ac6d"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/opamp-characterization/testbench/opamp_icmr.spice.tmpl",
+        "passed": true,
+        "content_hash": "sha256:0624e1a5c0f32c1f2116133dbe92e7c7a9a2b10fbbb473908a1681f38c98568f"
       },
       {
         "check": "present",
@@ -242,7 +256,21 @@
       {
         "check": "dependency_binding",
         "role": "testbench",
+        "testbench": "sim/opamp-characterization/testbench/opamp_cmrr.spice.tmpl",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
         "testbench": "sim/opamp-characterization/testbench/opamp_dc_swing.klt.spice.tmpl",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/opamp-characterization/testbench/opamp_icmr.spice.tmpl",
         "declared": 0,
         "passed": true
       },
@@ -293,7 +321,7 @@
         "path": "manifests/inventory/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:461debc78ee33399ac156767176f5f0e87b56a1a0a63f9735c9333427c90091d"
+      "content_hash": "sha256:400a445d163f54f44e1ae2d2738c6d5abc6f424a7edfe4425dcbdb64a263c54a"
     }
   }
 }

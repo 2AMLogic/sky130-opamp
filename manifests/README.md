@@ -266,7 +266,10 @@ identified there.
         is graded by a ninth envelope, the `…-dc-swing` response of campaign
         `20261223-184343-56ebede1-329804` (issue
         [#358](https://github.com/2AMLogic/sky130-opamp/issues/358)), on the
-        same DUT snapshot; see below.
+        same DUT snapshot; see below. CMRR is graded by two more, the
+        `…-cmrr-mid` and `…-cmrr-window` responses of campaign
+        `20261223-182940-d9e5d466-9f43a0` (DR-008's ratification, issue
+        [#361](https://github.com/2AMLogic/sky130-opamp/issues/361)); see below.
       - **Quiescent power is graded as a current, on purpose.** A klt `limits`
         bound is one number across every corner of a request, and the supply
         axis moves with the process corner. The ratified row names two power
@@ -292,29 +295,44 @@ identified there.
         ([klayout-tools#5518](https://github.com/2AMLogic/klayout-tools/issues/5518),
         filed under the friction protocol): measured by the `…-dc-swing`
         waveform and CSV, graded by no envelope.
-      - **Five declared gaps keep the item unmet independently of the three
-        failures**, each with its reason and issue in `spec_rows."5"` and quoted
+      - **CMRR's evidence** is the envelope pair of campaign
+        [`20261223-182940-d9e5d466-9f43a0`](../sim/opamp-characterization/records/20261223-182940-d9e5d466-9f43a0.json),
+        [`…-cmrr-mid.klt.json`](envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-mid.klt.json)
+        and
+        [`…-cmrr-window.klt.json`](envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json),
+        each cited with `rows: ["cmrr"]`: two `param=` cards per corner,
+        `cmrr_1hz_db` and `cmrr_1khz_db`, carrying `limits.min` 50 and a
+        `spec_row` tag at all 45 Cartesian tuples of its common-mode point
+        (TT/FF/SS/SF/FS × −40/27/125 °C × 1.62/1.80/1.98 V). Both passed 45 of
+        45 units on the DR-013 DUT (`sha256:e954d17d…`); the graded minima are
+        51.37 dB at FS / −40 °C / 1.62 V mid-rail and 62.17 dB at
+        SF / −40 °C / 1.62 V at the 0.956 V window centre. They were produced
+        on the batch fleet (runner klt 0.10.0, jobs `klt-sim-8ac55b8c0d87`
+        and `klt-sim-7875c16b43e0`) on the same open_pdks `f6eeac7d` /
+        ngspice 47 toolchain as the envelopes above, so `cmrr` is listed
+        under the pinned-reproduction gap with them. DR-008's target was
+        **proposed** when the pair was committed (PR #557) and is
+        **ratified** by the separate ratification PR that cites it, issue
+        [#361](https://github.com/2AMLogic/sky130-opamp/issues/361). The row
+        is nominal-device and pre-layout: no CMRR mismatch campaign has been
+        run, so CMRR stays an open item 6 evidence gap.
+      - **Four spec-row gaps keep the item unmet independently of the three
+        failures** (the record's fifth declared gap,
+        `item5_pinned_reproduction`, is the toolchain one, not a spec row), each with its reason and issue in `spec_rows."5"` and quoted
         in the record's `detail.declared_gaps`: **input-referred noise** (thermal-floor compliance remains open.
         The November sampled-minimum diagnostic measured 4 of 15 within
         30 nV/√Hz, with the worst at 47.25 nV/√Hz. Source decomposition
         found the proxy outside a 0.5 dB accuracy budget at ten corners.
         See [DR-018](../spec/decision-records/DR-018-noise-graded-quantity.md));
         **PSRR** and **area** (`[TBD]`, no ratified bound); and
-        **input-referred offset** and **CMRR** (targets *proposed* by `DR-009`
-        and `DR-008`, not ratified, so there is no ratified bound to grade —
-        offset's evidence is a Monte Carlo campaign, which is item 6, not a
-        corner envelope. CMRR's proposed 50 dB floor is now graded at 1 Hz and
-        1 kHz on the 45-tuple Cartesian grid at both common-mode points by two
-        committed, deliberately **uncited** envelopes of record
-        [`20261223-182940-d9e5d466-9f43a0`](../sim/opamp-characterization/records/20261223-182940-d9e5d466-9f43a0.json)
-        ([`…-cmrr-mid.klt.json`](envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-mid.klt.json),
-        [`…-cmrr-window.klt.json`](envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json);
-        45 of 45 units at or above the floor at each bias, minima 51.37 dB at
-        FS / −40 °C / 1.62 V mid-rail and 62.17 dB at SF / −40 °C / 1.62 V at
-        the 0.956 V window centre). They are cited only by the ratification PR
-        that drops this gap — a citation naming a `gap` row grades
-        `invalid_evidence` — so until DR-008's ratification act ([#361](https://github.com/2AMLogic/sky130-opamp/issues/361))
-        `cmrr` stays a declared gap with its evidence in place).
+        **input-referred offset** (its target is *proposed* by `DR-009`, not
+        ratified, so there is no ratified bound to grade, and its evidence is
+        a Monte Carlo campaign, which is item 6, not a corner envelope).
+        **CMRR was the fifth spec-row gap** until DR-008's ratification PR
+        ([#361](https://github.com/2AMLogic/sky130-opamp/issues/361)) dropped
+        it and cited the envelope pair in the same change: a citation naming a
+        `gap` row grades `invalid_evidence`, so the gap and the citations
+        had to land together.
       - **This campaign reproduces the canonical DR-013 figures.** It ran on the
         batch fleet at `runner_compatibility: match` (klt 0.9.0 both sides, nine
         job ids in the record's `klt_jobs[].remote`), on the same DUT snapshot,
@@ -328,19 +346,19 @@ identified there.
         same response (`klt_vs_python_agrees: true`, worst 2.7e-4 relative —
         the 6-significant-figure print floor), so a silently-ignored request
         option would show up as a disagreement.
-    - **Item 6 (Monte Carlo)**: uncited. The offset row now has measured
+    - **Item 6 (Monte Carlo)** declares two gaps in `spec_rows."6"`, one
+      for input-referred offset and one for CMRR. The offset row has measured
       mismatch Monte Carlo data (issue #85, N = 300 per corner, sigma about
       8.4-8.7 mV at 27 C / 1.8 V, open-loop; record
       [`campaign-20261009-offset-mc300.md`](../sim/offset-capability/records/campaign-20261009-offset-mc300.md))
       and a numeric target (sigma <= 0.275 mV) **proposed** by
       [DR-009](../spec/decision-records/DR-009-offset-target.md). The row is
       **OPEN**: DR-009 is not ratified, and the measurement does not meet
-      the proposed target. Those are `klt sim` and campaign records, not
-      the `klt yield` report the item's checklist text names as its
-      machine-checkable evidence, so the remaining item-6 gap is an
-      evidence-kind one: no `klt yield` report (and no item-6 citation)
-      exists. Matching and any other statistical rows are not covered by
-      that campaign.
+      the proposed target. Item 6 requires a `klt yield` report for the
+      current DUT. For CMRR, the 50 dB item 5 floor applies to the nominal
+      schematic. No SKY130 CMRR mismatch campaign has measured a statistical
+      floor or its margin against 50 dB. DR-008 describes the evidence needed
+      to ratify a mismatch-inclusive bound. [DR-008](../spec/decision-records/DR-008-cmrr-target.md)
     - **Items 9 and 10 (attested inventories)** cite generic envelopes
       produced by `klt signoff --attest N --inventory
       manifests/inventory/itemN.json` (issue
@@ -564,10 +582,11 @@ is inside [`sky130-opamp.signoff.json`](sky130-opamp.signoff.json):
   The #573 run extracted the netlist but its schematic-side measurement
   never got a runner, and `klt pex` exited 1 when its 4200 s measurement
   cap expired. No grid was run locally.
-- **Item 5 (corner verification) — `unmet` / `check_failed`**, cited on nine
+- **Item 5 (corner verification) — `unmet` / `check_failed`**, cited on eleven
   `klt sim` envelopes that grade the ratified rows themselves.
   `detail.failed_rows` names `output_swing`, `quiescent_power` and
-  `slew_rate`, and five further rows are declared gaps. For **slew rate** and
+  `slew_rate`, four further spec rows are declared gaps, and
+  `item5_pinned_reproduction` declares the toolchain gap. For **slew rate** and
   for **output swing** (0.943 Vpp against 1.392 Vpp at SS / −40 °C / 1.62 V)
   the reason is a **design** gap, not an evidence one. For **quiescent power**
   it is neither: the row fails only
@@ -576,8 +595,8 @@ is inside [`sky130-opamp.signoff.json`](sky130-opamp.signoff.json):
   spec question routed to
   [#277](https://github.com/2AMLogic/sky130-opamp/issues/277), not a design
   verdict. See the per-item rationale above.
-- **Item 6 (Monte Carlo) — `unmet` / `no_evidence`**, for the reason recorded
-  per item above (no `klt yield` report exists).
+- **Item 6 (Monte Carlo) — `unmet` / `partial_coverage`**. Both CMRR and
+  offset are declared gaps. Neither has a cited `klt yield` report.
 
 Known item-level gates on the path forward (partial layout and measured
 offset exist, but neither earns an additional item; nothing here claims
@@ -587,12 +606,15 @@ full-core signoff or ratification):
   closed — the campaign of record
   [`20261113-150556-60489db-8101bf`](../sim/opamp-characterization/records/20261113-150556-60489db-8101bf.json)
   (issue [#246](https://github.com/2AMLogic/sky130-opamp/issues/246)) emits
-  `klt sim` envelopes that carry each ratified row's own bound, so seven of the
-  eight ratified §2 rows are now graded by the tool at every corner (output
-  swing since issue
+  `klt sim` envelopes that carry each graded row's own bound, so eight of the
+  nine ratified §2 rows are now graded by the tool at every corner (output swing since issue
   [#358](https://github.com/2AMLogic/sky130-opamp/issues/358), whose dc-swing
   envelope of campaign `20261223-184343-56ebede1-329804` is the ninth
-  citation). Two gates remain, and they are different in kind: **(a)** three
+  citation; CMRR since DR-008's ratification, issue
+  [#361](https://github.com/2AMLogic/sky130-opamp/issues/361), whose
+  `…-cmrr-mid` and `…-cmrr-window` envelopes are the tenth and eleventh). The
+  ninth ratified target, input-referred noise, is not graded: its grading
+  convention is still open (`spec/target-spec.md` §5). Two gates remain, and they are different in kind: **(a)** three
   graded rows *fail* at their binding corners (fall slew 11.04 V/µs vs
   20 V/µs at SS / −40 °C, output swing 0.943 Vpp vs 1.392 Vpp at SS / −40 °C,
   and Iq 66.63 µA vs 65.0 µA at FF / 125 °C / 1.98 V). For **slew rate** and
@@ -601,14 +623,14 @@ full-core signoff or ratification):
   reading of an `≈` row that `spec/target-spec.md` itself records as
   "confirmed" at +2.5%, so what has to be settled first is that spec question
   ([#277](https://github.com/2AMLogic/sky130-opamp/issues/277)), not the
-  design; **(b)** five rows are declared gaps — noise needs a validated
+  design; **(b)** four spec rows are declared gaps (besides
+  `item5_pinned_reproduction`) — noise needs a validated
   thermal-floor measurement
   ([#274](https://github.com/2AMLogic/sky130-opamp/issues/274)), and PSRR,
-  area, offset and CMRR stay `[TBD]`, OPEN or proposed in
+  area and offset stay `[TBD]`, OPEN or proposed in
   `spec/target-spec.md`. See the per-item rationale above.
-- Item 6 (Monte Carlo): measured offset data exists against a proposed
-  (DR-009), OPEN target, and does not meet it; the remaining gate is a
-  `klt yield` report and citation — see the per-item rationale above.
+- Item 6 needs mismatch evidence for CMRR and offset. The existing offset
+  campaign misses the proposed DR-009 target. The CMRR campaign is outstanding.
 - Item 7 (post-layout): re-run `klt pex` on the re-routed layout and re-cite
   it. The figures and attribution split above describe the previous layout.
 - Items 2, 3, 4 and 11 are cited on the assembled core; the open gaps

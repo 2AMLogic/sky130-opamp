@@ -13,7 +13,9 @@
     "sim/opamp-characterization/bin/check_noise_floor.py",
     "sim/opamp-characterization/pdk.json",
     "sim/opamp-characterization/testbench/opamp_ac.klt.spice.tmpl",
+    "sim/opamp-characterization/testbench/opamp_cmrr.spice.tmpl",
     "sim/opamp-characterization/testbench/opamp_dc_swing.klt.spice.tmpl",
+    "sim/opamp-characterization/testbench/opamp_icmr.spice.tmpl",
     "sim/opamp-characterization/testbench/opamp_tran_sr.klt.spice.tmpl",
     "sim/offset-capability/bin/offset_probe.py",
     "sim/offset-capability/bench/offset_dc.cir",
@@ -55,7 +57,7 @@
       },
       {
         "path": "sim/opamp-characterization/bin/pvt_sweep.py",
-        "reason": "The item 5 envelopes cited in manifests/sky130-opamp.json evidence.5 were produced by this driver (templates opamp_ac.klt.spice.tmpl, opamp_tran_sr.klt.spice.tmpl, opamp_icmr.spice.tmpl and opamp_dc_swing.klt.spice.tmpl) on a campaign worker running open_pdks f6eeac7d and ngspice 47. Item 9 pins the shipped bench baseline. This exception declares each cited envelope's worker-reported PDK variant and revision, executed stamp scope, and ngspice version. stamp_sha256 hashes only the worker revision stamp text. The client-scope models_lib_sha256 describes the submitting host library. The executed model file contents remain unverified. The gain, GBW, phase margin, slew rate, ICMR, quiescent power and output swing verdicts carry this caveat in manifests/sky130-opamp.json under the conditional citation in DR-021.",
+        "reason": "The item 5 envelopes cited in manifests/sky130-opamp.json evidence.5 were produced by this driver (templates opamp_ac.klt.spice.tmpl, opamp_tran_sr.klt.spice.tmpl, opamp_icmr.spice.tmpl, opamp_dc_swing.klt.spice.tmpl and opamp_cmrr.spice.tmpl) on a campaign worker running open_pdks f6eeac7d and ngspice 47. Item 9 pins the shipped bench baseline. This exception declares each cited envelope's worker-reported PDK variant and revision, executed stamp scope, and ngspice version. stamp_sha256 hashes only the worker revision stamp text. The client-scope models_lib_sha256 describes the submitting host library. The executed model file contents remain unverified. The gain, GBW, phase margin, slew rate, ICMR, quiescent power, output swing and CMRR verdicts carry this caveat in manifests/sky130-opamp.json under the conditional citation in DR-021.",
         "pdk": {
           "name": "sky130A",
           "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
@@ -74,7 +76,9 @@
           "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-ss.klt.json",
           "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-sf.klt.json",
           "manifests/envelopes/20261113-150556-60489db-8101bf-icmr-fs.klt.json",
-          "manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json"
+          "manifests/envelopes/20261223-184343-56ebede1-329804-dc-swing.klt.json",
+          "manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-mid.klt.json",
+          "manifests/envelopes/20261223-182940-d9e5d466-9f43a0-cmrr-window.klt.json"
         ]
       }
     ]
