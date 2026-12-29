@@ -1,0 +1,26 @@
+{
+  "record_id": "20261229-061903-offset-pvt-mc-pvt614b-tt-t27-55008d",
+  "process": "tt",
+  "temperature_c": 27.0,
+  "dut": {
+    "source_path": "design/netlist/opamp_core.spice",
+    "snapshot_path": "sim/offset-capability/records/dut-pvt614b/opamp_core.spice",
+    "sha256": "sha256:e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+  },
+  "exit_code": 1,
+  "command": [
+    "klt",
+    "sim",
+    "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-614/sim/offset-capability/records/20261229-061903-offset-pvt-mc-pvt614b-tt-t27-55008d.request.json",
+    "-o",
+    "/tmp/offset-pvt-dlvtqub8",
+    "--format",
+    "json"
+  ],
+  "stderr": "klt: batch job klt-sim-f4ca906e82d5 submitting to s3://<bucket>/jobs/klt-sim-f4ca906e82d5\nklt sim: batch job klt-sim-f4ca906e82d5: submitted\nklt sim: waiting for capacity: job klt-sim-f4ca906e82d5: launch refused [batch_no_capacity] -- batch-fleet-provision.sh launch failed (exit 75): error: 720 vCPU already running + 320 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \u2014 diagnostic only, still counted (2am#10251) + 64 vCPU held by 2 other launch(es) with unconfirmed admission, counted here (2am#10327) + 992 vCPU held by 31 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=1024, and only 0 type(s) fit the -80 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded); attempt 1, 120s of 600s capacity wait left\n{\n  \"schema_version\": 1,\n  \"error\": {\n    \"command\": \"sim\",\n    \"message\": \"batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 720 vCPU already running + 320 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 64 vCPU of it under 2 durable request(s) of finished job(s) \\u2014 diagnostic only, still counted (2am#10251) + 224 vCPU held by 7 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=1024, and only 0 type(s) fit the -16 vCPU left (floor 2) \\u2014 the spot quota is shared with ci-spot (batch-fleet.md \\u00a7vCPU budget) (image profile sim: shared vCPU budget exceeded) (capacity wait budget of 600s exhausted after 2 launch attempt(s))\",\n    \"code\": \"batch_no_capacity\",\n    \"image_profile\": \"sim\",\n    \"limit\": \"shared_vcpu_budget\",\n    \"pool_error_counts\": {}\n  }\n}\n",
+  "client_klt_version": "klt 0.10.15.dev961+ged0128f4ade4",
+  "remote": null,
+  "engine_version": null,
+  "n_returned": 0,
+  "error": null
+}

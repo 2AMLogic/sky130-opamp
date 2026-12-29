@@ -1,0 +1,27 @@
+{
+  "campaign": "pvt614",
+  "vcm_v": 0.96,
+  "vref_v": 0.9,
+  "n": 300,
+  "seed": 20261229,
+  "processes": [
+    "tt",
+    "ss",
+    "ff"
+  ],
+  "temperatures_c": [
+    -40.0,
+    27.0,
+    125.0
+  ],
+  "supplies_v": [
+    1.62,
+    1.8,
+    1.98
+  ],
+  "dut": {
+    "source_path": "design/netlist/opamp_core.spice",
+    "snapshot_path": "sim/offset-capability/records/dut-pvt614/opamp_core.spice",
+    "sha256": "sha256:e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+  }
+}
