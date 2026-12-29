@@ -303,3 +303,10 @@ PE1 and B2 were not resubmitted and no B3 or B4 request was written. At the end 
 201 of 602 sample runs (5 requests and 401 sample runs available). The four stop records are byte-identical to those of December 25, and B2, B3
 and B4 stay `NOT_MEASURED` in the December 26 result. B1 keeps its conditional FAIL_SCREEN (1.006 mV, CI [0.883, 1.169] mV) and the 0.275 mV
 allocation stays proposed. B3 and B4 can resume under the existing ruling when the driver's headroom check passes. B2 needs a ruling.
+
+### B3 and B4 retry (#196, 2026-12-29): capacity stop, nothing submitted
+
+One bounded 900 s wait at B3 ended with the fleet refusing admission on every read; 19–24 instances were running against the campaign's
+"fewer than eight" rule. No request was written, so the ledger stays at 3 of 8 requests and 201 of 602 sample runs, and B2, B3 and B4
+stay `NOT_MEASURED`. Result: [`records/offset-drift-continuation-196-20261229.md`](records/offset-drift-continuation-196-20261229.md),
+machine-readable [`records/20261229-080634-drift-drift196c-dec869.drift.json`](records/20261229-080634-drift-drift196c-dec869.drift.json).

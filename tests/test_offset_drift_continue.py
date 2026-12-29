@@ -1303,5 +1303,20 @@ class Execute(unittest.TestCase):
                           out.getvalue() + err.getvalue())
 
 
+class December29Stop(unittest.TestCase):
+    """The December 29 B3 headroom stop reproduces from its committed artifacts."""
+
+    def test_the_stop_record_and_log(self):
+        final = oc.RECORDS / "20261229-080634-drift-drift196c-dec869.drift.json"
+        self.assertEqual(dut_identity.sha256_file(final),
+                         dut_identity.sha256_file(oc.RECORDS / f"{ResumedContinuation.STOPS[-1]}.drift.json"))
+        log = oc.RECORDS / "20261229-075018-drift-drift196c-78cbc1.driver.log"
+        self.assertTrue(dut_identity.sha256_file(log).removeprefix("sha256:").startswith("78cbc1"))
+        text = log.read_text()
+        self.assertEqual(len(re.findall(r"(?m)^(?:STOP )?B3 attempt 1: no fleet headroom", text)), 7)
+        self.assertNotIn('"accepted":', text)
+        self.assertIn(f"wrote {final.name}", text)
+
+
 if __name__ == "__main__":
     unittest.main()
