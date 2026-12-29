@@ -12,25 +12,28 @@ The output crossing stays at a fixed 0.9 V at every supply.
   report   recompute the per-condition table from the committed klt reports
 
 Usage:
-  offset_pvt.py run     --label NAME [--backend B] [--jobs 4] [--only tt:-40,...]
+  offset_pvt.py run     --label NAME [--backend batch] [--jobs 4] [--only tt:-40,...]
                         [--deadline-min M]
-  offset_pvt.py control --label NAME [--backend B]
+  offset_pvt.py control --label NAME [--backend batch]
   offset_pvt.py report  --label NAME [--write]
 
 `run` is resumable: a (corner, temperature) that already has a record with
-samples under --label is skipped, and the original snapshot is reused. Each
-attempt is a new append-only record. Stdlib only; never launches ngspice.
+samples under --label is skipped after verifying its request and snapshot. Run
+and control explicitly submit to batch. Report publishes an overall result only
+for a complete grid with a passing independent control. Records are append-only.
 """
 from __future__ import annotations
 
 import argparse
-import copy
 import json
 import math
+import os
+import re
 import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -63,28 +66,10 @@ def render_bench(template: str) -> str:
     return dut_identity.render_dut_include(text).rstrip("\n") + "\nBtemp temp_w 0 v=temper\n"
 
 
-def open_dut(label: str) -> tuple[Path, dict]:
-    """Capture the DUT once per label; later invocations reuse that snapshot."""
-    snap = op.RECORDS / f"dut-{label}"
-    plan = snap / op.PLAN_NAME
-    if plan.is_file():
-        dut = json.loads(plan.read_text())["dut"]
-        _, problems = dut_identity.verify_record_dut({"dut": dut}, op.REPO)
-        if problems:
-            raise op.ProbeError("; ".join(problems))
-        return snap, dut
-    snap.mkdir(parents=True)
-    dut = dut_identity.capture_dut(op.DESIGN_NETLIST, snap, op.REPO)
-    write_new(snap / BENCH_NAME, render_bench(op.BENCH_TEMPLATE.read_text()))
-    write_new(plan, json.dumps({"campaign": label, "vcm_v": VCM, "vref_v": VREF, "n": N, "seed": SEED,
-                                "processes": PROCESSES, "temperatures_c": TEMPS, "supplies_v": VDDS,
-                                "dut": dut}, indent=2) + "\n")
-    return snap, dut
-
-
 def build_request(process: str, temp: float, n: int, netlist: str) -> dict:
     req = op.build_request("offset", True, {"n": n, "seed": SEED}, corner=process,
                            keep_artifacts=False, netlist=netlist, temperature_c=temp)
+    req["backend"] = "batch"
     req["corners"]["supply_v"] = {"vdd": list(VDDS)}
     req["analysis"]["args"] = f"Vd {SWEEP_LO} {SWEEP_HI} {op.SWEEP_STEP:g}"
     meas = [
@@ -100,67 +85,203 @@ def build_request(process: str, temp: float, n: int, netlist: str) -> dict:
     return req
 
 
+@dataclass
+class Campaign:
+    netlist: str
+    dut: dict
+    # First attempt with actual returns, selected in record order before grading.
+    used: dict
+    same_control_setup: bool
+
+
+def load_plan(label: str, netlist: str, for_submission: bool, *, allow_create: bool) -> dict:
+    """Create once on submission, then verify the recorded setup before reuse."""
+    bench_path = op.RECORDS / netlist
+    snap = bench_path.parent
+    path = snap / op.PLAN_NAME
+    grid = {"campaign": label, "vcm_v": VCM, "vref_v": VREF, "n": N, "seed": SEED,
+            "processes": list(PROCESSES), "temperatures_c": list(TEMPS), "supplies_v": list(VDDS)}
+    reference = build_request(*CONTROL_COND, N, netlist)
+    if not path.is_file():
+        if not allow_create:
+            raise op.ProbeError(f"no campaign plan for {label!r}")
+        bench = render_bench(op.BENCH_TEMPLATE.read_text())
+        snap.mkdir(parents=True)
+        dut = dut_identity.capture_dut(op.DESIGN_NETLIST, snap, op.REPO)
+        write_new(snap / BENCH_NAME, bench)
+        plan = {**grid, "dut": dut, "bench_sha256": dut_identity.sha256_file(snap / BENCH_NAME),
+                "reference_request": reference, "control_n": CONTROL_N}
+        write_new(path, json.dumps(plan, indent=2) + "\n")
+    plan = json.loads(path.read_text())
+    if any(plan.get(k) != v for k, v in grid.items()):
+        raise op.ProbeError(f"{path}: incompatible campaign label or grid")
+    dut = plan["dut"]
+    expected_snapshot = (snap / dut_identity.SNAPSHOT_NAME).relative_to(op.REPO).as_posix()
+    if dut.get("snapshot_path") != expected_snapshot:
+        raise op.ProbeError(f"{path}: DUT snapshot belongs to a different campaign")
+    _, problems = dut_identity.verify_record_dut(plan, op.REPO)
+    if problems:
+        raise op.ProbeError("; ".join(problems))
+    if "reference_request" in plan and (
+        plan["reference_request"] != reference or plan["control_n"] != CONTROL_N
+        or plan["bench_sha256"] != dut_identity.sha256_file(bench_path)
+    ):
+        raise op.ProbeError(f"{path}: incompatible request or bench")
+    if for_submission and (snap / BENCH_NAME).read_text() != render_bench(op.BENCH_TEMPLATE.read_text()):
+        raise op.ProbeError(f"{path}: bench has changed; use a new campaign label")
+
+    return plan
+
+
+def measured_attempt(rid, process, temp, dut, expected_closure, init):
+    summary_path = op.RECORDS / f"{rid}.summary.json"
+    if not summary_path.is_file():  # interrupted before a report was collected
+        return None
+    meta = json.loads(summary_path.read_text())
+    if (meta["record_id"], meta["process"], meta["temperature_c"], meta["dut"]) != (rid, process, temp, dut):
+        raise op.ProbeError(f"{rid}: summary does not match the campaign request")
+    payload = json.loads((op.RECORDS / f"{rid}.klt.json").read_text()) or {}
+    corners = payload.get("corners") or []
+    if meta["n_returned"] != len(corners):
+        raise op.ProbeError(f"{rid}: summary count disagrees with actual returns")
+    if not corners:
+        return None
+
+    env = payload["environment"]
+    staged = {e["path"]: e["sha256"] for e in env.get("netlist_closure") or []}
+    worker = {e["sha256"] for e in (env.get("remote") or {}).get("runner_netlist_closure") or []}
+    if (env.get("backend", {}).get("resolved") != "batch"
+            or staged != expected_closure or worker != set(expected_closure.values())):
+        raise op.ProbeError(f"{rid}: report does not verify the campaign's fleet bench and DUT")
+    observed = (env.get("ngspice_init") or {}).get("observed") or {}
+    if (not observed or (observed["source"] == "request") != bool(init)
+            or (init and observed["lines"][-len(init):] != init)):
+        raise op.ProbeError(f"{rid}: worker ngspice initialization differs from request")
+    return {**meta, "payload": payload}
+
+
+def campaign_ids(label):
+    """Match the full ID. Labels can contain process names or glob punctuation."""
+    pattern = re.compile(r"\d{8}-\d{6}-offset-pvt-(mc|control)-" + re.escape(label)
+                         + r"-([^-]+)-t(-?\d+)-[0-9a-f]{6}")
+    ids = {p.name.rsplit(".", 2)[0] for p in op.RECORDS.glob("*-offset-pvt-*.*.json")}
+    return [match for rid in sorted(ids) if (match := pattern.fullmatch(rid))]
+
+
+def read_campaign(label: str, *, for_submission: bool = False) -> Campaign:
+    if not label or Path(label).name != label or label in (".", ".."):
+        raise op.ProbeError("campaign label must be a single filename component")
+    netlist = f"dut-{label}/{BENCH_NAME}"
+    attempts = campaign_ids(label)
+    plan = load_plan(label, netlist, for_submission, allow_create=for_submission and not attempts)
+    dut = plan["dut"]
+    bench = op.RECORDS / netlist
+    closure = {bench.relative_to(op.REPO).as_posix(): dut_identity.sha256_file(bench).removeprefix("sha256:"),
+               dut["snapshot_path"]: dut["sha256"].removeprefix("sha256:")}
+    used, init_by_kind, worker_init = {}, {}, {}
+    for match in attempts:
+        rid = match.group()
+        kind, process, temperature = match.groups()
+        temp = float(temperature)
+        if (process not in PROCESSES or temp not in TEMPS
+                or (kind == "control" and (process, temp) != CONTROL_COND)):
+            raise op.ProbeError(f"{rid}: condition outside campaign plan")
+        req = json.loads((op.RECORDS / f"{rid}.request.json").read_text())
+        expected = build_request(process, temp, N if kind == "mc" else CONTROL_N, netlist)
+        # The original plans predate reference_request. Replay their recorded
+        # initialization, including the superseded grid's different control.
+        # For submission every saved request must match today's setup exactly.
+        if "reference_request" not in plan:
+            # Earlier requests selected batch externally. measured_attempt checks
+            # the resolved backend on each returned report, including the control.
+            req.setdefault("backend", "batch")
+            if not for_submission and "ngspice_init" in req["options"]:
+                expected["options"]["ngspice_init"] = req["options"]["ngspice_init"]
+        init = req["options"].get("ngspice_init")
+        if req != expected or init_by_kind.setdefault(kind, init) != init:
+            raise op.ProbeError(f"{rid}: incompatible simulation request for campaign {label!r}")
+        meta = measured_attempt(rid, process, temp, dut, closure, init)
+        if meta:
+            lines = meta["payload"]["environment"]["ngspice_init"]["observed"]["lines"]
+            if worker_init.setdefault(kind, lines) != lines:
+                raise op.ProbeError(f"{rid}: worker ngspice initialization changed during the campaign")
+            used.setdefault((kind, process, temp), meta)
+    same_control_setup = (init_by_kind.get("mc") == init_by_kind.get("control")
+                          and worker_init.get("mc") == worker_init.get("control"))
+    return Campaign(netlist, dut, used, same_control_setup)
+
+
 def extract(payload: dict, process: str, temp: float, n: int) -> dict[float, list[dict]]:
-    """{vdd: n entries in sample order}. An entry is ok only if the sample was
-    returned once, matches the requested corner and witnesses, has every
-    measurement, and brackets VREF. Otherwise it carries a reason and no offset."""
+    """Actual returns by supply. Keep unexpected and duplicate indices as failures."""
     echo = (payload.get("environment") or {}).get("monte_carlo") or {}
     echo_ok = echo.get("n") == n and echo.get("seed") == SEED and echo.get("vary") == "mismatch"
-    found: dict[tuple[float, int], list[dict]] = {}
+    out = {vdd: [] for vdd in VDDS}
+    seen = {}
     for c in payload.get("corners") or []:
-        key = ((c.get("supply_v") or {}).get("vdd"), (c.get("monte_carlo") or {}).get("sample_index"))
-        found.setdefault(key, []).append(c)
-    out: dict[float, list[dict]] = {}
-    for vdd in VDDS:
-        out[vdd] = []
-        for i in range(n):
-            hits = found.get((vdd, i), [])
-            s = {"sample_index": i, "ok": False, "reason": None}
-            out[vdd].append(s)
-            if len(hits) != 1:
-                s["reason"] = "requested but not returned" if not hits else "returned more than once"
-                continue
-            c = hits[0]
-            s["seed"] = c["monte_carlo"].get("seed")
-            vals = {m.get("name"): m.get("value") for m in c.get("measurements") or []}
-            missing = [k for k in ("vos_inp", "out_lo", "out_hi", "w_vdd", "w_vcm", "w_temp")
-                       if not op._num(vals.get(k))]
-            if not echo_ok:
-                s["reason"] = "monte_carlo echo mismatch"
-            elif c.get("process") != f"{process}_mm" or c.get("temperature_c") != temp:
-                s["reason"] = "corner process/temperature differs from request"
-            elif c.get("status") != "pass":
-                s["reason"] = f"corner status {c.get('status')!r}"
-            elif missing:
-                s["reason"] = f"missing/non-finite measurement(s): {missing}"
-            elif any(abs(vals[k] - want) > WITNESS_TOL
-                     for k, want in (("w_vdd", vdd), ("w_vcm", VCM), ("w_temp", temp))):
-                s["reason"] = "simulated VDD/common mode/temperature differs from request"
-            elif not vals["out_lo"] < VREF < vals["out_hi"]:
-                s["reason"] = "output does not bracket VREF (censored)"
-            else:
-                s.update(ok=True, vos_v=vals["vos_inp"] - VCM)
+        vdd = (c.get("supply_v") or {}).get("vdd")
+        if not op._num(vdd) or vdd not in out:
+            raise op.ProbeError(f"returned sample has unrequested supply {vdd!r}")
+        mc = c.get("monte_carlo") or {}
+        i = mc.get("sample_index")
+        s = {"sample_index": i, "seed": mc.get("seed"), "ok": False, "reason": None}
+        out[vdd].append(s)
+        if type(i) is not int or not 0 <= i < n:
+            s["reason"] = "unexpected sample index"
+            continue
+        if (vdd, i) in seen:
+            prior = seen[vdd, i]
+            prior.pop("vos_v", None)
+            prior.update(ok=False, reason="returned more than once")
+            s["reason"] = prior["reason"]
+            continue
+        seen[vdd, i] = s
+        vals = {m.get("name"): m.get("value") for m in c.get("measurements") or []}
+        missing = [k for k in ("vos_inp", "out_lo", "out_hi", "w_vdd", "w_vcm", "w_temp")
+                   if not op._num(vals.get(k))]
+        if not echo_ok:
+            s["reason"] = "monte_carlo echo mismatch"
+        elif c.get("process") != f"{process}_mm" or c.get("temperature_c") != temp:
+            s["reason"] = "corner process/temperature differs from request"
+        elif type(s["seed"]) is not int:
+            s["reason"] = "missing or invalid sample seed"
+        elif c.get("status") != "pass":
+            s["reason"] = f"corner status {c.get('status')!r}"
+        elif missing:
+            s["reason"] = f"missing/non-finite measurement(s): {missing}"
+        elif any(abs(vals[k] - want) > WITNESS_TOL
+                 for k, want in (("w_vdd", vdd), ("w_vcm", VCM), ("w_temp", temp))):
+            s["reason"] = "simulated VDD/common mode/temperature differs from request"
+        elif not vals["out_lo"] < VREF < vals["out_hi"]:
+            s["reason"] = "output does not bracket VREF (censored)"
+        elif not vals["w_vcm"] + SWEEP_LO <= vals["vos_inp"] <= vals["w_vcm"] + SWEEP_HI:
+            s["reason"] = "measured crossing outside input sweep"
+        else:
+            s.update(ok=True, vos_v=vals["vos_inp"] - vals["w_vcm"])
     return out
 
 
-def summaries(label: str, kind: str) -> list[dict]:
-    """Attempt summaries of `label`, oldest first."""
-    return [json.loads(p.read_text())   # names start with the UTC stamp
-            for p in sorted(op.RECORDS.glob(f"*-offset-pvt-{kind}-{label}-*.summary.json"))]
+def aggregate(samples: list[dict], n: int) -> dict:
+    """Count unusable returns and missing requested identities separately."""
+    agg = op.aggregate(samples, n)
+    indices = {s["sample_index"] for s in samples
+               if type(s["sample_index"]) is int and 0 <= s["sample_index"] < n}
+    missing = n - len(indices)
+    if missing:
+        agg["failure_reasons"]["requested but not returned"] = missing
+    agg["n_failed"] = len(samples) - agg["n_ok"] + missing
+    if agg["n_failed"]:
+        agg["mean_abs_plus_3sigma_v"] = None
+    return agg
 
 
-def has_samples(meta: dict) -> bool:
-    return bool(meta.get("n_returned"))
-
-
-def submit(req: dict, label: str, kind: str, meta: dict, backend: str | None) -> dict:
+def submit(req: dict, label: str, kind: str, meta: dict) -> dict:
     """One attempt: request, klt report (compact JSON) and summary records."""
     rid = allocate_record_id(op.RECORDS, f"offset-pvt-{kind}-{label}-{meta['process']}"
                                          f"-t{int(meta['temperature_c'])}")
     req_path = op.RECORDS / f"{rid}.request.json"
     write_new(req_path, json.dumps(req, indent=2) + "\n")
     with tempfile.TemporaryDirectory(prefix="offset-pvt-") as outdir:
-        cmd, rc, payload, err = op.run_klt(req_path, Path(outdir), backend)
+        cmd, rc, payload, err = op.run_klt(req_path, Path(outdir), "batch")
     write_new(op.RECORDS / f"{rid}.klt.json",
               json.dumps(payload, separators=(",", ":")) + "\n" if payload else "null\n")
     env = (payload or {}).get("environment") or {}
@@ -176,23 +297,23 @@ def submit(req: dict, label: str, kind: str, meta: dict, backend: str | None) ->
 
 
 def run(a) -> int:
-    snap, dut = open_dut(a.label)
-    netlist = op.snapshot_netlist(snap).replace(op.RENDERED_BENCH, BENCH_NAME)
-    done = {(m["process"], m["temperature_c"]) for m in summaries(a.label, "mc") if has_samples(m)}
+    campaign = read_campaign(a.label, for_submission=True)
     todo = [(p, t) for p in PROCESSES for t in TEMPS]
     if a.only:
-        want = {(x.split(":")[0], float(x.split(":")[1])) for x in a.only.split(",")}
+        want = {(p, float(t)) for p, t in (x.split(":") for x in a.only.split(","))}
+        if want - set(todo):
+            raise op.ProbeError(f"conditions outside campaign grid: {sorted(want - set(todo))}")
         todo = [c for c in todo if c in want]
-    todo = [c for c in todo if c not in done]
+    todo = [c for c in todo if ("mc", *c) not in campaign.used]
     stop = time.monotonic() + a.deadline_min * 60
 
     def one(cond):
         process, temp = cond
         while time.monotonic() < stop:
-            req = build_request(process, temp, N, netlist)
-            meta = submit(copy.deepcopy(req), a.label, "mc",
-                          {"process": process, "temperature_c": temp, "dut": dut}, a.backend)
-            if has_samples(meta):
+            req = build_request(process, temp, N, campaign.netlist)
+            meta = submit(req, a.label, "mc",
+                          {"process": process, "temperature_c": temp, "dut": campaign.dut})
+            if meta["n_returned"]:
                 return True
             time.sleep(60)
         return False
@@ -203,72 +324,57 @@ def run(a) -> int:
 
 
 def control(a) -> int:
-    snap, dut = open_dut(a.label)
-    netlist = op.snapshot_netlist(snap).replace(op.RENDERED_BENCH, BENCH_NAME)
+    campaign = read_campaign(a.label, for_submission=True)
     process, temp = CONTROL_COND
-    req = build_request(process, temp, CONTROL_N, netlist)
-    meta = submit(req, a.label, "control", {"process": process, "temperature_c": temp, "dut": dut}, a.backend)
-    return 0 if has_samples(meta) else 1
-
-
-def _payload(meta: dict) -> dict:
-    return json.loads((op.RECORDS / f"{meta['record_id']}.klt.json").read_text())
+    req = build_request(process, temp, CONTROL_N, campaign.netlist)
+    meta = submit(req, a.label, "control", {"process": process, "temperature_c": temp, "dut": campaign.dut})
+    return 0 if meta["n_returned"] else 1
 
 
 def build_report(label: str) -> dict:
-    """Per-condition statistics from the committed records. A bound is claimed
-    for a condition only with all N samples ok, and overall only if every
-    condition has one."""
-    attempts = summaries(label, "mc")
-    state, sha, problems = dut_identity.common_dut([(m["record_id"], m) for m in attempts], op.REPO)
-    if problems or state != dut_identity.VERIFIED:
-        raise op.ProbeError("DUT provenance check failed: " + "; ".join(problems or ["no records"]))
-    used = {}
-    for m in attempts:            # first attempt that returned samples; never pick by result
-        if has_samples(m):
-            used.setdefault((m["process"], m["temperature_c"]), m)
+    """Grade the first measured attempt per group, including its independent control."""
+    campaign = read_campaign(label)
     conditions, samples = [], {}
+    used = []
     for p in PROCESSES:
         for t in TEMPS:
-            meta = used.get((p, t))
-            payload = _payload(meta) if meta else {}
+            meta = campaign.used.get(("mc", p, t))
             if meta:
-                closure = payload["environment"].get("netlist_closure") or []
-                if sha.split(":")[-1] not in [e.get("sha256") for e in closure]:
-                    raise op.ProbeError(f"{meta['record_id']}: DUT hash absent from the netlist closure")
-            for vdd, ss in extract(payload, p, t, N).items():
-                agg = op.aggregate(ss, N)
-                bound = agg["mean_abs_plus_3sigma_v"] if agg["n_failed"] == 0 else None
-                agg["mean_abs_plus_3sigma_v"] = bound
+                used.append(meta)
+            for vdd, ss in extract(meta["payload"] if meta else {}, p, t, N).items():
                 conditions.append({"process": p, "temperature_c": t, "vdd_v": vdd,
-                                   "record_id": meta and meta["record_id"], **agg})
-                samples[(p, t, vdd)] = ss
-    bounds = [c for c in conditions if c["mean_abs_plus_3sigma_v"] is not None]
-    worst = max(bounds, key=lambda c: c["mean_abs_plus_3sigma_v"]) if len(bounds) == len(conditions) else None
+                                   "record_id": meta and meta["record_id"], **aggregate(ss, N)})
+                samples[p, t, vdd] = {s["sample_index"]: s for s in ss if s["ok"]}
 
     control_block = None
-    for meta in summaries(label, "control"):
-        if not has_samples(meta):
-            continue
-        ref = samples.get((meta["process"], meta["temperature_c"], 1.80))
+    meta = campaign.used.get(("control", *CONTROL_COND))
+    if meta:
         diffs = []
-        for vdd, ss in extract(_payload(meta), meta["process"], meta["temperature_c"], CONTROL_N).items():
+        control_ok = campaign.same_control_setup
+        for vdd, ss in extract(meta["payload"], *CONTROL_COND, CONTROL_N).items():
+            control_ok &= aggregate(ss, CONTROL_N)["n_failed"] == 0
             for s in ss:
-                r = samples[(meta["process"], meta["temperature_c"], vdd)][s["sample_index"]]
-                if s["ok"] and r["ok"] and s["seed"] == r["seed"]:
-                    diffs.append(abs(s["vos_v"] - r["vos_v"]))
+                if not s["ok"]:
+                    continue
+                ref = samples[(*CONTROL_COND, vdd)].get(s["sample_index"])
+                if ref and s["seed"] == ref["seed"]:
+                    diffs.append(abs(s["vos_v"] - ref["vos_v"]))
         n_want = CONTROL_N * len(VDDS)
         control_block = {"record_id": meta["record_id"], "n_compared": len(diffs), "n_expected": n_want,
                          "max_abs_diff_v": max(diffs) if diffs else None,
-                         "pass": bool(ref) and len(diffs) == n_want and max(diffs) <= CONTROL_TOL_V}
-        break
+                         "pass": control_ok and len(diffs) == n_want and max(diffs) <= CONTROL_TOL_V}
 
-    remotes = [m.get("remote") or {} for m in used.values()]
-    return {"campaign": label, "dut_sha256": sha, "vcm_v": VCM, "vref_v": VREF, "n_per_condition": N,
+    key = "mean_abs_plus_3sigma_v"
+    worst = None
+    if control_block and control_block["pass"] and all(c[key] is not None for c in conditions):
+        worst = max(conditions, key=lambda c: c[key])
+    remotes = [m.get("remote") or {} for m in used]
+    return {"campaign": label, "dut_sha256": campaign.dut["sha256"], "vcm_v": VCM, "vref_v": VREF,
+            "n_per_condition": N,
             "seed": SEED, "sweep_v": [SWEEP_LO, SWEEP_HI, op.SWEEP_STEP],
             "runner_klt_versions": sorted({str(r.get("runner_klt_version")) for r in remotes}),
-            "client_klt_versions": sorted({str(m.get("client_klt_version")) for m in used.values()}),
-            "ngspice_versions": sorted({str(m.get("engine_version")) for m in used.values()}),
+            "client_klt_versions": sorted({str(m.get("client_klt_version")) for m in used}),
+            "ngspice_versions": sorted({str(m.get("engine_version")) for m in used}),
             "conditions": conditions, "worst": worst, "control": control_block}
 
 
@@ -304,7 +410,7 @@ def main(argv=None) -> int:
         p.set_defaults(fn=fn)
         p.add_argument("--label", required=True)
         if name != "report":
-            p.add_argument("--backend")
+            p.add_argument("--backend", choices=["batch"], default="batch")
         if name == "run":
             p.add_argument("--jobs", type=int, default=4)
             p.add_argument("--only", help="comma list of corner:temperature, e.g. tt:-40,ss:125")
@@ -312,7 +418,12 @@ def main(argv=None) -> int:
         if name == "report":
             p.add_argument("--write", action="store_true")
     a = ap.parse_args(argv)
-    return a.fn(a)
+    if a.cmd in ("run", "control") and os.environ.get("KLT_SIM_BACKEND", "batch") != "batch":
+        ap.error("offset PVT submissions require KLT_SIM_BACKEND=batch or unset")
+    try:
+        return a.fn(a)
+    except (op.ProbeError, OSError, ValueError) as e:
+        ap.exit(1, f"{ap.prog}: {e}\n")
 
 
 if __name__ == "__main__":

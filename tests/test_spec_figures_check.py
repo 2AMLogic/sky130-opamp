@@ -1,5 +1,6 @@
 import csv
 import json
+import re
 import shutil
 import tempfile
 import unittest
@@ -463,7 +464,7 @@ class CampaignFigureTests(unittest.TestCase):
     CJ = "sim/x/records/camp.campaign.json"
     MD = "sim/x/records/camp.md"
     SPEC = ("# spec\n## 2. Targets\n| P | T |\n|---|---|\n"
-            "| Input-referred offset | previous DUT: sigma 8.69 mV @ SS / 27 °C camp.md camp.campaign.json |\n## 3. x\n")
+            "| Input-referred offset | previous DUT: sigma 8.69 mV @ SS / 27 °C [camp.md](../sim/x/records/camp.md) camp.campaign.json |\n## 3. x\n")
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -502,6 +503,60 @@ class CampaignFigureTests(unittest.TestCase):
     def test_altered_spec_copy_fails(self):
         (self.tmp / sf.SPEC).write_text(self.SPEC.replace("8.69", "8.68"), encoding="utf-8")
         self.assertTrue(any("occurs 0x" in e for e in sf.check(self.tmp)))
+
+
+class OffsetPvtFigureTests(unittest.TestCase):
+    """Exercise the spec gate with the archived PVT record and a mutable spec/DUT."""
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        mapping = json.loads((_paths.REPO / sf.MAPPING).read_text())
+        self.fig, = (f for f in mapping["campaign_figures"] if "campaign_plan" in f)
+        self.mapping = self.root / sf.MAPPING
+        self.mapping.parent.mkdir()
+        self.write_mapping()
+        self.spec = self.root / sf.SPEC
+        self.spec.parent.mkdir()
+        self.row, = sf.table_rows(sf.section2((_paths.REPO / sf.SPEC).read_text()), self.fig["row_match"])
+        self.write_row(self.row)
+        (self.root / "sim").symlink_to(_paths.REPO / "sim")
+        self.dut = self.root / sf._dut_identity().CURRENT_NETLIST_REL
+        self.dut.parent.mkdir(parents=True)
+        shutil.copyfile(_paths.REPO / sf._dut_identity().CURRENT_NETLIST_REL, self.dut)
+
+    def write_row(self, row):
+        self.spec.write_text("## 2. Targets\n" + row + "\n")
+
+    def write_mapping(self):
+        self.mapping.write_text(json.dumps({"figures": [], "campaign_figures": [self.fig]}))
+
+    def test_row_has_six_cells_with_the_binding_and_status_visible(self):
+        cells = re.split(r"(?<!\\)\|", self.row.strip("|"))
+        self.assertEqual(len(cells), 6)
+        self.assertEqual(cells[2].strip(), "—")
+        self.assertIn(self.fig["printed"][1], cells[4])
+        self.assertIn("not met", cells[5])
+
+    def test_altered_value_or_link_fails_even_with_original_link_text(self):
+        self.assertEqual(sf.check(self.root), [])
+        for old, new, diagnostic in (("29.78", "19.78", "occurs 0x"),
+                                     ("](../" + self.fig["record_md"], "](../wrong", "missing link")):
+            with self.subTest(new=new):
+                self.write_row(self.row.replace(old, new))
+                self.assertTrue(any(diagnostic in e for e in sf.check(self.root)))
+
+    def test_binding_supply_comes_from_measured_rows(self):
+        # Change prose and mapping together. Their mutual agreement is insufficient.
+        self.write_row(self.row.replace("SS / 125 °C / 1.80 V", "SS / 125 °C / 1.62 V"))
+        self.fig["printed"] = [s.replace("1.80 V", "1.62 V") for s in self.fig["printed"]]
+        self.fig["at"]["supply_v"] = 1.62
+        self.write_mapping()
+        self.assertTrue(any("binding corner is" in e for e in sf.check(self.root)))
+
+    def test_current_claim_fails_after_canonical_dut_changes(self):
+        self.dut.write_text("* revised canonical netlist\n")
+        self.assertTrue(any("stale design" in e for e in sf.check(self.root)))
 
 
 class ScopeProvenanceTests(unittest.TestCase):
@@ -780,9 +835,11 @@ class CommittedTests(unittest.TestCase):
         m = json.loads((_paths.REPO / sf.MAPPING).read_text(encoding="utf-8"))
         allf = m["figures"] + m["campaign_figures"]
         self.assertTrue(all(f.get("scope") in sf.SCOPES for f in allf))
-        # Offset evidence has no canonical campaign: it must stay explicitly historical.
-        self.assertTrue(all(f["scope"] == "historical" and f.get("legacy_unverified")
-                            for f in m["campaign_figures"]))
+        # The DR-007 campaign predates verified DUT snapshots.
+        for f in m["campaign_figures"]:
+            if f["record_md"].endswith("campaign-20261009-offset-mc300.md"):
+                self.assertEqual(f["scope"], "historical")
+                self.assertTrue(f.get("legacy_unverified"))
         # Deterministic current claims cite the DR-013 paired records, the
         # issue #110 independent-supply campaigns, or the issue #282 PSRR
         # re-run, all on the same canonical DUT snapshot.

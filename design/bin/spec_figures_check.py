@@ -65,7 +65,9 @@ the binding corner and, since the campaign ran at one temperature, its
 `temp_c` must equal the summary's `temp_c`. Also checked: the summary's
 corner set equals the authored `corners`, every corner has n_ok ==
 n_requested == `n_per_corner` and n_failed == 0, and the cited
-`record_md` file exists and is cited in the row.
+`record_md` file is linked from the row. For a PVT campaign, `campaign_plan`
+supplies the archived DUT and the expected grid. Its summary must name that
+DUT, pass its independent control, and have every draw at every grid point.
 
 DUT scope and provenance (issue #186): every figure and campaign figure
 declares `scope`, either "current" or "historical", plus a `scope_text`
@@ -90,7 +92,7 @@ Coverage (first increment): gain, GBW, phase margin, rise/fall slew, swing,
 quiescent power, CMRR at both common-mode points and ICMR width/edges, all as
 current-design figures on the DR-013 canonical records, plus the superseded
 DR-002 gain and GBW worst cases (legacy record 20260916-032327-edc9f22) as
-historical comparisons and the offset Monte Carlo campaign as historical
+historical comparisons and the DR-007 offset Monte Carlo campaign as historical
 evidence on the previous DUT. Not mapped: the ICMR low/high edge of the
 narrowest window (needs a row-select key), other superseded-sizing figures,
 and ranges.
@@ -99,6 +101,7 @@ import argparse
 import csv
 import json
 import math
+import os
 import re
 import sys
 from pathlib import Path
@@ -557,54 +560,77 @@ def check_binding(name, fig, tied, sk, has_matrix):
                if sv is not None and len(tied) == 1 and same_point(tied[0]) else "")]
 
 
+def campaign_rows(root, name, fig, data):
+    """Adapt both offset summary formats to the same extremum and binding checks."""
+    if "campaign_plan" not in fig:
+        corners = data["corners"]
+        if set(corners) != set(fig["corners"]):
+            raise ValueError(f"campaign corners {sorted(corners)} != authored {sorted(fig['corners'])}")
+        return [dict(st, corner=c, temp_c=data["temp_c"]) for c, st in corners.items()], []
+
+    plan = json.loads((root / fig["campaign_plan"]).read_text(encoding="utf-8"))
+    if data["campaign"] != plan["campaign"] or data["dut_sha256"] != plan["dut"]["sha256"]:
+        raise ValueError("campaign label or DUT hash differs from the cited plan")
+    if data["n_per_condition"] != plan["n"] or plan["n"] != fig["n_per_corner"]:
+        raise ValueError("sample count differs from the cited plan or mapping")
+    if not data["worst"] or not data["control"] or data["control"]["pass"] is not True:
+        raise ValueError("no overall bound with a passing reproducibility control")
+    points = [dict(c, corner=c["process"], temp_c=c["temperature_c"]) for c in data["conditions"]]
+    matrix = {"axes": {"corner": plan["processes"], "temp_c": plan["temperatures_c"]},
+              "supply": {"mode": "cartesian", "values": plan["supplies_v"]}}
+    errors = check_matrix(name, matrix, points, figure_keys(fig))
+    return points, errors
+
+
 def check_campaign_figures(root, spec2, mapping):
     errs = []
     for fig in mapping.get("campaign_figures", []):
         name = fig["row"]
+        record = root / fig["record_md"]
+        summary = root / fig["campaign_json"]
         rows = table_rows(spec2, fig.get("row_match", name))
         if len(rows) != 1:
             errs.append(f"{name}: expected exactly one section 2 table row starting "
                         f"{fig.get('row_match', name)!r}, found {len(rows)}")
         else:
-            errs += check_text(name, fig, rows[0])
-            errs += check_scope_text(name, fig, rows[0], hist_words(mapping))
-            for cite in (fig["record_md"], fig["campaign_json"]):
-                if Path(cite).name not in rows[0]:
-                    errs.append(f"{name}: {Path(cite).name} is not cited in its section 2 row")
-        for cite in (fig["record_md"], fig["campaign_json"]):
-            if not (root / cite).is_file():
-                errs.append(f"{name}: cited campaign file missing: {cite}")
-        if (root / fig["campaign_json"]).is_file():
-            errs += check_provenance(root, name, fig, root / fig["campaign_json"])
+            row = rows[0]
+            errs += check_text(name, fig, row)
+            errs += check_scope_text(name, fig, row, hist_words(mapping))
+            href = os.path.relpath(record, (root / SPEC).parent)
+            if href not in re.findall(r"\[[^\]]*\]\(([^)]+)\)", row):
+                errs.append(f"{name}: missing link to {href} in its section 2 row")
+            citation = row
+            if "campaign_plan" in fig and record.is_file():
+                citation += record.read_text(encoding="utf-8")
+            if summary.name not in citation:
+                errs.append(f"{name}: missing citation for {summary.name}")
+        if not record.is_file():
+            errs.append(f"{name}: cited campaign file missing: {fig['record_md']}")
+        errs += check_provenance(root, name, fig, root / fig.get("campaign_plan", fig["campaign_json"]))
         try:
-            data = json.loads((root / fig["campaign_json"]).read_text(encoding="utf-8"))
-            cs = data["corners"]
-            if set(cs) != set(fig["corners"]):
-                errs.append(f"{name}: campaign corners {sorted(cs)} != authored {sorted(fig['corners'])}")
-            for c in fig["corners"]:
-                st = cs[c]
+            data = json.loads(summary.read_text(encoding="utf-8"))
+            points, errors = campaign_rows(root, name, fig, data)
+            errs += errors
+            for point in points:
                 n = fig["n_per_corner"]
-                if not (st["n_requested"] == st["n_ok"] == n and st["n_failed"] == 0):
-                    errs.append(f"{name}: corner {c} has n_ok={st['n_ok']} n_failed={st['n_failed']} "
-                                f"of {st['n_requested']}, expected {n} ok / 0 failed")
-            if float(data["temp_c"]) != float(fig["at"]["temp_c"]):
-                errs.append(f"{name}: campaign temp_c {data['temp_c']} != mapping at.temp_c {fig['at']['temp_c']}")
-            vals = {}
-            for c in fig["corners"]:
-                v = float(cs[c][fig["key"]])
-                if not math.isfinite(v):
-                    raise ValueError(f"nonfinite {fig['key']} at {c}")
-                vals[c] = v * fig.get("scale", 1.0)
+                if not (point["n_requested"] == point["n_ok"] == point.get("n_returned", n) == n
+                        and point["n_failed"] == 0):
+                    errs.append(f"{name}: corner {point['corner']} has n_ok={point['n_ok']} "
+                                f"n_failed={point['n_failed']} of {point['n_requested']}, expected {n} ok / 0 failed")
+                if not math.isfinite(float(point[fig["key"]])):
+                    raise ValueError(f"nonfinite {fig['key']} at {point['corner']}")
+            val, tied, _ = worst(fig, points)
+            if "campaign_plan" in fig:
+                w = data["worst"]
+                if dict(w, corner=w["process"], temp_c=w["temperature_c"]) not in tied:
+                    errs.append(f"{name}: saved worst condition does not attain the measured extremum")
         except (OSError, KeyError, TypeError, ValueError) as e:
-            errs.append(f"{name}: cannot recompute from {fig.get('campaign_json')}: {e!r}")
+            errs.append(f"{name}: cannot recompute from {fig['campaign_json']}: {e!r}")
             continue
-        pick = min if fig["reduce"] == "min" else max
-        c = pick(vals, key=vals.get)
-        if abs(vals[c] - fig["expected"]) > fig["tol"]:
-            errs.append(f"{name}: recomputed {fig['reduce']} {fig['key']} = {vals[c]:.6g} {fig['unit']}, "
+        if abs(val - fig["expected"]) > fig["tol"]:
+            errs.append(f"{name}: recomputed {fig['reduce']} {fig['key']} = {val:.6g} {fig['unit']}, "
                         f"spec states {fig['expected']} (tol {fig['tol']})")
-        if c != fig["at"]["corner"]:
-            errs.append(f"{name}: binding corner is {c}, mapping says {fig['at']['corner']}")
+        errs += check_binding(name, fig, tied, "vdd_v", "campaign_plan" in fig)
     return errs
 
 
