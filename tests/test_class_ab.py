@@ -361,26 +361,25 @@ class CommittedStudy(unittest.TestCase):
         self.assertEqual(grids["sink"]["tran_sr_icmr"], {})
 
     def test_retry_fills_a_sink_diagnostic_without_replacing_archived_slew(self):
-        manifest = json.loads(json.dumps(self.manifest))
-        manifest["sink"]["records"].append({"id": "later", "analyses": ["tran_sr_icmr"]})
-        point = ("ff", 27, 1.98)
-        row = {"fall_class": "inconclusive"}
-        load = RP.load_campaign
-
-        def with_retry(rid, sha, analyses):
-            if rid == "later":
-                self.assertEqual(sha, RP.SINK_SHA)
-                return {"record_id": rid}, {"tran_sr_icmr": {point: row}}
-            return load(rid, sha, analyses)
-
-        with mock.patch.object(RP, "load_campaign", side_effect=with_retry):
-            grids, _, _ = RP.load_fleet(manifest)
-        self.assertEqual(grids["sink"]["tran_sr_icmr"], {**self.grids["sink"]["tran_sr_icmr"], point: row})
-        self.assertEqual(grids["sink"]["tran_sr"], self.grids["sink"]["tran_sr"])
+        manifest = {"sink": {"records": [
+            {"id": "campaign", "analyses": ["tran_sr", "icmr", "tran_sr_icmr"]},
+            {"id": "later", "analyses": ["tran_sr_icmr"]},
+        ]}}
+        fs, ff = ("fs", 27, 1.8), ("ff", 27, 1.98)
+        campaign = {"tran_sr": {fs: {"sr_fall_v_per_us": "17.67"}}, "icmr": {},
+                    "tran_sr_icmr": {fs: {"fall_class": "inconclusive"}}}
+        later = {"tran_sr_icmr": {ff: {"fall_class": "slew_limited"}}}
+        with mock.patch.object(RP, "load_campaign", side_effect=[
+                ({"record_id": "campaign"}, campaign), ({"record_id": "later"}, later)]) as load:
+            _, diagnostics = RP.load_sink(manifest)
+        self.assertEqual(diagnostics, {"icmr": {}, "tran_sr_icmr": {fs: campaign["tran_sr_icmr"][fs],
+                                                                   ff: later["tran_sr_icmr"][ff]}})
+        self.assertEqual([call.args[1] for call in load.call_args_list], [RP.SINK_SHA, RP.SINK_SHA])
 
     def test_refused_request_tags_resolve_to_their_campaign_analysis(self):
         for tag, analysis in (("tran-sr-icmr-fs--40C-1.8V", "tran_sr_icmr"), ("icmr-tt", "icmr"),
-                              ("tran-sr", "tran_sr"), ("ac-iq", "ac"), ("ac", "ac"), ("dc-swing", "dc_swing")):
+                              ("tran-sr", "tran_sr"), ("tran_sr_icmr", "tran_sr_icmr"),
+                              ("ac-iq", "ac"), ("ac", "ac"), ("dc-swing", "dc_swing")):
             with self.subTest(tag=tag):
                 self.assertEqual(RP.analysis_of(tag), analysis)
         with self.assertRaises(RP.RecordError):

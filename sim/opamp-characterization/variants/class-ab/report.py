@@ -362,6 +362,7 @@ def refusal_entries(rid):
 
 def analysis_of(tag):
     """The campaign analysis a request tag belongs to (`ac-iq` is the `ac` sweep's companion)."""
+    tag = tag.replace("_", "-")
     for suffix in sorted(ANALYSIS_OF, key=len, reverse=True):
         if tag == suffix or tag.startswith(suffix + "-"):
             return ANALYSIS_OF[suffix]
