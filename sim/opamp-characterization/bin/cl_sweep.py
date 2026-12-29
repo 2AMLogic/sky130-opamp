@@ -16,7 +16,9 @@ see the testbench header. Crossover: |T| = 1, located by linear
 interpolation of 20 log10|T| against log10(f). Phase margin: 180 deg + the
 phase of T at crossover, unwrapped continuously from the lowest frequency. A
 point with no crossing, several crossings or an invalid low-frequency loop gain
-is flagged and never counts as meeting the benchmark.
+is flagged and never counts as meeting the benchmark. So is a point whose
+vectors are missing or do not cover the whole requested frequency grid. A batch
+response without fleet provenance is recorded but never graded.
 """
 
 from __future__ import annotations
@@ -44,6 +46,7 @@ CORNERS = list(DEFAULT_CORNERS)
 TEMPS = list(DEFAULT_TEMPS_C)
 SUPPLIES = list(p.CARTESIAN_SUPPLIES_V)
 UNITY_AC_ARGS = "dec 50 1 1g"
+UNITY_AC_FREQS = tuple(10 ** (k / 50) for k in range(9 * 50 + 1))  # the grid UNITY_AC_ARGS requests
 PM_BENCHMARK_DEG = 60.0
 CONTROL_REFERENCE = "20261011-194651-046fe81-86146b"
 FIELDS = ["cl", "cl_f", "corner", "temp_c", "vdd_v", "status", "n_crossings", "crossover_hz",
@@ -175,29 +178,57 @@ def unity_request(pdk, req_dir: Path, config, loads: tuple[str, ...] = LOADS) ->
     return path, tag
 
 
+def _loop_gain(data: dict, tag: str) -> list[complex]:
+    """One load's loop gain from a vector sidecar; raises on an absent or short vector."""
+    n_freq = len(data["frequency_hz"])
+    vectors = []
+    for node in ("out", "inn", "ix", "iy"):
+        name = f"v({node}{tag})"
+        v = data["data"][name]
+        if not len(v["real"]) == len(v["imag"]) == n_freq:
+            raise ValueError(f"{name} length differs from the frequency axis")
+        vectors.append([complex(a, b) for a, b in zip(v["real"], v["imag"])])
+    return [tian_loop_gain(*q) for q in zip(*vectors)]
+
+
+def _grade_load(data: dict, tag: str) -> dict:
+    """analyze_loop_gain, but only for vectors spanning the whole requested grid: a
+    truncated trace can hide later crossings and so fake a unique one."""
+    freq = data["frequency_hz"]
+    if len(freq) != len(UNITY_AC_FREQS) or not all(
+            math.isclose(f, e, rel_tol=1e-6) for f, e in zip(freq, UNITY_AC_FREQS)):
+        return {"status": "incomplete_frequency_grid", "n_crossings": 0}
+    return analyze_loop_gain(freq, _loop_gain(data, tag))
+
+
 def unity_rows(report: dict, errors: list[str], loads: tuple[str, ...] = LOADS) -> list[dict]:
     units = p._corner_values(report, by_supply=True)
     rows = {cl: [] for cl in loads}
+    bad_artifact = (OSError, ValueError, KeyError, TypeError)
     for corner, temp, vdd in p.supply_points(CORNERS, TEMPS, "cartesian", SUPPLIES):
         info = units.get(p._report_key(corner, temp, vdd, by_supply=True))
         sidecar = (info or {}).get("artifacts", {}).get("complex_vectors")
-        data = None
+        data, unit_status, unit_detail = None, "sim_error", ""
         if info is not None and info["status"] == "pass" and sidecar:
-            data = json.loads(Path(sidecar).read_text())
-            vec = {n: [complex(a, b) for a, b in zip(v["real"], v["imag"])] for n, v in data["data"].items()}
+            try:
+                data = json.loads(Path(sidecar).read_text())
+            except bad_artifact as exc:
+                unit_status, unit_detail = "missing_vectors", f"{type(exc).__name__}: {exc}"
         for cl in loads:
             row = dict.fromkeys(FIELDS)
             row.update(cl=cl, cl_f=load_farads(cl), corner=corner, temp_c=temp, vdd_v=vdd)
+            detail = unit_detail
             if data is None:
-                row.update(status="sim_error", n_crossings=0)
+                row.update(status=unit_status, n_crossings=0)
             else:
-                t = tag_of(cl)
-                loop = [tian_loop_gain(*q) for q in
-                        zip(*(vec[f"v({n}{t})"] for n in ("out", "inn", "ix", "iy")))]
-                row.update(analyze_loop_gain(data["frequency_hz"], loop))
+                try:
+                    row.update(_grade_load(data, tag_of(cl)))
+                except bad_artifact as exc:
+                    row.update(status="missing_vectors", n_crossings=0)
+                    detail = f"{type(exc).__name__}: {exc}"
             row["meets_60deg"] = meets(row)
             if row["status"] != "ok":
-                errors.append(f"{cl} {corner}/{temp:g}C/{vdd:g}V: {row['status']}")
+                errors.append(f"{cl} {corner}/{temp:g}C/{vdd:g}V: {row['status']}" + (f" ({detail})" if detail else ""))
             rows[cl].append(row)
     return [r for cl in loads for r in rows[cl]]
 
@@ -270,6 +301,10 @@ def main() -> int:
                 continue
             env = p._record_klt_job(stage, tag, report, wall, "batch", snap, req_path, jobs, config=config)
             jobs[-1]["environment"] = {k: v for k, v in env.items() if k != "remote"}
+            if not env.get("remote"):
+                # Not provably a fleet run: keep the envelope and job entry, grade nothing.
+                errors.append(f"{tag}: batch response carries no environment.remote provenance -- refusing")
+                continue
             reports[tag] = report
             if report.get("status") != "pass":
                 errors.append(f"{tag}: report status {report.get('status')}")

@@ -89,7 +89,8 @@ class Summarize(unittest.TestCase):
 
 
 class Campaign(unittest.TestCase):
-    def run_campaign(self, status, *, include_vectors=False):
+    def run_campaign(self, status, *, include_vectors=False, n_freq=len(cl_sweep.UNITY_AC_FREQS),
+                     damage=None, local_tags=()):
         p = cl_sweep.p
         pdk = SimpleNamespace(matches_pin=True, variant="sky130A", installed_commit="pin",
                               pin={"open_pdks_commit": "pin"})
@@ -100,19 +101,32 @@ class Campaign(unittest.TestCase):
         ]}
 
         def submit(path, tag, stage, backend):
+            env = {} if tag in local_tags else {"environment": {"remote": {"job_id": tag}}}
             if tag == "ac":
-                return control, 1.0, None
-            unity = {"status": status, "corners": []}
+                return {**control, **env}, 1.0, None
+            unity = {"status": status, "corners": [], **env}
             if include_vectors:
                 # Tv approaches -1 with nearly 180 degrees of lag while Ti stays at 10.
-                vectors = {"out": ([-10, 0.9], [0, 0.1]), "inn": ([1, 1], [0, 0]),
-                           "ix": ([10, 10], [0, 0]), "iy": ([1, 1], [0, 0])}
-                data = {f"v({name}{cl_sweep.tag_of(cl)})": {"real": real, "imag": imag}
+                n_low, n_high = 300, len(cl_sweep.UNITY_AC_FREQS) - 300
+                vectors = {"out": ([-10] * n_low + [0.9] * n_high, [0] * n_low + [0.1] * n_high),
+                           "inn": ([1] * (n_low + n_high), [0] * (n_low + n_high)),
+                           "ix": ([10] * (n_low + n_high), [0] * (n_low + n_high)),
+                           "iy": ([1] * (n_low + n_high), [0] * (n_low + n_high))}
+                data = {f"v({name}{cl_sweep.tag_of(cl)})": {"real": real[:n_freq], "imag": imag[:n_freq]}
                         for cl in cl_sweep.LOADS for name, (real, imag) in vectors.items()}
                 sidecar = stage / "vectors.json"
-                sidecar.write_text(json.dumps({"frequency_hz": [1, 1e6], "data": data}))
-                unity["corners"] = [{**point, "artifacts": {"complex_vectors": str(sidecar)}}
-                                    for point in control["corners"]]
+                payload = {"frequency_hz": list(cl_sweep.UNITY_AC_FREQS[:n_freq]), "data": data}
+                sidecar.write_text(json.dumps(payload))
+                paths = [str(sidecar)] * len(control["corners"])
+                if damage == "missing_file":
+                    paths[0] = str(stage / "absent.json")
+                elif damage == "missing_vector":
+                    del data[f"v(ix{cl_sweep.tag_of(cl_sweep.LOADS[0])})"]
+                    partial = stage / "partial.json"
+                    partial.write_text(json.dumps(payload))
+                    paths[0] = str(partial)
+                unity["corners"] = [{**point, "artifacts": {"complex_vectors": path}}
+                                    for point, path in zip(control["corners"], paths)]
             return unity, 1.0, None
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -140,6 +154,36 @@ class Campaign(unittest.TestCase):
         self.assertEqual(record["errors"], [])
         self.assertIsNone(record["summary"]["largest_all_corner_pass"])
         self.assertEqual(code, 0)
+
+    def test_truncated_trace_cannot_pass(self):
+        code, record = self.run_campaign("pass", include_vectors=True, n_freq=301)
+        self.assertEqual(sum(e.endswith("incomplete_frequency_grid") for e in record["errors"]), 765)
+        self.assertIsNone(record["summary"]["largest_all_corner_pass"])
+        self.assertEqual(sum(e["meeting"] for e in record["summary"]["per_load"]), 0)
+        self.assertNotEqual(code, 0)
+
+    def test_incomplete_vector_artifact_keeps_other_measurements(self):
+        for damage, n_bad in (("missing_file", len(cl_sweep.LOADS)), ("missing_vector", 1)):
+            with self.subTest(damage=damage):
+                code, record = self.run_campaign("pass", include_vectors=True, damage=damage)
+                self.assertEqual(len(record["errors"]), n_bad)
+                self.assertTrue(all("missing_vectors (" in e for e in record["errors"]))
+                per_load = record["summary"]["per_load"]
+                self.assertEqual(sum(e["flagged"] for e in per_load), n_bad)
+                self.assertEqual(sum(e["worst"] is not None for e in per_load), len(cl_sweep.LOADS))
+                self.assertNotEqual(code, 0)
+
+    def test_response_without_fleet_provenance_is_not_graded(self):
+        for tag in ("ac", "cl-unity"):
+            with self.subTest(tag=tag):
+                code, record = self.run_campaign("pass", include_vectors=True, local_tags=(tag,))
+                self.assertIn(f"{tag}: batch response carries no environment.remote provenance -- refusing",
+                              record["errors"])
+                self.assertEqual([j["tag"] for j in record["klt_jobs"]], ["ac", "cl-unity"])
+                self.assertEqual(record["control"]["points"], 0 if tag == "ac" else 45)
+                graded = sum(e["meeting"] + e["points"] - e["flagged"] for e in record["summary"]["per_load"])
+                self.assertEqual(graded == 0, tag == "cl-unity")
+                self.assertNotEqual(code, 0)
 
     def test_failed_report_with_complete_vectors_still_fails(self):
         code, record = self.run_campaign("fail", include_vectors=True)
