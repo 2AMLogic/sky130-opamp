@@ -60,6 +60,8 @@ def analyze_loop_gain(freq: list[float], loop: list[complex]) -> dict:
            "loop_gain_1hz_db": None}
     if len(freq) < 2 or len(freq) != len(loop) or not all(cmath.isfinite(t) and abs(t) > 0 for t in loop):
         return {**out, "status": "invalid_data"}
+    if not all(math.isfinite(f) and f > 0 for f in freq) or any(a >= b for a, b in zip(freq, freq[1:])):
+        return {**out, "status": "invalid_data"}
     db = [20 * math.log10(abs(t)) for t in loop]
     phase = [math.degrees(cmath.phase(loop[0]))]
     for t in loop[1:]:
@@ -88,7 +90,7 @@ def meets(row: dict) -> bool:
 def summarize(rows: list[dict], loads: list[str], n_points: int) -> dict:
     """Per-load worst corner, the pass/fail bracket and nonmonotonic points."""
     per_load = []
-    for cl in loads:
+    for cl in sorted(loads, key=load_farads):
         sub = [r for r in rows if r["cl"] == cl]
         valid = [r for r in sub if r["phase_margin_deg"] is not None]
         worst = min(valid, key=lambda r: r["phase_margin_deg"]) if valid else None
@@ -102,13 +104,15 @@ def summarize(rows: list[dict], loads: list[str], n_points: int) -> dict:
                 k: worst[k] for k in ("corner", "temp_c", "vdd_v", "crossover_hz", "phase_margin_deg", "status")},
             "pm_max_deg": max((r["phase_margin_deg"] for r in valid), default=None),
         })
-    passing = []
+    largest_pass = first_fail = None
+    later_pass = []
     for entry in per_load:
-        if not entry["all_meet"]:
-            break
-        passing.append(entry["cl"])
-    first_fail = next((e["cl"] for e in per_load if not e["all_meet"]), None)
-    later_pass = [e["cl"] for e in per_load[len(passing):] if e["all_meet"]]
+        if entry["all_meet"]:
+            largest_pass = entry["cl"]
+            if first_fail is not None:
+                later_pass.append(largest_pass)
+        elif first_fail is None:
+            first_fail = entry["cl"]
     nonmonotonic = []
     by_point: dict[tuple, list[dict]] = {}
     for r in rows:
@@ -122,7 +126,7 @@ def summarize(rows: list[dict], loads: list[str], n_points: int) -> dict:
                                      "from": a["cl"], "to": b["cl"],
                                      "rise_deg": b["phase_margin_deg"] - a["phase_margin_deg"]})
     return {"benchmark_deg": PM_BENCHMARK_DEG, "per_load": per_load,
-            "largest_all_corner_pass": passing[-1] if passing else None,
+            "largest_all_corner_pass": largest_pass,
             "first_load_not_all_passing": first_fail, "passes_above_first_fail": later_pass,
             "nonmonotonic": nonmonotonic}
 
@@ -208,9 +212,11 @@ def control_rows(report: dict, errors: list[str]) -> list[dict]:
     rows = []
     for corner, temp, vdd in p.supply_points(CORNERS, TEMPS, "cartesian", SUPPLIES):
         key = p._report_key(corner, temp, vdd, by_supply=True)
-        v = units.get(key, {}).get("values", {})
-        if v.get("gbw_hz") is None or v.get("phase_margin_deg") is None or key not in ref:
-            errors.append(f"control {corner}/{temp:g}C/{vdd:g}V: missing value or reference")
+        unit = units.get(key, {})
+        v = unit.get("values", {})
+        if (unit.get("status") != "pass" or v.get("gbw_hz") is None
+                or v.get("phase_margin_deg") is None or key not in ref):
+            errors.append(f"control {corner}/{temp:g}C/{vdd:g}V: failed or missing value or reference")
             continue
         rows.append({"corner": corner, "temp_c": temp, "vdd_v": vdd,
                      "gbw_hz": v["gbw_hz"], "phase_margin_deg": v["phase_margin_deg"],
@@ -258,13 +264,15 @@ def main() -> int:
         reports = {}
         for (req_path, tag), (report, wall, exc) in done:
             if exc is None and "corners" not in report:
-                exc = report.get("error")
+                exc = report.get("error") or "missing corners"
             if exc is not None:
                 errors.append(f"{tag}: {exc}")
                 continue
             env = p._record_klt_job(stage, tag, report, wall, "batch", snap, req_path, jobs, config=config)
             jobs[-1]["environment"] = {k: v for k, v in env.items() if k != "remote"}
             reports[tag] = report
+            if report.get("status") != "pass":
+                errors.append(f"{tag}: report status {report.get('status')}")
 
         control = control_rows(reports["ac"], errors) if "ac" in reports else []
         rows = unity_rows(reports.get("cl-unity", {}), errors)
@@ -307,7 +315,7 @@ def main() -> int:
     with out.open("x") as f:
         f.write(json.dumps(record, indent=2) + "\n")
     print(f"Wrote {out} ({len(errors)} flagged/failed)")
-    return 0 if len(reports) == len(requests) and len(control) == n_points else 1
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":
