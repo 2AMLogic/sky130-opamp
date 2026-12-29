@@ -1,0 +1,1193 @@
+{
+  "record_id": "20261228-221136-fff27611-432fd8",
+  "timestamp": "2026-12-28T22:27:42.325000+00:00",
+  "git": {
+    "sha": "fff27611"
+  },
+  "dut": {
+    "source_path": "design/netlist/opamp_core.spice",
+    "snapshot_path": "sim/opamp-characterization/netlist-snapshots/20261228-221136-fff27611-432fd8/opamp_core.spice",
+    "sha256": "sha256:e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+  },
+  "experiment": "unity-feedback capacitive-load stability (issue #613); characterization, not signoff",
+  "grid": {
+    "loads": [
+      "2p",
+      "2.1p",
+      "2.2p",
+      "2.3p",
+      "2.4p",
+      "2.5p",
+      "2.6p",
+      "2.8p",
+      "3p",
+      "4p",
+      "5p",
+      "10p",
+      "20p",
+      "50p",
+      "100p",
+      "200p",
+      "500p"
+    ],
+    "corners": [
+      "tt",
+      "ff",
+      "ss",
+      "sf",
+      "fs"
+    ],
+    "temps_c": [
+      -40.0,
+      27.0,
+      125.0
+    ],
+    "supplies_v": [
+      1.62,
+      1.8,
+      1.98
+    ],
+    "ibias_a": "5u",
+    "vcm": "VDD/2",
+    "rc_corner": "typical",
+    "ac_args": "dec 50 1 1g",
+    "control_ac_args": "dec 20 1 1g",
+    "solver_settings": {
+      "policy": "DR-006",
+      "option_scale": "1u",
+      "reltol": "default",
+      "abstol": "default",
+      "vntol": "default",
+      "overrides": "none"
+    },
+    "crossover_method": "|T|=1, T by Middlebrook/Tian double injection; dB linear in log10(f); PM=180+continuously unwrapped phase of T"
+  },
+  "pdk": {
+    "variant": "sky130A",
+    "client_commit": "c6d73a35f524070e85faff4a6a9eef49553ebc2b",
+    "pinned_commit": "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
+  },
+  "tools": {
+    "klt_client": "klt 0.10.15.dev615+ga14b44f11295",
+    "python": "3.12.3"
+  },
+  "klt_jobs": [
+    {
+      "tag": "ac",
+      "backend": "batch",
+      "status": "pass",
+      "corner_count": 45,
+      "wall_s": 776.2,
+      "remote": {
+        "provider": "aws-batch-fleet",
+        "job_id": "klt-sim-ded44156eaa4",
+        "capacity": "spot",
+        "image_profile": "sim",
+        "region": "us-east-1",
+        "instance_type": "c7i.4xlarge",
+        "lifecycle": "spot",
+        "spot": true,
+        "state": "done",
+        "exit_code": "0",
+        "concurrency": "1",
+        "physical_cores": "8",
+        "elapsed_seconds": 74,
+        "client_submitted_at": "2026-12-28T22:11:45.439122Z",
+        "client_launched_at": "2026-12-28T22:22:52.327703Z",
+        "client_status_terminal_at": "2026-12-28T22:24:29.309272Z",
+        "client_collected_at": "2026-12-28T22:24:31.542171Z",
+        "capacity_wait": {
+          "requested_s": 600.0,
+          "source": "request",
+          "waited_s": 53.549,
+          "attempts": 2
+        },
+        "requested_max_workers": null,
+        "worker_max_workers": 8,
+        "runner_netlist_closure": [
+          {
+            "sha256": "6fd9c6846571b515abb536a2461d2c55b810d2cabde2a1b3c95822bd5ef815dc"
+          },
+          {
+            "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+          }
+        ],
+        "netlist_closure_verified_by": "worker",
+        "runner_klt_version": "0.10.0",
+        "client_klt_version": "0.10.15.dev615+ga14b44f11295",
+        "runner_compatibility": "match",
+        "worker_environment": {
+          "capture": "ok",
+          "simulator": {
+            "requested_binary": "ngspice",
+            "binary_source": "PATH",
+            "selected_path": "/usr/local/bin/ngspice",
+            "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+            "version_probe": "ok",
+            "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+          },
+          "pdk": {
+            "variant": "sky130A",
+            "root": "/opt/pdk",
+            "stamp_scheme": "sources-sha256",
+            "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+            "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "models_staged": false,
+            "stamp_scope": "executed",
+            "install": null,
+            "store_layout": "flat"
+          },
+          "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+          "omp_num_threads": null,
+          "image_manifest": null,
+          "model_inputs": null,
+          "model_inputs_closure": null,
+          "diagnostics": [],
+          "pdk_stamp_comparison": {
+            "status": "mismatch",
+            "warning": "the worker's PDK revision stamp for sky130A differs from the one the submitter resolved locally; results may differ from a local run (a matching stamp would not prove identical models)"
+          },
+          "ngspice_init": {
+            "source": "thread_pin",
+            "lines": [
+              "set num_threads=1"
+            ],
+            "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+          },
+          "threads_per_worker": 1,
+          "engine_build_comparison": {
+            "status": "match",
+            "digest": "mismatch"
+          }
+        },
+        "runner_model_inputs": null,
+        "runner_models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+        "runner_corner_section_libs": null,
+        "runner_osdi_preload": null,
+        "corner_ids": [
+          "tt/1.620V/-40C",
+          "tt/1.620V/27C",
+          "tt/1.620V/125C",
+          "tt/1.800V/-40C",
+          "tt/1.800V/27C",
+          "tt/1.800V/125C",
+          "tt/1.980V/-40C",
+          "tt/1.980V/27C",
+          "tt/1.980V/125C",
+          "ff/1.620V/-40C",
+          "ff/1.620V/27C",
+          "ff/1.620V/125C",
+          "ff/1.800V/-40C",
+          "ff/1.800V/27C",
+          "ff/1.800V/125C",
+          "ff/1.980V/-40C",
+          "ff/1.980V/27C",
+          "ff/1.980V/125C",
+          "ss/1.620V/-40C",
+          "ss/1.620V/27C",
+          "ss/1.620V/125C",
+          "ss/1.800V/-40C",
+          "ss/1.800V/27C",
+          "ss/1.800V/125C",
+          "ss/1.980V/-40C",
+          "ss/1.980V/27C",
+          "ss/1.980V/125C",
+          "sf/1.620V/-40C",
+          "sf/1.620V/27C",
+          "sf/1.620V/125C",
+          "sf/1.800V/-40C",
+          "sf/1.800V/27C",
+          "sf/1.800V/125C",
+          "sf/1.980V/-40C",
+          "sf/1.980V/27C",
+          "sf/1.980V/125C",
+          "fs/1.620V/-40C",
+          "fs/1.620V/27C",
+          "fs/1.620V/125C",
+          "fs/1.800V/-40C",
+          "fs/1.800V/27C",
+          "fs/1.800V/125C",
+          "fs/1.980V/-40C",
+          "fs/1.980V/27C",
+          "fs/1.980V/125C"
+        ],
+        "job_ceiling": {
+          "basis": "conservative_serial_bound",
+          "unit_count": 45,
+          "job_unit_count": 45,
+          "per_unit_timeout_s": 1200,
+          "overhead_s": 120.0,
+          "job_bound_s": 54120.0,
+          "max_job_seconds": 3600.0,
+          "max_job_seconds_source": "fleet_config",
+          "exceeds_ceiling": true,
+          "check": "warn",
+          "max_units_per_job": 2,
+          "recommended_hosts": 23,
+          "warning": "batch job bound 54120s (options.timeout_s 1200s x 45 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and units without completion records are reported batch_job_timeout. Set request.remote.hosts to at least 23 to run one job per shard of at most 2 units, each within the ceiling",
+          "image_profile": "sim"
+        },
+        "models_lib_comparison": {
+          "status": "match"
+        }
+      },
+      "diagnostic_counts": {
+        "by_code": {
+          "nonconvergence": 36,
+          "dc_homotopy_recovery": 36
+        },
+        "by_severity": {
+          "warning": 36,
+          "info": 36
+        },
+        "corners_with_diagnostics": 36
+      },
+      "request": "sim/opamp-characterization/netlist-snapshots/20261228-221136-fff27611-432fd8/ac-request.json",
+      "response": "sim/.work/.stage/opamp-characterization-20261228-221136-fff27611-432fd8/klt-ac-response.json",
+      "environment": {
+        "engine": "ngspice",
+        "engine_version": "47",
+        "ngspice_binary": "/usr/local/bin/ngspice",
+        "engine_build": {
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+          "probe": "ok",
+          "reason": null
+        },
+        "ngspice_init": {
+          "source": "runner",
+          "lines": null,
+          "sha256": null
+        },
+        "models_lib": {
+          "path": null,
+          "scope": "external"
+        },
+        "models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+        "models_lib_sha256_scope": "client",
+        "netlist_sha256": "6fd9c6846571b515abb536a2461d2c55b810d2cabde2a1b3c95822bd5ef815dc",
+        "netlist_sha256_scope": "staged",
+        "netlist_closure": [
+          {
+            "path": null,
+            "scope": "external",
+            "sha256": "6fd9c6846571b515abb536a2461d2c55b810d2cabde2a1b3c95822bd5ef815dc"
+          },
+          {
+            "path": null,
+            "scope": "external",
+            "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+          }
+        ],
+        "netlist_closure_scope": "staged",
+        "netlist_identity": "sha256:721cac5d6a5ed40ddd6bb1eb2f01e24d56ea904959eeec9d75b112a49d67c024",
+        "engine_host": "worker",
+        "client_engine_build": {
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+          "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+          "probe": "ok",
+          "reason": null
+        },
+        "backend": {
+          "resolved": "batch",
+          "source": "flag",
+          "requested": "batch"
+        }
+      }
+    },
+    {
+      "tag": "cl-unity",
+      "backend": "batch",
+      "status": "pass",
+      "corner_count": 45,
+      "wall_s": 838.9,
+      "remote": {
+        "provider": "aws-batch-fleet",
+        "job_id": "klt-sim-444604eb50c6",
+        "capacity": "spot",
+        "image_profile": "sim",
+        "region": "us-east-1",
+        "instance_type": "c7i.4xlarge",
+        "lifecycle": "spot",
+        "spot": true,
+        "state": "done",
+        "exit_code": "0",
+        "concurrency": "1",
+        "physical_cores": "8",
+        "elapsed_seconds": 91,
+        "client_submitted_at": "2026-12-28T22:11:45.692966Z",
+        "client_launched_at": "2026-12-28T22:23:26.759819Z",
+        "client_status_terminal_at": "2026-12-28T22:25:32.895895Z",
+        "client_collected_at": "2026-12-28T22:25:35.094142Z",
+        "capacity_wait": {
+          "requested_s": 600.0,
+          "source": "request",
+          "waited_s": 54.009,
+          "attempts": 2
+        },
+        "requested_max_workers": null,
+        "worker_max_workers": 8,
+        "runner_netlist_closure": [
+          {
+            "sha256": "10ddac4bbbef62a6da037e1e7520d09158488925c53f36a9b88031e5a019cec1"
+          },
+          {
+            "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+          }
+        ],
+        "netlist_closure_verified_by": "worker",
+        "runner_klt_version": "0.10.0",
+        "client_klt_version": "0.10.15.dev615+ga14b44f11295",
+        "runner_compatibility": "match",
+        "runner_request_features": {
+          "required": [
+            "complex_vectors"
+          ],
+          "missing": [],
+          "status": "supported"
+        },
+        "worker_environment": {
+          "capture": "ok",
+          "simulator": {
+            "requested_binary": "ngspice",
+            "binary_source": "PATH",
+            "selected_path": "/usr/local/bin/ngspice",
+            "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+            "version_probe": "ok",
+            "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+          },
+          "pdk": {
+            "variant": "sky130A",
+            "root": "/opt/pdk",
+            "stamp_scheme": "sources-sha256",
+            "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+            "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+            "models_staged": false,
+            "stamp_scope": "executed",
+            "install": null,
+            "store_layout": "flat"
+          },
+          "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
+          "omp_num_threads": null,
+          "image_manifest": null,
+          "model_inputs": null,
+          "model_inputs_closure": null,
+          "diagnostics": [],
+          "pdk_stamp_comparison": {
+            "status": "mismatch",
+            "warning": "the worker's PDK revision stamp for sky130A differs from the one the submitter resolved locally; results may differ from a local run (a matching stamp would not prove identical models)"
+          },
+          "ngspice_init": {
+            "source": "thread_pin",
+            "lines": [
+              "set num_threads=1"
+            ],
+            "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+          },
+          "threads_per_worker": 1,
+          "engine_build_comparison": {
+            "status": "match",
+            "digest": "mismatch"
+          }
+        },
+        "runner_model_inputs": null,
+        "runner_models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+        "runner_corner_section_libs": null,
+        "runner_osdi_preload": null,
+        "corner_ids": [
+          "tt/1.620V/-40C",
+          "tt/1.620V/27C",
+          "tt/1.620V/125C",
+          "tt/1.800V/-40C",
+          "tt/1.800V/27C",
+          "tt/1.800V/125C",
+          "tt/1.980V/-40C",
+          "tt/1.980V/27C",
+          "tt/1.980V/125C",
+          "ff/1.620V/-40C",
+          "ff/1.620V/27C",
+          "ff/1.620V/125C",
+          "ff/1.800V/-40C",
+          "ff/1.800V/27C",
+          "ff/1.800V/125C",
+          "ff/1.980V/-40C",
+          "ff/1.980V/27C",
+          "ff/1.980V/125C",
+          "ss/1.620V/-40C",
+          "ss/1.620V/27C",
+          "ss/1.620V/125C",
+          "ss/1.800V/-40C",
+          "ss/1.800V/27C",
+          "ss/1.800V/125C",
+          "ss/1.980V/-40C",
+          "ss/1.980V/27C",
+          "ss/1.980V/125C",
+          "sf/1.620V/-40C",
+          "sf/1.620V/27C",
+          "sf/1.620V/125C",
+          "sf/1.800V/-40C",
+          "sf/1.800V/27C",
+          "sf/1.800V/125C",
+          "sf/1.980V/-40C",
+          "sf/1.980V/27C",
+          "sf/1.980V/125C",
+          "fs/1.620V/-40C",
+          "fs/1.620V/27C",
+          "fs/1.620V/125C",
+          "fs/1.800V/-40C",
+          "fs/1.800V/27C",
+          "fs/1.800V/125C",
+          "fs/1.980V/-40C",
+          "fs/1.980V/27C",
+          "fs/1.980V/125C"
+        ],
+        "job_ceiling": {
+          "basis": "conservative_serial_bound",
+          "unit_count": 45,
+          "job_unit_count": 45,
+          "per_unit_timeout_s": 1200,
+          "overhead_s": 120.0,
+          "job_bound_s": 54120.0,
+          "max_job_seconds": 3600.0,
+          "max_job_seconds_source": "fleet_config",
+          "exceeds_ceiling": true,
+          "check": "warn",
+          "max_units_per_job": 2,
+          "recommended_hosts": 23,
+          "warning": "batch job bound 54120s (options.timeout_s 1200s x 45 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and units without completion records are reported batch_job_timeout. Set request.remote.hosts to at least 23 to run one job per shard of at most 2 units, each within the ceiling",
+          "image_profile": "sim"
+        },
+        "models_lib_comparison": {
+          "status": "match"
+        }
+      },
+      "diagnostic_counts": {
+        "by_code": {
+          "dc_homotopy_recovery": 36
+        },
+        "by_severity": {
+          "info": 36
+        },
+        "corners_with_diagnostics": 36
+      },
+      "request": "sim/opamp-characterization/netlist-snapshots/20261228-221136-fff27611-432fd8/cl-unity-request.json",
+      "response": "sim/.work/.stage/opamp-characterization-20261228-221136-fff27611-432fd8/klt-cl-unity-response.json",
+      "environment": {
+        "engine": "ngspice",
+        "engine_version": "47",
+        "ngspice_binary": "/usr/local/bin/ngspice",
+        "engine_build": {
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+          "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+          "probe": "ok",
+          "reason": null
+        },
+        "ngspice_init": {
+          "source": "runner",
+          "lines": null,
+          "sha256": null
+        },
+        "models_lib": {
+          "path": null,
+          "scope": "external"
+        },
+        "models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+        "models_lib_sha256_scope": "client",
+        "netlist_sha256": "10ddac4bbbef62a6da037e1e7520d09158488925c53f36a9b88031e5a019cec1",
+        "netlist_sha256_scope": "staged",
+        "netlist_closure": [
+          {
+            "path": null,
+            "scope": "external",
+            "sha256": "10ddac4bbbef62a6da037e1e7520d09158488925c53f36a9b88031e5a019cec1"
+          },
+          {
+            "path": null,
+            "scope": "external",
+            "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+          }
+        ],
+        "netlist_closure_scope": "staged",
+        "netlist_identity": "sha256:53ad92164a6492e2ef865399291c31876f8116b69cd967963ed75219ef172c53",
+        "engine_host": "worker",
+        "client_engine_build": {
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+          "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+          "probe": "ok",
+          "reason": null
+        },
+        "backend": {
+          "resolved": "batch",
+          "source": "flag",
+          "requested": "batch"
+        }
+      }
+    }
+  ],
+  "control": {
+    "reference_record": "20261011-194651-046fe81-86146b",
+    "points": 45,
+    "max_abs_pm_diff_deg": 0.05193728457442148,
+    "max_rel_gbw_diff": 0.00013298903948666396
+  },
+  "summary": {
+    "benchmark_deg": 60.0,
+    "per_load": [
+      {
+        "cl": "2p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 45,
+        "all_meet": true,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 23252115.712259553,
+          "phase_margin_deg": 63.930448594969015,
+          "status": "ok"
+        },
+        "pm_max_deg": 70.11954034076327
+      },
+      {
+        "cl": "2.1p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 45,
+        "all_meet": true,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 23069346.39134876,
+          "phase_margin_deg": 63.05641804682586,
+          "status": "ok"
+        },
+        "pm_max_deg": 69.31279884958003
+      },
+      {
+        "cl": "2.2p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 45,
+        "all_meet": true,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 22887673.662594285,
+          "phase_margin_deg": 62.211577851860014,
+          "status": "ok"
+        },
+        "pm_max_deg": 68.5270668586753
+      },
+      {
+        "cl": "2.3p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 45,
+        "all_meet": true,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 22705851.2768476,
+          "phase_margin_deg": 61.393185349100015,
+          "status": "ok"
+        },
+        "pm_max_deg": 67.7618870481807
+      },
+      {
+        "cl": "2.4p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 45,
+        "all_meet": true,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 22525852.491740584,
+          "phase_margin_deg": 60.60228706141133,
+          "status": "ok"
+        },
+        "pm_max_deg": 67.01573431173692
+      },
+      {
+        "cl": "2.5p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 43,
+        "all_meet": false,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 22347929.377855875,
+          "phase_margin_deg": 59.83768880927064,
+          "status": "ok"
+        },
+        "pm_max_deg": 66.28858529358685
+      },
+      {
+        "cl": "2.6p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 32,
+        "all_meet": false,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 22172287.95643262,
+          "phase_margin_deg": 59.09820860465332,
+          "status": "ok"
+        },
+        "pm_max_deg": 65.58064081956842
+      },
+      {
+        "cl": "2.8p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 15,
+        "all_meet": false,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 21827848.884304836,
+          "phase_margin_deg": 57.689704742144315,
+          "status": "ok"
+        },
+        "pm_max_deg": 64.22016972970826
+      },
+      {
+        "cl": "3p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 9,
+        "all_meet": false,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 21490311.58618127,
+          "phase_margin_deg": 56.36769282767948,
+          "status": "ok"
+        },
+        "pm_max_deg": 62.92980227260675
+      },
+      {
+        "cl": "4p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 0,
+        "all_meet": false,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 19958297.751926478,
+          "phase_margin_deg": 50.8380822073159,
+          "status": "ok"
+        },
+        "pm_max_deg": 57.37740674961264
+      },
+      {
+        "cl": "5p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 0,
+        "all_meet": false,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 18660369.77863065,
+          "phase_margin_deg": 46.64183488498453,
+          "status": "ok"
+        },
+        "pm_max_deg": 53.01282035152162
+      },
+      {
+        "cl": "10p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 0,
+        "all_meet": false,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 14496651.805153498,
+          "phase_margin_deg": 34.998685302273536,
+          "status": "ok"
+        },
+        "pm_max_deg": 40.373650486681036
+      },
+      {
+        "cl": "20p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 0,
+        "all_meet": false,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 10767621.245271001,
+          "phase_margin_deg": 26.165506691638946,
+          "status": "ok"
+        },
+        "pm_max_deg": 30.43836414665967
+      },
+      {
+        "cl": "50p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 0,
+        "all_meet": false,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 7016483.590665987,
+          "phase_margin_deg": 18.603398604185077,
+          "status": "ok"
+        },
+        "pm_max_deg": 21.875950244928635
+      },
+      {
+        "cl": "100p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 0,
+        "all_meet": false,
+        "worst": {
+          "corner": "sf",
+          "temp_c": 27.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 5008523.50744764,
+          "phase_margin_deg": 15.450797484419967,
+          "status": "ok"
+        },
+        "pm_max_deg": 18.382574379470007
+      },
+      {
+        "cl": "200p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 0,
+        "all_meet": false,
+        "worst": {
+          "corner": "sf",
+          "temp_c": -40.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 4093314.199005494,
+          "phase_margin_deg": 14.125815650688867,
+          "status": "ok"
+        },
+        "pm_max_deg": 17.61922338969274
+      },
+      {
+        "cl": "500p",
+        "points": 45,
+        "expected_points": 45,
+        "flagged": 0,
+        "meeting": 0,
+        "all_meet": false,
+        "worst": {
+          "corner": "sf",
+          "temp_c": -40.0,
+          "vdd_v": 1.98,
+          "crossover_hz": 2585503.4920245563,
+          "phase_margin_deg": 14.781311026147435,
+          "status": "ok"
+        },
+        "pm_max_deg": 20.174401011362185
+      }
+    ],
+    "largest_all_corner_pass": "2.4p",
+    "first_load_not_all_passing": "2.5p",
+    "passes_above_first_fail": [],
+    "nonmonotonic": [
+      {
+        "corner": "tt",
+        "temp_c": -40.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.0236627914056644
+      },
+      {
+        "corner": "tt",
+        "temp_c": -40.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 0.9755177390412566
+      },
+      {
+        "corner": "tt",
+        "temp_c": -40.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 0.9184240138414754
+      },
+      {
+        "corner": "tt",
+        "temp_c": 27.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.3265204651709546
+      },
+      {
+        "corner": "tt",
+        "temp_c": 27.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.2824335903673365
+      },
+      {
+        "corner": "tt",
+        "temp_c": 27.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.2350562337700772
+      },
+      {
+        "corner": "tt",
+        "temp_c": 125.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.7757218599662572
+      },
+      {
+        "corner": "tt",
+        "temp_c": 125.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.74360640099383
+      },
+      {
+        "corner": "tt",
+        "temp_c": 125.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.7077030863157319
+      },
+      {
+        "corner": "ff",
+        "temp_c": -40.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.421523402397078
+      },
+      {
+        "corner": "ff",
+        "temp_c": -40.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.3654464332386311
+      },
+      {
+        "corner": "ff",
+        "temp_c": -40.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.313574511474517
+      },
+      {
+        "corner": "ff",
+        "temp_c": 27.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.7579985302872778
+      },
+      {
+        "corner": "ff",
+        "temp_c": 27.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.711270848622668
+      },
+      {
+        "corner": "ff",
+        "temp_c": 27.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.6676197385864349
+      },
+      {
+        "corner": "ff",
+        "temp_c": 125.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 2.307884683073496
+      },
+      {
+        "corner": "ff",
+        "temp_c": 125.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 2.2753807685421528
+      },
+      {
+        "corner": "ff",
+        "temp_c": 125.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 2.2423589908217707
+      },
+      {
+        "corner": "ss",
+        "temp_c": -40.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 0.7846643138723657
+      },
+      {
+        "corner": "ss",
+        "temp_c": -40.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 0.7587582615069319
+      },
+      {
+        "corner": "ss",
+        "temp_c": -40.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 0.6954501363875369
+      },
+      {
+        "corner": "ss",
+        "temp_c": 27.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.0514239826649217
+      },
+      {
+        "corner": "ss",
+        "temp_c": 27.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.019976955365781
+      },
+      {
+        "corner": "ss",
+        "temp_c": 27.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 0.96853585727591
+      },
+      {
+        "corner": "ss",
+        "temp_c": 125.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.401839532252609
+      },
+      {
+        "corner": "ss",
+        "temp_c": 125.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.3788284177184558
+      },
+      {
+        "corner": "ss",
+        "temp_c": 125.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.3405502767765842
+      },
+      {
+        "corner": "sf",
+        "temp_c": -40.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 0.9561450784767924
+      },
+      {
+        "corner": "sf",
+        "temp_c": -40.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 0.7608140437739159
+      },
+      {
+        "corner": "sf",
+        "temp_c": -40.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 0.6554953754585675
+      },
+      {
+        "corner": "sf",
+        "temp_c": 27.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.101960588924868
+      },
+      {
+        "corner": "sf",
+        "temp_c": 27.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 0.9695779905285207
+      },
+      {
+        "corner": "sf",
+        "temp_c": 27.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 0.8870059598501143
+      },
+      {
+        "corner": "sf",
+        "temp_c": 125.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.3157273109022736
+      },
+      {
+        "corner": "sf",
+        "temp_c": 125.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.230509296538262
+      },
+      {
+        "corner": "sf",
+        "temp_c": 125.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.16937005198867
+      },
+      {
+        "corner": "fs",
+        "temp_c": -40.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.4260784985256336
+      },
+      {
+        "corner": "fs",
+        "temp_c": -40.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.538592527895922
+      },
+      {
+        "corner": "fs",
+        "temp_c": -40.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.519813962892389
+      },
+      {
+        "corner": "fs",
+        "temp_c": 27.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.866049078520426
+      },
+      {
+        "corner": "fs",
+        "temp_c": 27.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.9232273728986407
+      },
+      {
+        "corner": "fs",
+        "temp_c": 27.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 1.9043598172338356
+      },
+      {
+        "corner": "fs",
+        "temp_c": 125.0,
+        "vdd_v": 1.62,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 2.555177621669447
+      },
+      {
+        "corner": "fs",
+        "temp_c": 125.0,
+        "vdd_v": 1.8,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 2.590249656580685
+      },
+      {
+        "corner": "fs",
+        "temp_c": 125.0,
+        "vdd_v": 1.98,
+        "from": "200p",
+        "to": "500p",
+        "rise_deg": 2.5794210803819873
+      }
+    ]
+  },
+  "errors": []
+}

@@ -345,6 +345,13 @@ def _pvt_batch_request():
         return json.loads(path.read_text())
 
 
+def _cl_batch_request():
+    cl = _runner("sim/opamp-characterization/bin/cl_sweep.py")
+    with tempfile.TemporaryDirectory() as d:
+        path, _tag = cl.unity_request(_FakeRequestPdk(), Path(d), cl.p.CampaignConfig())
+        return json.loads(path.read_text())
+
+
 def _psrr_batch_request(backend):
     psrr = _runner("sim/opamp-characterization/bin/psrr_noise_sweep.py")
     return psrr.build_request("noise", ["tt"], [27.0], "bench.spice", True,
@@ -409,6 +416,7 @@ class BatchCapacityWaitTests(unittest.TestCase):
 
     BUILDERS = {
         "sim/opamp-characterization/bin/pvt_sweep.py": _pvt_batch_request,
+        "sim/opamp-characterization/bin/cl_sweep.py": _cl_batch_request,
         "sim/opamp-characterization/bin/psrr_noise_sweep.py":
             lambda: _psrr_batch_request("batch"),
         "sim/offset-capability/bin/offset_probe.py": _offset_probe_batch_request,

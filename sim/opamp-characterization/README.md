@@ -24,6 +24,25 @@ slew rate) an assumption (rise/fall symmetry) the hand estimate did not even
 state as an assumption. Every contradiction is reported below; none is
 hidden or softened.
 
+## Capacitive-load range in unity feedback (issue #613)
+
+Driven directly in unity feedback, `opamp_core` meets the 60° phase-margin
+benchmark at all 45 PVT points up to **2.4 pF** (2.5 pF: 43 of 45). At
+**500 pF** the margin ranges from 14.8° to 20.2°.
+
+**Correction to the consumer guidance in the record below.** The amplifier
+drives only the gate of a pass device whose size is still open. The estimated
+0.5 nF bias line sits behind a current mirror, outside the feedback loop.
+The 500 pF result is a direct-load benchmark. Size the pass device, extract
+its gate and routing load, and check the actual V-to-I loop across PVT before
+deciding whether isolation or compensation is needed. This supersedes the
+record's advice to investigate a remedy for the bias line.
+[Consumer clarification on #613](https://github.com/2AMLogic/sky130-opamp/issues/613#issuecomment-8164081519)
+
+Table, method and limits:
+[`records/20261228-221136-fff27611-432fd8-clload.md`](records/20261228-221136-fff27611-432fd8-clload.md). Reproduce with
+`bin/cl_sweep.py`. The 2 pF signoff bench is unchanged.
+
 ## Headline result
 
 | Row | Target | Worst measured (this sweep) | DR-002 `[P]` estimate | Verdict |
