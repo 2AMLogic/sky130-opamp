@@ -28,7 +28,6 @@ from __future__ import annotations
 
 import argparse
 import collections
-import hashlib
 import json
 import os
 import re
@@ -40,13 +39,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from _klt_common import PDK_PIN, BuildError, write_json  # noqa: E402
+from _klt_common import PDK_PIN, BuildError, sha256, write_json  # noqa: E402
 
 FEOL_OFF = re.compile(r"^FEOL\s*=\s*false\b", re.MULTILINE)
-
-
-def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def enable_feol(deck_text: str) -> str:
