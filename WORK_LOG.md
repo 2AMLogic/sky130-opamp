@@ -9,12 +9,31 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #626**: Amend the DR-020 fleet budget and correct nominal-power reporting
+- **PR #624**: sim: read each DR-020 class-AB report record once per build
+- **PR #623**: feat(offset): record the December 29 B3 headroom stop for #196
+- **PR #618**: sim: capacitive-load range of opamp_core in unity feedback (#613)
+- **PR #596**: spec: ratify DR-008's CMRR target and cite the graded envelopes on item 5
+- **PR #620**: chore(loom): resync installed Loom to v0.20.200
+- **PR #619**: chore(loom): resync installed Loom to v0.20.199
+- **Issue #622** (closed): Reuse verified campaign reads in the DR-020 class-AB report
+- **Issue #613** (closed): Consumer need: stable capacitive load range for use in a V-to-I bias loop
+- **Issue #361** (closed): T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR
+
 ### 2026-12-28
 
+- **PR #617**: refactor(pex): derive batch analysis list from the measurement table (#616)
+- **PR #615**: refactor(offset-drift): reuse provenance results across the gate and report (#612)
+- **PR #611**: Exercise the passive-probe Magic report through its runner
 - **PR #608**: refactor(offset): reuse the drift submit adapter and exit-code mapping in the continuation
 - **PR #605**: chore(loom): resync installed Loom to v0.20.196
 - **PR #571**: Drop the bench READMEs from the T1 item 9 hash inventory
 - **PR #603**: refactor(offset): judge the drift submission gate on the pairing evidence
+- **Issue #616** (closed): Derive the PEX batch analysis list from its measurement table
+- **Issue #612** (closed): Reuse offset-drift provenance results across the gate and report
+- **Issue #610** (closed): Exercise the passive-probe Magic report through its runner
 - **Issue #607** (closed): Reuse the offset-drift submit adapter and exit-code mapping in the continuation
 - **Issue #552** (closed): Drop the bench READMEs from the T1 item 9 hash inventory: prose edits alone caused 12 of 48 re-attestations
 - **Issue #602** (closed): Use pairing evidence directly in the offset-drift submission gate
