@@ -15,8 +15,10 @@ Loop gain: double (voltage + current) injection in the closed unity-gain loop,
 see the testbench header. Crossover: |T| = 1, located by linear
 interpolation of 20 log10|T| against log10(f). Phase margin: 180 deg + the
 phase of T at crossover, unwrapped continuously from the lowest frequency. A
-point with no crossing, several crossings or an invalid low-frequency loop gain
-is flagged and never counts as meeting the benchmark. So is a point whose
+single sample exactly on |T| = 1 counts once if |T| passes through it. A point
+with no crossing, several crossings, a tangency or plateau at |T| = 1 or an
+invalid low-frequency loop gain is flagged, never counts as meeting the
+benchmark and is left out of the per-load extrema and load trends. So is a point whose
 vectors are missing or do not cover the whole requested frequency grid. A batch
 response without fleet provenance is recorded but never graded.
 """
@@ -48,6 +50,7 @@ SUPPLIES = list(p.CARTESIAN_SUPPLIES_V)
 UNITY_AC_ARGS = "dec 50 1 1g"
 UNITY_AC_FREQS = tuple(10 ** (k / 50) for k in range(9 * 50 + 1))  # the grid UNITY_AC_ARGS requests
 PM_BENCHMARK_DEG = 60.0
+UNITY_TOL_DB = 1e-9  # a sample this close to 0 dB is on |T| = 1
 CONTROL_REFERENCE = "20261011-194651-046fe81-86146b"
 FIELDS = ["cl", "cl_f", "corner", "temp_c", "vdd_v", "status", "n_crossings", "crossover_hz",
           "phase_margin_deg", "loop_gain_1hz_db", "meets_60deg"]
@@ -55,6 +58,27 @@ FIELDS = ["cl", "cl_f", "corner", "temp_c", "vdd_v", "status", "n_crossings", "c
 
 def load_farads(cl: str) -> float:
     return float(cl[:-1]) * {"p": 1e-12, "n": 1e-9}[cl[-1]]
+
+
+def _unity_contacts(db: list[float]) -> list[tuple[int, float, bool]]:
+    """Every contact with |T| = 1 as (sample index, fraction of the step to the
+    next sample, clean traversal), in frequency order."""
+    side = [0 if abs(d) <= UNITY_TOL_DB else (1 if d > 0 else -1) for d in db]
+    contacts, last = [], None
+    for j, s in enumerate(side):
+        if not s:
+            continue
+        if last is not None:
+            on_unity = j - last - 1
+            flipped = side[last] != s
+            if on_unity:  # a lone traversing sample is clean; a tangency or plateau is not
+                contacts.append((last + 1, 0.0, flipped and on_unity == 1))
+            elif flipped:
+                contacts.append((last, db[last] / (db[last] - db[j]), True))
+        last = j
+    if last is not None and last < len(db) - 1:  # trace ends on |T| = 1
+        contacts.append((last + 1, 0.0, False))
+    return contacts
 
 
 def analyze_loop_gain(freq: list[float], loop: list[complex]) -> dict:
@@ -71,17 +95,21 @@ def analyze_loop_gain(freq: list[float], loop: list[complex]) -> dict:
         raw = math.degrees(cmath.phase(t))
         phase.append(raw - 360 * round((raw - phase[-1]) / 360))
     out["loop_gain_1hz_db"] = db[0]
-    crossings = [k for k in range(len(db) - 1) if (db[k] >= 0) != (db[k + 1] >= 0)]
-    out["n_crossings"] = len(crossings)
-    if db[0] <= 0 or abs(phase[0]) > 10:
+    contacts = _unity_contacts(db)
+    out["n_crossings"] = len(contacts)
+    if db[0] <= UNITY_TOL_DB or abs(phase[0]) > 10:
         return {**out, "status": "invalid_low_frequency_loop"}
-    if not crossings:
+    if not contacts:
         return {**out, "status": "no_crossing"}
-    k = crossings[0]
-    w = db[k] / (db[k] - db[k + 1])
-    out["crossover_hz"] = freq[k] * (freq[k + 1] / freq[k]) ** w
-    out["phase_margin_deg"] = 180 + phase[k] + w * (phase[k + 1] - phase[k])
-    if len(crossings) > 1:
+    k, w, _ = contacts[0]
+    out["crossover_hz"], margin = freq[k], 180 + phase[k]
+    if w:
+        out["crossover_hz"] *= (freq[k + 1] / freq[k]) ** w
+        margin += w * (phase[k + 1] - phase[k])
+    out["phase_margin_deg"] = margin
+    if not all(clean for _, _, clean in contacts):
+        out["status"] = "ambiguous_unity_contact"
+    elif len(contacts) > 1:
         out["status"] = "multiple_crossings"
     return out
 
@@ -91,11 +119,13 @@ def meets(row: dict) -> bool:
 
 
 def summarize(rows: list[dict], loads: list[str], n_points: int) -> dict:
-    """Per-load worst corner, the pass/fail bracket and nonmonotonic points."""
+    """Per-load worst corner, the pass/fail bracket and nonmonotonic points.
+    Extrema and trends use only "ok" points: a flagged point's first-crossing
+    margin stays in its row but is not a graded margin."""
     per_load = []
     for cl in sorted(loads, key=load_farads):
         sub = [r for r in rows if r["cl"] == cl]
-        valid = [r for r in sub if r["phase_margin_deg"] is not None]
+        valid = [r for r in sub if r["status"] == "ok"]
         worst = min(valid, key=lambda r: r["phase_margin_deg"]) if valid else None
         flagged = [r for r in sub if r["status"] != "ok"]
         complete = len(sub) == n_points and not flagged
@@ -123,7 +153,7 @@ def summarize(rows: list[dict], loads: list[str], n_points: int) -> dict:
     for point, series in by_point.items():
         series.sort(key=lambda r: r["cl_f"])
         for a, b in zip(series, series[1:]):
-            if None not in (a["phase_margin_deg"], b["phase_margin_deg"]) \
+            if a["status"] == b["status"] == "ok" \
                     and b["phase_margin_deg"] > a["phase_margin_deg"]:
                 nonmonotonic.append({"corner": point[0], "temp_c": point[1], "vdd_v": point[2],
                                      "from": a["cl"], "to": b["cl"],
@@ -309,8 +339,19 @@ def main() -> int:
             if report.get("status") != "pass":
                 errors.append(f"{tag}: report status {report.get('status')}")
 
-        control = control_rows(reports["ac"], errors) if "ac" in reports else []
-        rows = unity_rows(reports.get("cl-unity", {}), errors)
+        # A response with unusable corner identities loses its own job only; the
+        # other job's measurements and the diagnostic record are still written.
+        control = []
+        if "ac" in reports:
+            try:
+                control = control_rows(reports["ac"], errors)
+            except p.HarnessError as exc:
+                errors.append(f"ac: {exc}")
+        try:
+            rows = unity_rows(reports.get("cl-unity", {}), errors)
+        except p.HarnessError as exc:
+            errors.append(f"cl-unity: {exc}")
+            rows = unity_rows({}, errors)
 
     try:
         p.artifact_store.store(p.ARTIFACT_BENCH, record_id, stage, klt_store)

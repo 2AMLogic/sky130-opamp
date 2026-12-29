@@ -53,6 +53,27 @@ class AnalyzeLoopGain(unittest.TestCase):
                 self.assertIsNone(result["crossover_hz"])
                 self.assertFalse(cl_sweep.meets(result))
 
+    def test_unity_contact_that_does_not_traverse_cannot_pass(self):
+        freq = [1, 10, 100, 1000, 10000]
+        cases = {
+            "tangency_at_minus_180": [2, -2j, -1, -2j, -0.5j],
+            "tangency_from_below": [2, -0.5j, -1j, -0.5j, -0.5j],
+            "plateau": [2, -2j, -1j, -1j, -0.5j],
+            "ends_on_unity": [2, -2j, -2j, -2j, -1j],
+        }
+        for name, t in cases.items():
+            with self.subTest(name):
+                r = cl_sweep.analyze_loop_gain(freq, [complex(v) for v in t])
+                self.assertEqual(r["status"], "ambiguous_unity_contact")
+                self.assertFalse(cl_sweep.meets(r))
+
+    def test_sample_exactly_on_unity_counts_once(self):
+        r = cl_sweep.analyze_loop_gain([1, 10, 100], [2+0j, -1j, -0.5j])
+        self.assertEqual((r["status"], r["n_crossings"], r["crossover_hz"]), ("ok", 1, 10))
+        self.assertAlmostEqual(r["phase_margin_deg"], 90)
+        extra = cl_sweep.analyze_loop_gain([1, 10, 100, 1000], [2+0j, -1j, -0.5j, -2j])
+        self.assertEqual((extra["status"], extra["n_crossings"]), ("multiple_crossings", 2))
+
     def test_flags(self):
         self.assertEqual(cl_sweep.analyze_loop_gain(FREQ, loop(1e12, 1e3))["status"], "no_crossing")
         self.assertEqual(cl_sweep.analyze_loop_gain(FREQ, loop(0.5, 1e3))["status"], "invalid_low_frequency_loop")
@@ -83,6 +104,13 @@ class Summarize(unittest.TestCase):
         self.assertEqual(s["passes_above_first_fail"], ["5p"])
         self.assertEqual([(n["from"], n["to"]) for n in s["nonmonotonic"]], [("3p", "5p")])
 
+    def test_flagged_margins_are_left_out_of_extrema_and_trends(self):
+        rows = [row("2p", 64), row("3p", 180, "multiple_crossings"), row("5p", 61)]
+        s = cl_sweep.summarize(rows, ["2p", "3p", "5p"], 1)
+        self.assertEqual(s["nonmonotonic"], [])
+        flagged = s["per_load"][1]
+        self.assertEqual((flagged["flagged"], flagged["worst"], flagged["pm_max_deg"]), (1, None, None))
+
     def test_incomplete_coverage_cannot_pass(self):
         s = cl_sweep.summarize([row("2p", 64)], ["2p"], 2)
         self.assertIsNone(s["largest_all_corner_pass"])
@@ -90,7 +118,7 @@ class Summarize(unittest.TestCase):
 
 class Campaign(unittest.TestCase):
     def run_campaign(self, status, *, include_vectors=False, n_freq=len(cl_sweep.UNITY_AC_FREQS),
-                     damage=None, local_tags=()):
+                     damage=None, local_tags=(), duplicate_tag=None):
         p = cl_sweep.p
         pdk = SimpleNamespace(matches_pin=True, variant="sky130A", installed_commit="pin",
                               pin={"open_pdks_commit": "pin"})
@@ -103,7 +131,8 @@ class Campaign(unittest.TestCase):
         def submit(path, tag, stage, backend):
             env = {} if tag in local_tags else {"environment": {"remote": {"job_id": tag}}}
             if tag == "ac":
-                return {**control, **env}, 1.0, None
+                extra = control["corners"][:1] if duplicate_tag == tag else []
+                return {**control, "corners": control["corners"] + extra, **env}, 1.0, None
             unity = {"status": status, "corners": [], **env}
             if include_vectors:
                 # Tv approaches -1 with nearly 180 degrees of lag while Ti stays at 10.
@@ -127,6 +156,8 @@ class Campaign(unittest.TestCase):
                     paths[0] = str(partial)
                 unity["corners"] = [{**point, "artifacts": {"complex_vectors": path}}
                                     for point, path in zip(control["corners"], paths)]
+            if duplicate_tag == tag:
+                unity["corners"] = unity["corners"] + unity["corners"][:1]
             return unity, 1.0, None
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -183,6 +214,16 @@ class Campaign(unittest.TestCase):
                 self.assertEqual(record["control"]["points"], 0 if tag == "ac" else 45)
                 graded = sum(e["meeting"] + e["points"] - e["flagged"] for e in record["summary"]["per_load"])
                 self.assertEqual(graded == 0, tag == "cl-unity")
+                self.assertNotEqual(code, 0)
+
+    def test_duplicate_corner_loses_only_its_own_job(self):
+        for tag in ("ac", "cl-unity"):
+            with self.subTest(tag=tag):
+                code, record = self.run_campaign("pass", include_vectors=True, duplicate_tag=tag)
+                self.assertTrue(any(e.startswith(f"{tag}: duplicate klt report unit 46 ") for e in record["errors"]))
+                self.assertEqual(record["control"]["points"], 0 if tag == "ac" else 45)
+                flagged = sum(e["flagged"] for e in record["summary"]["per_load"])
+                self.assertEqual(flagged, 765 if tag == "cl-unity" else 0)
                 self.assertNotEqual(code, 0)
 
     def test_failed_report_with_complete_vectors_still_fails(self):
