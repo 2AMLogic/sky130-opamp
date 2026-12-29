@@ -1,0 +1,144 @@
+{
+  "record_id": "20261229-065303-offset-pvt-control-pvt614b-tt-t27-882896",
+  "process": "tt",
+  "temperature_c": 27.0,
+  "dut": {
+    "source_path": "design/netlist/opamp_core.spice",
+    "snapshot_path": "sim/offset-capability/records/dut-pvt614b/opamp_core.spice",
+    "sha256": "sha256:e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+  },
+  "exit_code": 0,
+  "command": [
+    "klt",
+    "sim",
+    "/home/ubuntu/GitHub/sky130-opamp/.loom/worktrees/issue-614/sim/offset-capability/records/20261229-065303-offset-pvt-control-pvt614b-tt-t27-882896.request.json",
+    "-o",
+    "/tmp/offset-pvt-envroiz8",
+    "--format",
+    "json"
+  ],
+  "stderr": "klt: batch job klt-sim-2dca01802005 submitting to s3://<bucket>/jobs/klt-sim-2dca01802005\nklt sim: batch job klt-sim-2dca01802005: submitted\nklt sim: batch job klt-sim-2dca01802005 launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-2dca01802005`\nklt sim: batch job klt-sim-2dca01802005 state=no status.json yet elapsed=6s\nklt sim: batch job klt-sim-2dca01802005: running\nklt sim: batch job klt-sim-2dca01802005 state=running elapsed=41s\nklt sim: batch job klt-sim-2dca01802005: done\nklt: warning: 2 installs provide PDK variant 'sky130A'; read ~/.ciel (search root: ~/.ciel), skipped ~/.volare (search root: ~/.volare). Resolution is first-match-wins, so a pinned open_pdks build may not be the one this client read -- set $PDK_ROOT to choose which install this client resolves (the only client-side pin backend 'batch' accepts); the runner reads its own install, selected by models.pdk.\n",
+  "client_klt_version": "klt 0.10.15.dev961+ged0128f4ade4",
+  "remote": {
+    "provider": "aws-batch-fleet",
+    "job_id": "klt-sim-2dca01802005",
+    "capacity": "spot",
+    "image_profile": "sim",
+    "region": "us-east-1",
+    "instance_type": "c6i.4xlarge",
+    "lifecycle": "spot",
+    "spot": true,
+    "state": "done",
+    "exit_code": "0",
+    "concurrency": "1",
+    "physical_cores": "8",
+    "elapsed_seconds": 70,
+    "client_submitted_at": "2026-12-29T06:53:11.361223Z",
+    "client_launched_at": "2026-12-29T06:58:15.531595Z",
+    "client_status_terminal_at": "2026-12-29T06:59:30.656304Z",
+    "client_collected_at": "2026-12-29T06:59:42.109020Z",
+    "capacity_wait": {
+      "requested_s": 600.0,
+      "source": "request",
+      "waited_s": 0.0,
+      "attempts": 0
+    },
+    "requested_max_workers": null,
+    "worker_max_workers": 8,
+    "runner_netlist_closure": [
+      {
+        "sha256": "2fc4ba677a6c275cb36402b7fd4944bc696fc301cea30fefce3e0020f80495a7"
+      },
+      {
+        "sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+      }
+    ],
+    "netlist_closure_verified_by": "worker",
+    "runner_klt_version": "0.10.0",
+    "client_klt_version": "0.10.15.dev961+ged0128f4ade4",
+    "runner_compatibility": "match",
+    "worker_environment": {
+      "capture": "ok",
+      "simulator": {
+        "requested_binary": "ngspice",
+        "binary_source": "PATH",
+        "selected_path": "/usr/local/bin/ngspice",
+        "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+        "version_probe": "ok",
+        "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+        "binary_kind": "binary"
+      },
+      "pdk": {
+        "variant": "sky130A",
+        "root": "/opt/pdk",
+        "stamp_scheme": "sources-sha256",
+        "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+        "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "models_staged": false,
+        "stamp_scope": "executed",
+        "install": null,
+        "store_layout": "flat"
+      },
+      "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+      "omp_num_threads": null,
+      "image_manifest": null,
+      "model_inputs": null,
+      "model_inputs_closure": null,
+      "diagnostics": [],
+      "pdk_stamp_comparison": {
+        "status": "match"
+      },
+      "ngspice_init": {
+        "source": "thread_pin",
+        "lines": [
+          "set num_threads=1"
+        ],
+        "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+      },
+      "threads_per_worker": 1,
+      "engine_build_comparison": {
+        "status": "mismatch",
+        "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+        "digest": "mismatch"
+      }
+    },
+    "runner_model_inputs": null,
+    "runner_models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+    "runner_corner_section_libs": null,
+    "runner_osdi_preload": null,
+    "corner_ids": [
+      "tt_mm/1.620V/27C/mc0",
+      "tt_mm/1.620V/27C/mc1",
+      "tt_mm/1.620V/27C/mc2",
+      "tt_mm/1.620V/27C/mc3",
+      "tt_mm/1.800V/27C/mc0",
+      "tt_mm/1.800V/27C/mc1",
+      "tt_mm/1.800V/27C/mc2",
+      "tt_mm/1.800V/27C/mc3",
+      "tt_mm/1.980V/27C/mc0",
+      "tt_mm/1.980V/27C/mc1",
+      "tt_mm/1.980V/27C/mc2",
+      "tt_mm/1.980V/27C/mc3"
+    ],
+    "job_ceiling": {
+      "basis": "caller_job_timeout",
+      "unit_count": 12,
+      "per_unit_timeout_s": 600,
+      "overhead_s": 0.0,
+      "job_bound_s": 3600.0,
+      "max_job_seconds": 3600.0,
+      "max_job_seconds_source": "fleet_config",
+      "exceeds_ceiling": false,
+      "check": "warn",
+      "max_units_per_job": 12,
+      "recommended_hosts": 1,
+      "image_profile": "sim"
+    },
+    "models_lib_comparison": {
+      "status": "match"
+    }
+  },
+  "engine_version": "47",
+  "n_returned": 12,
+  "error": null
+}

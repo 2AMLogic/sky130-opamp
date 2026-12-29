@@ -65,13 +65,26 @@ class Request(unittest.TestCase):
 
 class CommittedRecord(unittest.TestCase):
     def test_table_reproduces_from_committed_reports(self):
-        saved = sorted(pvt.op.RECORDS.glob("*-campaign-pvt614-*.pvt.json"))
+        saved = sorted(pvt.op.RECORDS.glob("*-campaign-pvt614b-*.pvt.json"))
         self.assertTrue(saved, "no committed campaign report")
         want = json.loads(saved[-1].read_text())
-        got = json.loads(json.dumps(pvt.build_report("pvt614")))
+        got = json.loads(json.dumps(pvt.build_report("pvt614b")))
         self.assertEqual(got, want)
+        self.assertTrue(got["control"]["pass"])
         record = next(pvt.op.RECORDS.glob("campaign-*-offset-pvt.md")).read_text()
         self.assertIn(pvt.table(want), record)
+        spec = (REPO_ROOT / "spec" / "target-spec.md").read_text()
+        row = next(x for x in spec.splitlines() if x.startswith("| Input-referred offset |"))
+        self.assertIn(f"**{want['worst']['mean_abs_plus_3sigma_v'] * 1e3:.2f} mV @ SS / 125 °C / 1.80 V**", row)
+
+
+class SupersededHsaRun(unittest.TestCase):
+    def test_hsa_moved_samples_drawn_from_the_same_seed(self):
+        """Why the `pvt614` records are superseded: its control failed."""
+        control = pvt.build_report("pvt614")["control"]
+        self.assertEqual(control["n_compared"], control["n_expected"])
+        self.assertFalse(control["pass"])
+        self.assertGreater(control["max_abs_diff_v"], 0.02)
 
 
 if __name__ == "__main__":

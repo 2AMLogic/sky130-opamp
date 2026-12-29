@@ -7,8 +7,8 @@ The output crossing stays at a fixed 0.9 V at every supply.
 
   run      submit one `klt sim` mismatch Monte Carlo request per
            (process corner, temperature), each covering all three supplies
-  control  the same request with a few samples and no `ngspice_init`, to show
-           that the compatibility mode used by `run` does not move the result
+  control  the same request with a few samples, to show that a separate
+           submission reproduces the same samples from the same seed
   report   recompute the per-condition table from the committed klt reports
 
 Usage:
@@ -48,7 +48,6 @@ N = 300
 SEED = 20261229
 CONTROL_N = 4
 CONTROL_COND = ("tt", 27.0)
-INIT = ["set ngbehavior=hsa"]   # model-load speed-up; checked by `control`
 WITNESS_TOL = 1e-6              # V (and degC for the temper witness)
 CONTROL_TOL_V = op.CONTROL_TOL_V
 BENCH_NAME = "offset_pvt.spice"
@@ -83,7 +82,7 @@ def open_dut(label: str) -> tuple[Path, dict]:
     return snap, dut
 
 
-def build_request(process: str, temp: float, n: int, netlist: str, init: bool = True) -> dict:
+def build_request(process: str, temp: float, n: int, netlist: str) -> dict:
     req = op.build_request("offset", True, {"n": n, "seed": SEED}, corner=process,
                            keep_artifacts=False, netlist=netlist, temperature_c=temp)
     req["corners"]["supply_v"] = {"vdd": list(VDDS)}
@@ -97,8 +96,6 @@ def build_request(process: str, temp: float, n: int, netlist: str, init: bool = 
         ("w_temp", "find v(temp_w) at=0"),
     ]
     req["measurements"] = [{"name": k, "spice": f".meas dc {k} {v}", "unit": "V"} for k, v in meas]
-    if init:
-        req["options"]["ngspice_init"] = list(INIT)
     req["batch"]["job_timeout_s"] = 3600
     return req
 
@@ -209,7 +206,7 @@ def control(a) -> int:
     snap, dut = open_dut(a.label)
     netlist = op.snapshot_netlist(snap).replace(op.RENDERED_BENCH, BENCH_NAME)
     process, temp = CONTROL_COND
-    req = build_request(process, temp, CONTROL_N, netlist, init=False)
+    req = build_request(process, temp, CONTROL_N, netlist)
     meta = submit(req, a.label, "control", {"process": process, "temperature_c": temp, "dut": dut}, a.backend)
     return 0 if has_samples(meta) else 1
 

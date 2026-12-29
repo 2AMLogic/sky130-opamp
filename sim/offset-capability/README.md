@@ -15,6 +15,13 @@ are unchanged.
 Full evidence index: [`records/capability-20261009.md`](records/capability-20261009.md)
 (append-only; new findings go in a new dated file).
 
+## Offset over temperature and supply (issue #614)
+
+[`records/campaign-20261229-offset-pvt.md`](records/campaign-20261229-offset-pvt.md):
+current netlist, input common mode 0.96 V, TT/SS/FF over temperature and supply,
+N = 300 per point. Driver `bin/offset_pvt.py`; recompute the table with
+`python3 sim/offset-capability/bin/offset_pvt.py report --label pvt614b`.
+
 ## Outcome (cold-start summary)
 
 | Capability | Classification |
