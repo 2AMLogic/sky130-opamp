@@ -13,6 +13,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from _paths import EXP, load_module
 
@@ -289,6 +290,27 @@ class Grade(unittest.TestCase):
             RP.graded_limits([meta], names=("sr_fall_v_per_us", "iq_a"))
 
 
+class MergeGroup(unittest.TestCase):
+    def test_agreeing_overlap_keeps_the_first_row_and_a_retry_completes_the_campaign(self):
+        tt, ff = ("tt", 27, 1.8), ("ff", 27, 1.98)
+        campaign = {"record_id": "campaign"}, {"ac": {tt: {"gain_dc_db": "60.1", "elapsed_s": "1.0"}}}
+        retry = {"record_id": "retry"}, {"ac": {tt: {"gain_dc_db": "60.1", "elapsed_s": "2.0"},
+                                              ff: {"gain_dc_db": "55.0"}}}
+        merged = RP.merge_group([campaign, retry])
+        self.assertEqual(set(merged), set(RP.ANALYSES))
+        self.assertEqual(merged["ac"], {tt: {"gain_dc_db": "60.1", "elapsed_s": "1.0"},
+                                        ff: {"gain_dc_db": "55.0"}})
+        self.assertEqual(RP.merge_group([]), {a: {} for a in RP.ANALYSES})
+
+    def test_a_conflicting_overlap_row_is_refused(self):
+        tt = ("tt", 27, 1.8)
+        campaign = {"record_id": "campaign"}, {"ac": {tt: {"gain_dc_db": "60.1"}}}
+        conflict = {"record_id": "conflict"}, {"ac": {tt: {"gain_dc_db": "61.0"}}}
+        with self.assertRaisesRegex(RP.RecordError, r"ac TT/27C/1\.8V: conflict conflicts with an earlier record "
+                                                    r"of the same DUT \(columns \['gain_dc_db'\]\)"):
+            RP.merge_group([campaign, conflict])
+
+
 class Paths(unittest.TestCase):
     def test_driver_paths_resolve_inside_the_repository(self):
         self.assertEqual(MM.REPO, Path(__file__).resolve().parents[1])
@@ -302,8 +324,22 @@ class CommittedStudy(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.manifest = json.loads((VAR / "class-ab" / "records.json").read_text())
-        cls.grids = RP.load_fleet(cls.manifest)
+        cls.grids, cls.fleet, cls.archived = RP.load_fleet(cls.manifest)
         cls.text = RP.build(cls.manifest)
+
+    def test_every_record_is_read_once_per_report(self):
+        with mock.patch.object(RP, "load_campaign", wraps=RP.load_campaign) as read:
+            self.assertEqual(RP.build(self.manifest), self.text)
+        expected = {e["id"] for g in ("candidate", "canonical", "sink") for e in self.manifest[g]["records"]}
+        expected |= {self.manifest["canonical"]["archived"][k] for k in ("standard", "icmr_aware")}
+        expected.add(self.manifest["sink"]["archived"]["standard"])
+        self.assertEqual(sorted(args[0] for args, _kw in read.call_args_list), sorted(expected))
+
+    def test_grids_take_each_analysis_from_its_designated_record(self):
+        self.assertEqual(set(self.grids["DR-013 archived"]), {"ac", "tran_sr", "dc_swing", "icmr"})
+        self.assertEqual(set(self.grids["sink"]), {"ac", "tran_sr", "dc_swing", "icmr", "tran_sr_icmr"})
+        for name in ("candidate", "canonical"):
+            self.assertEqual(self.grids[name], RP.merge_group(self.fleet[name]))
 
     def test_manifest_records_exist_and_declare_the_expected_dut(self):
         for group, sha in (("candidate", MM.CANDIDATE_SHA), ("canonical", RP.BASE_SHA), ("sink", RP.SINK_SHA)):
