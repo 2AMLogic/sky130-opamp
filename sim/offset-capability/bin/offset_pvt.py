@@ -148,11 +148,8 @@ def extract(payload: dict, process: str, temp: float, n: int) -> dict[float, lis
 
 def summaries(label: str, kind: str) -> list[dict]:
     """Attempt summaries of `label`, oldest first."""
-    out = []
-    for p in sorted(op.RECORDS.glob(f"offset-pvt-{kind}-{label}-*.summary.json")) + \
-            sorted(op.RECORDS.glob(f"*-offset-pvt-{kind}-{label}-*.summary.json")):
-        out.append(json.loads(p.read_text()))
-    return out
+    return [json.loads(p.read_text())   # names start with the UTC stamp
+            for p in sorted(op.RECORDS.glob(f"*-offset-pvt-{kind}-{label}-*.summary.json"))]
 
 
 def has_samples(meta: dict) -> bool:
