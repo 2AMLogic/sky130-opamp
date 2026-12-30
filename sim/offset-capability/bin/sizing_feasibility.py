@@ -53,41 +53,16 @@ sys.path.insert(0, str(REPO / "sim" / "lib"))
 sys.path.insert(0, str(REPO / "design" / "bin"))
 import grid_check  # noqa: E402
 import pelgrom_handcalc as hc  # noqa: E402
-from _sizing_op import (  # noqa: E402, F401
-    OP_DEVICES,
-    OP_NODES,
-    OP_PARAMS,
-    TEMP,
-    VCM,
-    VDD,
-    derive,
-    op_deck,
-    parse_op,
-    pelgrom_op,
-    run_op,
-)
-from _sizing_summary import (  # noqa: E402, F401
+from _sizing_op import run_op  # noqa: E402
+from _sizing_summary import (  # noqa: E402
     ATTR_SUMMARY,
-    CANON_TT_C0,
     N_ATTR,
-    PLAN,
-    PVT_RECORDS,
-    RECORDS,
     TARGET_SIGMA_V,
-    TARGETS,
     _attr,
-    _csv,
-    _vos_by_index,
     area_optimal,
-    decide,
-    extrapolate,
-    mc_metrics,
-    paired_vs_canonical,
-    pvt_metrics,
     sigma_rel_se,
     write_summary,
 )
-from dut_identity import sha256_file as _sha  # noqa: E402, F401
 
 CAND_DIR = EXP / "candidates"
 CANON = REPO / "design" / "netlist" / "opamp_core.spice"
