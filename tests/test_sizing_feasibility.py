@@ -12,6 +12,8 @@ from _paths import REPO
 sys.path.insert(0, str(REPO / "sim" / "offset-capability" / "bin"))
 sys.path.insert(0, str(REPO / "design" / "bin"))
 sf = _paths.load_module("sizing_feasibility", REPO / "sim" / "offset-capability" / "bin" / "sizing_feasibility.py")
+import _sizing_op as so  # noqa: E402
+import _sizing_summary as ss  # noqa: E402
 
 
 class Candidates(unittest.TestCase):
@@ -107,7 +109,7 @@ class Bounds(unittest.TestCase):
 class OpDeck(unittest.TestCase):
     def test_deck_has_every_dut_once_and_one_op(self):
         duts = {"canonical": sf.CANON, **{n: sf.cand_path(n) for n in sf.CANDIDATES}}
-        deck = sf.op_deck(REPO, duts)
+        deck = so.op_deck(REPO, duts)
         self.assertEqual(deck.count("\nop\n"), 1)
         for n in duts:
             self.assertEqual(deck.count(f".subckt dut_{n} "), 1)
@@ -116,16 +118,16 @@ class OpDeck(unittest.TestCase):
         self.assertNotIn("alter", deck)
 
     def test_parse_op(self):
-        out = sf.parse_op("noise\nOPV a d1 0.82\nOPD a XM1 gm 8.3e-05\nOPD a XM1 id 4.7e-06\n")
+        out = so.parse_op("noise\nOPV a d1 0.82\nOPD a XM1 gm 8.3e-05\nOPD a XM1 id 4.7e-06\n")
         self.assertEqual(out["a"]["nodes"]["d1"], 0.82)
         self.assertEqual(out["a"]["dev"]["XM1"], {"gm": 8.3e-05, "id": 4.7e-06})
         with self.assertRaises(SystemExit):
-            sf.parse_op("OPD a XM1 gm nan-ish\n")
+            so.parse_op("OPD a XM1 gm nan-ish\n")
 
     def test_pelgrom_op_takes_this_netlists_values(self):
         dev = {i: {"id": 1e-6 * k, "gm": 1e-5 * k, "gds": 1e-8 * k} for k, i in
                enumerate(("XM1", "XM2", "XM3", "XM4", "XM6", "XM7"), start=1)}
-        po = sf.pelgrom_op(dev)
+        po = so.pelgrom_op(dev)
         self.assertTrue(math.isclose(po["gm1"], 1e-5))
         self.assertTrue(math.isclose(po["gds2"], 2e-8))
         self.assertTrue(math.isclose(po["gm3"], 3e-5))
@@ -136,33 +138,33 @@ class OpDeck(unittest.TestCase):
 class CampaignSummary(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        record = sf.RECORDS / "20261010-142614-sizing144-summary-a6bd02.json"
+        record = ss.RECORDS / "20261010-142614-sizing144-summary-a6bd02.json"
         cls.summary = json.loads(record.read_text())
 
     def test_decide_reproduces_recorded_candidate_verdicts(self):
-        self.assertEqual(sf.decide(self.summary["candidates"]), self.summary["decision"])
+        self.assertEqual(ss.decide(self.summary["candidates"]), self.summary["decision"])
 
     def test_decide_uses_two_se_upper_bound_and_handles_missing_candidates(self):
         reference = self.summary["candidates"]["grid0"]
         mc = {"sigma_v": sf.TARGET_SIGMA_V / 1.25, "sigma_rel_se": 0.125}
         candidates = {"grid0": reference, "m2p1": {"mc": mc, "pvt": reference["pvt"]}}
-        self.assertEqual(sf.decide(candidates)["verdict"], "sizing_candidate_supported")
+        self.assertEqual(ss.decide(candidates)["verdict"], "sizing_candidate_supported")
 
         mc["sigma_v"] = sf.TARGET_SIGMA_V
-        decision = sf.decide(candidates)
+        decision = ss.decide(candidates)
         self.assertFalse(decision["per_candidate"]["m2p1"]["offset_meets_proposed"])
         self.assertEqual(decision["per_candidate"]["m2p2"], {"complete": False})
         self.assertEqual(decision["verdict"], "incomplete")
 
     def test_extrapolate_reproduces_measured_variance_bands(self):
-        result = sf.extrapolate(self.summary["candidates"])
+        result = ss.extrapolate(self.summary["candidates"])
         expected = self.summary["extrapolation_from_candidates"]
         for band in ("central", "low"):
             for key in ("sigma_mirror_long_l_v", "sigma_pair_x4_v", "area_um2"):
                 with self.subTest(band=band, key=key):
                     self.assertAlmostEqual(result[band][key], expected[band][key])
         self.assertFalse(result["high"]["resolvable"])
-        self.assertIsNone(sf.extrapolate({}))
+        self.assertIsNone(ss.extrapolate({}))
 
     def test_sigma_relative_standard_error(self):
         self.assertEqual(sf.sigma_rel_se(3), 0.5)
