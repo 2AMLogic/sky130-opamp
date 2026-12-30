@@ -23,6 +23,14 @@ def corner(meas, status="pass", cid="tt_mm/1.800V/27C/mc0"):
             "measurements": [{"name": k, "value": v} for k, v in meas.items()]}
 
 
+def run_validate(root, *flags):
+    """(exit status, report) of the configured ``dut_identity.py validate`` command."""
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = dut_identity.main(["validate", "--repo-root", str(root), *flags])
+    return rc, buf.getvalue()
+
+
 class BuildRequest(unittest.TestCase):
     def test_mismatch_selects_mm_section_and_mc_block(self):
         r = op.build_request("offset", True, {"n": 4, "seed": 7})
@@ -411,10 +419,16 @@ class DutBinding(unittest.TestCase):
 
     def test_historical_valid_after_edit_but_current_check_flags_stale(self):
         self.run_campaign(FakeKlt(self))
-        self.assertEqual(dut_identity.validate_offset(self.tmp), 0)
+        campaign, = self.rec.glob("*.campaign.json")
+        ok = f"{campaign.name}: OK offset DUT snapshot verified"
+        rc, out = run_validate(self.tmp)
+        self.assertEqual(rc, 0, out)
+        self.assertIn(ok, out)
         self.assertEqual(dut_identity.check_current_offset(self.tmp), 0)
         self.live.write_text("* edited later\n")
-        self.assertEqual(dut_identity.validate_offset(self.tmp), 0)          # still valid history
+        rc, out = run_validate(self.tmp)
+        self.assertEqual(rc, 0, out)                                         # still valid history
+        self.assertIn(ok, out)
         self.assertEqual(dut_identity.check_current_offset(self.tmp), 1)     # but stale vs today
 
     def test_validator_flags_mixed_chunk_hash_in_campaign(self):
@@ -423,25 +437,27 @@ class DutBinding(unittest.TestCase):
         m = json.loads(sp.read_text())
         m["dut"]["sha256"] = "sha256:" + "0" * 64
         sp.write_text(json.dumps(m))
-        self.assertEqual(dut_identity.validate_offset(self.tmp), 1)
+        rc, out = run_validate(self.tmp)
+        self.assertEqual(rc, 1, out)
+        campaign, = self.rec.glob("*.campaign.json")
+        self.assertIn(f"{campaign.name}: FAIL mixed DUT hashes", out)
 
     def test_legacy_records_unverified_and_unchanged(self):
         (self.rec / "old.summary.json").write_text(json.dumps({"record_id": "old", "samples": [], "corner": "tt"}))
         (self.rec / "old.request.json").write_text(json.dumps({"netlist": "../bench/offset_dc.cir"}))
         before = (self.rec / "old.summary.json").read_bytes()
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            self.assertEqual(dut_identity.validate_offset(self.tmp), 0)
-            self.assertEqual(dut_identity.validate_offset(self.tmp, require_verified=True), 1)
-        self.assertIn("old.summary.json: UNVERIFIED", buf.getvalue())
+        for flags, expected in (((), 0), (("--require-verified",), 1)):
+            rc, out = run_validate(self.tmp, *flags)
+            self.assertEqual(rc, expected, out)
+            self.assertIn("old.summary.json: UNVERIFIED legacy offset record", out)
         self.assertEqual(op.check_chunk_provenance([str(self.rec / "old.summary.json")]),
                          (dut_identity.UNVERIFIED, None))
         self.assertEqual((self.rec / "old.summary.json").read_bytes(), before)
 
     def test_committed_offset_records_validate(self):
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            self.assertEqual(dut_identity.validate_offset(Path(REPO)), 0)
+        rc, out = run_validate(REPO)
+        self.assertEqual(rc, 0, out)
+        self.assertIn(": OK offset DUT snapshot verified", out)
 
 
 if __name__ == "__main__":

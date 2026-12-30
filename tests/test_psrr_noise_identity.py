@@ -45,6 +45,14 @@ def without_artifacts(payload):
     return payload
 
 
+def run_validate(root, *flags):
+    """(exit status, report) of the configured ``dut_identity.py validate`` command."""
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = di.main(["validate", "--repo-root", str(root), *flags])
+    return rc, buf.getvalue()
+
+
 class Repo:
     """A temp repo with the live netlist, and the sweep module repointed at it."""
 
@@ -124,7 +132,9 @@ class SubmissionTests(unittest.TestCase):
         for tag in ("psrr-vdd", "psrr-vss", "noise"):
             self.assertTrue((snap.parent / f"{tag}.spice").is_file())
             self.assertTrue((snap.parent / f"{tag}.request.json").is_file())
-        self.assertEqual(di.validate_psrr_noise(repo.tmp), 0)  # historical integrity survives the edit
+        rc, out = run_validate(repo.tmp)
+        self.assertEqual(rc, 0, out)                           # historical integrity survives the edit
+        self.assertIn(f"{meta_path.name}: OK PSRR/noise DUT snapshot", out)
 
     def test_envelopes_omit_workstation_paths_and_keep_worker_provenance(self):
         client = "/workstation/bin/ngspice"
@@ -432,8 +442,10 @@ class ValidateTests(unittest.TestCase):
         del meta["dut"]
         meta_path.write_text(json.dumps(meta))
         self.assertEqual(di.psrr_noise_problems(meta_path, repo.tmp), (di.UNVERIFIED, []))
-        self.assertEqual(di.validate_psrr_noise(repo.tmp), 0)
-        self.assertEqual(di.validate_psrr_noise(repo.tmp, require_verified=True), 1)
+        for flags, expected in (((), 0), (("--require-verified",), 1)):
+            rc, out = run_validate(repo.tmp, *flags)
+            self.assertEqual(rc, expected, out)
+            self.assertIn(f"{meta_path.name}: UNVERIFIED legacy PSRR/noise record", out)
 
     def test_validation_record_checks(self):
         repo, _, _, snap = self.good()
@@ -454,7 +466,9 @@ class ValidateTests(unittest.TestCase):
 
 class CommittedStateTests(unittest.TestCase):
     def test_committed_psrr_noise_records_validate(self):
-        self.assertEqual(di.validate_psrr_noise(REPO), 0)
+        rc, out = run_validate(REPO)
+        self.assertEqual(rc, 0, out)
+        self.assertIn(": OK PSRR/noise DUT snapshot", out)
 
 
 if __name__ == "__main__":
