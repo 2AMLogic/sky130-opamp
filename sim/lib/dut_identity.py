@@ -269,10 +269,6 @@ def offset_problems(path: Path, kind: str, repo_root: Path = REPO_ROOT) -> tuple
     return state, problems
 
 
-def validate_offset(repo_root: Path = REPO_ROOT, require_verified: bool = False) -> int:
-    return _validate_records(_KIND_REPORTS["offset"], repo_root, require_verified)
-
-
 def check_current_offset(repo_root: Path = REPO_ROOT) -> int:
     """Explicit current-design check for every verified offset record."""
     rc = 0
@@ -340,10 +336,6 @@ def psrr_noise_problems(path: Path, repo_root: Path = REPO_ROOT) -> tuple[str, l
                 elif (path.parent / req["netlist"]).resolve() != (repo_root / body).resolve():
                     problems.append(f"bench {bname}: committed request points at a different body than the record")
     return state, problems
-
-
-def validate_psrr_noise(repo_root: Path = REPO_ROOT, require_verified: bool = False) -> int:
-    return _validate_records(_KIND_REPORTS["psrr_noise"], repo_root, require_verified)
 
 
 _KIND_REPORTS = {
