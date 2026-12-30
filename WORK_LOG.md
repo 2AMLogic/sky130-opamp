@@ -11,6 +11,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-29
 
+- **PR #633**: refactor: share file hashing across layout tools
+- **PR #630**: perf: validate the load-sweep grid once per PVT point
+- **PR #621**: sim: offset over temperature and supply at 0.96 V common mode (#614)
+- **PR #627**: chore(loom): resync installed Loom to v0.20.203
 - **PR #626**: Amend the DR-020 fleet budget and correct nominal-power reporting
 - **PR #624**: sim: read each DR-020 class-AB report record once per build
 - **PR #623**: feat(offset): record the December 29 B3 headroom stop for #196
@@ -18,6 +22,9 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **PR #596**: spec: ratify DR-008's CMRR target and cite the graded envelopes on item 5
 - **PR #620**: chore(loom): resync installed Loom to v0.20.200
 - **PR #619**: chore(loom): resync installed Loom to v0.20.199
+- **Issue #631** (closed): Share the bare SHA-256 file helper across layout import and capacitor DRC
+- **Issue #629** (closed): Validate the shared capacitive-load frequency grid once per PVT point
+- **Issue #614** (closed): Consumer need: untrimmed input offset over temperature and supply on the current netlist
 - **Issue #622** (closed): Reuse verified campaign reads in the DR-020 class-AB report
 - **Issue #613** (closed): Consumer need: stable capacitive load range for use in a V-to-I bias loop
 - **Issue #361** (closed): T1 item 5: commit a CMRR klt sim envelope with DR-008's proposed limits on the current DUT, then open DR-008's ratification PR
