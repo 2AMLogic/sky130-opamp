@@ -2,6 +2,17 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-31
+
+- **PR #260**: feat(sim): split item-7 pex deltas into representation vs parasitic terms
+- **Issue #250** (closed): pex: attribute item-7 deltas (run --device-only-leg) and add negative control
+
+### 2026-10-30
+
+- **PR #258**: feat(sim): record 15-corner batch noise grid (62.5-82.2 uVrms, 100 Hz-1 MHz)
+- **PR #257**: refactor: remove unused identity-unchecked latest_ac_csv
+- **Issue #256** (closed): Remove dead pvt_sweep.latest_ac_csv (superseded by select_ac_reference)
+- **Issue #54** (closed): Add PSRR and input-referred noise benches to the PVT characterization
 ### 2026-10-27
 
 - **PR #254**: refactor: share Magic DRC pipeline between layout scripts
