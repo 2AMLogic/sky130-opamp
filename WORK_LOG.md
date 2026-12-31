@@ -9,6 +9,14 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #636**: refactor: retire unused helper re-exports from the offset sizing CLI
+- **PR #635**: refactor: exercise DUT validation through its CLI and retire the per-kind wrappers
+- **Issue #601** (closed): Retire the unused helper re-exports from the offset sizing CLI
+- **Issue #604** (closed): Exercise DUT validation through its CLI and retire the per-kind wrappers
+- **Issue #583** (closed): Drop the duplicate committed-verdict validation from the signoff job
+
 ### 2026-12-29
 
 - **PR #633**: refactor: share file hashing across layout tools
@@ -374,16 +382,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - **PR #264**: docs(offset): propose costed B2/B3/B4 drift continuation plan
 - **Issue #265** (closed): signoff red on main: T1 item 10 attest envelope drifted (.gitignore hash)
-
-### 2026-10-31
-
-- **PR #260**: feat(sim): split item-7 pex deltas into representation vs parasitic terms
-- **Issue #250** (closed): pex: attribute item-7 deltas (run --device-only-leg) and add negative control
-
-### 2026-10-30
-
-- **PR #258**: feat(sim): record 15-corner batch noise grid (62.5-82.2 uVrms, 100 Hz-1 MHz)
-- **PR #257**: refactor: remove unused identity-unchecked latest_ac_csv
-- **Issue #256** (closed): Remove dead pvt_sweep.latest_ac_csv (superseded by select_ac_reference)
-- **Issue #54** (closed): Add PSRR and input-referred noise benches to the PVT characterization
 
