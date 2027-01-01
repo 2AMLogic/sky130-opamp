@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 18/18 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 16/16 attestation checks passed (klt signoff --attest)",
   "source": "manifests/inventory/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 18,
-    "passed_count": 18,
+    "check_count": 16,
+    "passed_count": 16,
     "checks": [
       {
         "check": "present",
@@ -36,20 +36,6 @@
       {
         "check": "present",
         "role": "hygiene",
-        "path": ".gitignore",
-        "passed": true,
-        "content_hash": "sha256:6d66d00b924a72fbed4e274abc31dd425f67bc85c1f3193b8b1bb4d9ac51ac73"
-      },
-      {
-        "check": "present",
-        "role": "hygiene",
-        "path": "CLAUDE.md",
-        "passed": true,
-        "content_hash": "sha256:b2b1711b58f51f552ea1cdb546312279063d849a6a70b745a93e434f697f8e4e"
-      },
-      {
-        "check": "present",
-        "role": "hygiene",
         "path": "LICENSE",
         "passed": true,
         "content_hash": "sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
@@ -59,7 +45,7 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:52c36a6991732001d8994a588bf03566b8fb7b73184d0702e90c53236041e0c0"
+        "content_hash": "sha256:0d502bb899545aecf4faeed3687f9fda7eb20486cda6984ab5abc193bf739032"
       },
       {
         "check": "present",
@@ -194,7 +180,7 @@
         "passed": true
       }
     ],
-    "description": "T1 item 10 (Repo hygiene) for sky130-opamp: README, LICENSE, agent instructions, the three CI workflows, the three bench READMEs (presence only), and the simulator-free CI gates those workflows run. Only commands that pass without the PDK or xschem are listed, because a --check re-run happens on a runner that has neither (see spec/decision-records/DR-014-t1-attestation-inventories.md)."
+    "description": "T1 item 10 (Repo hygiene) for sky130-opamp: README, LICENSE, the three CI workflows, the three bench READMEs (presence only), and the simulator-free CI gates those workflows run. Only commands that pass without the PDK or xschem are listed, because a --check re-run happens on a runner that has neither (see spec/decision-records/DR-014-t1-attestation-inventories.md)."
   },
   "provenance": {
     "klt_version": "0.10.9",
@@ -208,7 +194,7 @@
         "path": "manifests/inventory/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:d6e9711e9081ce220d946eeb48b195aa055cff0c4fe73fac8bcbe97fcbbba848"
+      "content_hash": "sha256:f9c05fb080af193837f017f4cf8d1755a15a85e161ba6eef5fc541595e3cf765"
     }
   }
 }

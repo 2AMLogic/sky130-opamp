@@ -1,31 +1,23 @@
 # sky130-opamp
 
-A two-stage Miller-compensated operational amplifier on SkyWater sky130 on
-[SkyWater sky130](https://github.com/google/skywater-pdk), a 130 nm open CMOS PDK — designed by AI agents driving
+A two-stage Miller-compensated operational amplifier built with 1.8 V core
+devices in [SkyWater sky130](https://github.com/google/skywater-pdk), a
+130 nm open CMOS PDK. AI agents design and verify the block using
 [klayout-tools](https://github.com/2AMLogic/klayout-tools) and the
 open-source xschem + ngspice flow.
 
-**Status: schematic, PVT evidence and an assembled full-core layout
-committed.** The [gm/ID study](sim/gm-id-characterization/README.md) informs
-the [op-amp schematic](design/README.md), whose resized design has
-[PVT characterization records](sim/opamp-characterization/README.md).
-The [layout flow](layout/README.md) has four sub-blocks (the input pair and
-PMOS mirror, the bias/tail mirror, the output stage, and the routed Rz/Cc
-compensation network), assembled into the full core
-[`opamp_core`](layout/opamp_core/README.md) (161.5 µm × 60.56 µm,
-9780.44 µm²). The PDK's Magic `drc(full)`, netgen, klt extraction and LVS
-pass on it. The PDK's KLayout decks report no `capm` violations, and their
-`licon.7` and `m3.3ab` findings await adjudication.
+The [gm/ID study](sim/gm-id-characterization/README.md) informs the
+[op-amp schematic](design/README.md). The [PVT characterization guide](sim/opamp-characterization/README.md)
+covers the simulation setup and records. The [layout flow](layout/README.md)
+assembles the input pair and PMOS mirror, bias/tail mirror, output stage
+and Rz/Cc compensation network into the full core.
 
-In the [signoff record](manifests/sky130-opamp.signoff.json), T1 item 3 (DRC)
-remains unmet because klt DRC reports `clean_partial` with zero violations
-but 10 `capm` rules unchecked. Item 7 (post-layout verification) remains
-unmet because the cited post-layout simulations used the GDS from before
-the reroute.
-Performance gaps remain, including falling slew rate; the
-[target specification](spec/target-spec.md) is partially ratified.
-The 3.3 V I/O flavor is not served
-([DR-005](spec/decision-records/DR-005-io-flavor-not-served.md)).
+For dimensions, DRC coverage and deck findings, see the
+[core layout report](layout/opamp_core/README.md). The
+[signoff record](manifests/sky130-opamp.signoff.json) gives each T1 verdict
+and its evidence, including the layout used for post-layout verification.
+The [signoff guide](manifests/README.md) explains the results and how to
+[regenerate the record](manifests/README.md#regenerate-cold-start).
 
 **Built agent-native.** Every specification, decision record, testbench, and
 line of documentation here is produced by AI agents working from a ratified
@@ -51,10 +43,12 @@ op-amp work exists publicly, cite it and position against it honestly
 rather than ignoring it. The survey and comparison table are in
 [`spec/prior-art.md`](spec/prior-art.md).
 
-## Target specification (partially ratified)
+## Target specification
 
-Twin row structure at 1.8 V primary. Swing and gain rows will show the
-low-headroom trade explicitly; PVT corners on every recorded result.
+The [target specification](spec/target-spec.md) lists the operating
+conditions and [performance targets](spec/target-spec.md#2-performance-targets)
+with each row's ratification status. The 3.3 V I/O flavor is outside the
+design scope ([DR-005](spec/decision-records/DR-005-io-flavor-not-served.md)).
 
 **Integrator view (machine-parseable, fixed path):**
 [`manifests/integrator.json`](manifests/integrator.json) — top cell, port
