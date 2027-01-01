@@ -317,3 +317,5 @@ One bounded 900 s wait at B3 ended with the fleet refusing admission on every re
 "fewer than eight" rule. No request was written, so the ledger stays at 3 of 8 requests and 201 of 602 sample runs, and B2, B3 and B4
 stay `NOT_MEASURED`. Result: [`records/offset-drift-continuation-196-20261229.md`](records/offset-drift-continuation-196-20261229.md),
 machine-readable [`records/20261229-080634-drift-drift196c-dec869.drift.json`](records/20261229-080634-drift-drift196c-dec869.drift.json).
+A second bounded wait the same day (09:18Z to 09:33Z) ended the same way, with nothing submitted:
+[`records/20261229-093359-drift-drift196c-492145.drift.json`](records/20261229-093359-drift-drift196c-492145.drift.json).

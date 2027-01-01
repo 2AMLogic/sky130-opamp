@@ -1,0 +1,318 @@
+start 2026-12-29T09:18:35Z host loom-crew-10
+STOP B2: B2: 2 attempts used
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:19:27Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:20:25Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:21:31Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:22:22Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:23:20Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:24:10Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:25:00Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:25:54Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:26:47Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:27:40Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:28:35Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:29:32Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:30:28Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:31:25Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:32:16Z"
+}); re-checking in 15s
+B3 attempt 1: no fleet headroom (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:33:11Z"
+}); re-checking in 15s
+STOP B3 attempt 1: no fleet headroom within 900s (admission exit 75: waitable": true
+    }
+  ],
+  "instance_types": [],
+  "configured_types": [
+    "c7i.4xlarge",
+    "c7i.8xlarge",
+    "c6i.4xlarge",
+    "c6i.8xlarge",
+    "m7i.4xlarge",
+    "m6i.4xlarge"
+  ],
+  "image_profile": "sim",
+  "capacity": "spot",
+  "instances": 1,
+  "observed_at": "2026-12-29T09:33:59Z"
+})
+wrote 20261229-093359-drift-drift196c-492145.drift.json
+{
+  "outcome": "HEADROOM_UNAVAILABLE",
+  "verdicts": null,
+  "conditions_not_measured": [
+    "B2",
+    "B3",
+    "B4"
+  ],
+  "failed_pairing_items": [],
+  "required_provenance": {
+    "runner_klt_version": "0.10.0",
+    "engine_version": "47",
+    "models_lib_sha256": "17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64",
+    "netlist_sha256": "0bafe511031853990cbaefa9cb8267ad474be76315b07e7e8dc4f7817ec0d41d",
+    "dut_sha256": "e954d17d085642d1d384694fc3c7799382b6d9ea777b650d60e6125fe918ce79"
+  },
+  "accounting": {
+    "requests_submitted": 3,
+    "sample_runs": 201,
+    "capacity_refusals": 2,
+    "orphan_requests": 0
+  },
+  "stop_reason": "headroom"
+}
+exit 1
+end 2026-12-29T09:33:59Z

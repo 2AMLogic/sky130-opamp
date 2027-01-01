@@ -53,3 +53,17 @@ match across images, IDs or environmental conditions.
 KLT_CMD='uvx --from klayout-tools==0.7.0 klt' python3 sim/offset-capability/bin/offset_drift_continue.py report --tables
 python3 -m unittest discover -s tests -p 'test_offset_drift*.py'
 ```
+
+## Second pass, 09:18Z to 09:33Z (from `loom-crew-10`): same stop
+
+One further `run --backend batch` invocation, with the same committed driver, decision records and klt 0.7.0 client, reached the 900 s
+bounded wait at B3 after 17 headroom reads, each ending in `admission exit 75`. No request was written and no job ID exists. The ledger is
+unchanged (3 of 8 requests, 201 of 602 sample runs). The dry run and the 105 `test_offset_drift*.py` tests passed before the invocation.
+
+A separate read-only `status` at 09:35:59Z, read by hand with no raw file, showed 23 instances running (the rule requires fewer than
+eight), 368 vCPU in use and 1728 vCPU reserved against a 1024 vCPU budget. The operator ruling on the eight-instance threshold that the
+section above calls for has been requested on issue #196.
+
+- Result record: [`20261229-093359-drift-drift196c-492145.drift.json`](20261229-093359-drift-drift196c-492145.drift.json) (outcome
+  `HEADROOM_UNAVAILABLE`, stopped at B3; byte-identical to the 08:06Z record)
+- Driver output: [`20261229-091835-drift-drift196c-fa87d3.driver.log`](20261229-091835-drift-drift196c-fa87d3.driver.log)
